@@ -2,6 +2,13 @@
 
 What changed for players, newest first.
 
+## [0.6.0] - 2026-12-22
+
+Level 5, Boardroom: once round the big table, under the portraits.
+
+- Two specials, one of each per floor: Keyboard Smash leaves a barrier on the walkway, the Office Chair rolls down a lane you pick.
+- Your Line Manager comes last, with peer reviewers through the side door.
+
 ## [0.5.0] - 2026-12-22
 
 Level 4, Canteen: a spiral round the lunch tables, with everybody going for soup at the same time.
