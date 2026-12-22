@@ -272,8 +272,42 @@ export class Stage {
     this.base.pos.copy(target).addScaledVector(dir, dist);
   }
 
+  /** Half the size of what you see at the middle of the room, in tiles. */
+  private half(zoom: number): { x: number; y: number } {
+    const y = (Math.tan((this.camera.fov * Math.PI) / 360) * this.base.dist) / zoom;
+    return { x: y * this.camera.aspect, y };
+  }
+
+  private hold(): void {
+    const a = this.half(1);
+    const b = this.half(this.zoom);
+    this.pan.x = Math.max(b.x - a.x, Math.min(a.x - b.x, this.pan.x));
+    this.pan.y = Math.max(b.y - a.y, Math.min(a.y - b.y, this.pan.y));
+  }
+
+  /** Closer or further, while the spot under the pointer stays under the pointer. */
+  zoomAt(px: number, py: number, zoom: number): void {
+    const z = Math.max(1, Math.min(2.6, zoom));
+    const a = this.half(this.zoom);
+    const b = this.half(z);
+    this.pan.x += ((px / this.width) * 2 - 1) * (a.x - b.x);
+    this.pan.y += (1 - (py / this.height) * 2) * (a.y - b.y);
+    this.zoom = z;
+    this.hold();
+  }
+
+  panBy(dx: number, dy: number): void {
+    const a = this.half(this.zoom);
+    this.pan.x -= (dx / this.width) * 2 * a.x;
+    this.pan.y += (dy / this.height) * 2 * a.y;
+    this.hold();
+  }
+
+  /** Shake and pulses can be switched off. */
+  calm = false;
+
   addShake(a: number): void {
-    this.shake = Math.min(1, this.shake + a);
+    if (!this.calm) this.shake = Math.min(1, this.shake + a);
   }
 
   /** How red the edges of the screen are (a leak, low Focus). */
@@ -282,6 +316,10 @@ export class Stage {
     if (color) (this.finalMat.uniforms.pulseCol.value as THREE.Vector3).set(...color);
   }
 
+  /** Slide the picture this many pixels, to keep something out from under a panel. Eases there. */
+  slide = { x: 0, y: 0 };
+  private slid = { x: 0, y: 0 };
+
   private placeCamera(dt: number): void {
     const cam = this.camera;
     const dir = this.base.pos.clone().sub(this.base.target).normalize();
@@ -289,6 +327,11 @@ export class Stage {
     const up = dir.clone().cross(right);
     const dist = this.base.dist / this.zoom;
     const t = this.base.target.clone().addScaledVector(right, this.pan.x).addScaledVector(up, this.pan.y);
+    const ease = 1 - Math.exp(-dt * 9);
+    this.slid.x += (this.slide.x - this.slid.x) * ease;
+    this.slid.y += (this.slide.y - this.slid.y) * ease;
+    const see = this.half(this.zoom);
+    t.addScaledVector(right, (-this.slid.x / this.width) * 2 * see.x).addScaledVector(up, (this.slid.y / this.height) * 2 * see.y);
     cam.position.copy(t).addScaledVector(dir, dist).addScaledVector(right, this.sway.x * dist * 0.1).addScaledVector(up, this.sway.y * dist * 0.1);
     if (this.shake > 0.001) {
       this.shakeT += dt * 34;

@@ -33,7 +33,7 @@ void Puppets.load(stage, '/models/').then((p) => {
   stage.casters.add(p.shadows);
   const f = (): void => {
     p.begin();
-    list.forEach((m, i) => p.add(m, { x: ((i % cols) + 0.5) * gap, y: 0, z: (Math.floor(i / cols) + 0.62) * gap * 1.25, turn: Number(q.get('turn') ?? 0.45), aim: Number(q.get('aim') ?? 0), phase: Number(q.get('phase') ?? 1), stride: Number(q.get('stride') ?? 0) }));
+    list.forEach((m, i) => p.add(m, { x: ((i % cols) + 0.5) * gap, y: 0, z: (Math.floor(i / cols) + 0.62) * gap * 1.25, turn: Number(q.get('turn') ?? 0.45), aim: Number(q.get('aim') ?? 0), spin: Number(q.get('spin') ?? 0), phase: Number(q.get('phase') ?? 1), stride: Number(q.get('stride') ?? 0) }));
     p.end();
     stage.render(0.016);
     (window as unknown as { __n: number }).__n = ((window as unknown as { __n?: number }).__n ?? 0) + 1;

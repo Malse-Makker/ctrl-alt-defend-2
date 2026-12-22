@@ -31,10 +31,16 @@ export interface HudView {
   cad: number;
   picked: string | null;
   prices: Record<string, number>;
+  /** Seconds until the next wave comes by itself. */
+  timer?: number;
+  /** What calling it now pays. */
+  early?: number;
 }
 
 export interface HudApi {
   pick(id: string): void;
+  /** A finger or mouse goes down on a key: it may be dragged to the floor. */
+  grab(id: string, e: PointerEvent): void;
   start(): void;
   cad(): void;
   speed(): void;
@@ -85,13 +91,13 @@ class Flap {
     fl.textContent = c;
     fu.textContent = old;
     l.textContent = old;
-    this.el.classList.remove('go');
+    this.el.classList.remove('flip');
     if (calm() || old === c) {
       l.textContent = fu.textContent = c;
       return;
     }
     void this.el.offsetWidth;
-    this.el.classList.add('go');
+    this.el.classList.add('flip');
   }
 }
 
@@ -122,6 +128,7 @@ export class Hud {
   private readonly keys = new Map<string, HTMLButtonElement>();
   private tip: HTMLElement | null = null;
   private sheet: HTMLElement | null = null;
+  private goSmall: HTMLElement | null = null;
   private ang = -48;
   private vel = 0;
   private want = 48;
@@ -207,7 +214,7 @@ export class Hud {
         if (s.lockedUntil) return h('span', { class: 'sw', title: `Comes with floor ${s.lockedUntil}` }, h('i'), h('span', { class: 'sr' }, `${s.name}: comes with floor ${s.lockedUntil}`));
         const b: HTMLButtonElement = h(
           'button',
-          { class: `key tk ${s.special ? 'special' : ''}`, type: 'button', 'aria-label': `${s.name}, ${s.price} Coffee`, onclick: () => this.api.pick(s.id), onpointerenter: (e) => (e as PointerEvent).pointerType === 'mouse' && this.showTip(s, b), onpointerleave: () => this.hideTip() },
+          { class: `key tk ${s.special ? 'special' : ''}`, type: 'button', 'aria-label': `${s.name}, ${s.price} Coffee`, 'data-id': s.id, onclick: () => this.api.pick(s.id), onpointerdown: (e) => this.api.grab(s.id, e as PointerEvent), onpointerenter: (e) => (e as PointerEvent).pointerType === 'mouse' && this.showTip(s, b), onpointerleave: () => this.hideTip() },
           h('span', { class: 'cap' }, h('span', { class: 'hk' }, s.hotkey), s.image ? h('img', { src: s.image, alt: '', draggable: 'false' }) : null),
           h('span', { class: 'price num' }, s.price),
         );
@@ -277,12 +284,16 @@ export class Hud {
       this.cadBar.style.transform = `scaleX(${v.cad.toFixed(3)})`;
       cls(this.cad, 'ready', v.cad >= 1);
     }
-    if (l.phase !== v.phase || l.wave !== v.wave) {
+    if (l.phase !== v.phase || !l.wave !== !v.wave) {
       this.go.disabled = v.phase !== 'ready';
       const cap = this.go.firstElementChild!;
-      if (v.phase === 'ready') fill(cap, v.wave ? 'Next wave' : 'Clock in', h('small', {}, 'Space'));
-      else fill(cap, 'Working');
+      if (v.phase === 'ready') fill(cap, v.wave ? 'Next wave' : 'Clock in', (this.goSmall = h('small', {}, 'Space')));
+      else {
+        this.goSmall = null;
+        fill(cap, 'Last wave');
+      }
     }
+    if (this.goSmall && v.wave && v.timer !== undefined) text(this.goSmall, v.early ? `${Math.ceil(v.timer)} s, now +${v.early}` : `in ${Math.ceil(v.timer)} s`);
     for (const [id, b] of this.keys) {
       const p = v.prices[id];
       const pr = b.querySelector('.price')!;
@@ -293,11 +304,28 @@ export class Hud {
     this.last = { ...v };
   }
 
+  /** Is this inside the open sheet? */
+  onSheet(e: EventTarget | null): boolean {
+    return !!this.sheet && e instanceof Node && this.sheet.contains(e);
+  }
+
+  /** Numbers that change while the sheet is open. */
+  sheetFacts(facts: [string, string][], sell: number): void {
+    if (!this.sheet) return;
+    this.sheet.querySelectorAll('.facts b').forEach((b, i) => text(b, facts[i]?.[1] ?? ''));
+    const n = this.sheet.querySelector('.sell .num');
+    if (n) text(n, sell);
+  }
+
   showSheet(s: TowerSheet | null): void {
-    this.sheet?.remove();
+    const had = this.sheet;
+    // Buying something redraws the sheet; the keyboard stays where it was, and so does the scroll.
+    const focus = had?.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.k : undefined;
+    const top = had?.scrollTop ?? 0;
+    had?.remove();
     this.sheet = null;
     if (!s) return;
-    const x = h('button', { class: 'x', type: 'button', 'aria-label': 'Close', html: ICON.close, onclick: () => s.close() });
+    const x = h('button', { class: 'x', 'data-k': 'x', type: 'button', 'aria-label': 'Close', html: ICON.close, onclick: () => s.close() });
     const paths = s.def.paths.map((p, i) => {
       const t = s.tiers[i];
       const block = pathBlock(s.tiers, i);
@@ -315,12 +343,12 @@ export class Hud {
         block || !next ? h('div', {}, h('h3', {}, t ? p.tiers[t - 1].name : p.tiers[0].name), h('p', {}, t ? p.tiers[t - 1].desc : 'Two other paths are in use.')) : h('div', {}, h('h3', {}, next.name), h('p', {}, next.desc)),
         block || cost === null
           ? h('div', { class: 'done' }, t >= MAX_TIER ? 'Complete' : t ? 'As far as it goes' : 'Closed')
-          : h('button', { class: 'key buy', type: 'button', disabled: s.coffee < cost, 'aria-label': `Buy ${next!.name} for ${cost} Coffee`, onclick: () => s.buy(i) }, h('span', { class: 'cap' }, cost, h('span', { html: ICON.cup, style: 'display:contents' }))),
+          : h('button', { class: 'key buy', type: 'button', 'data-k': `p${i}`, disabled: s.coffee < cost, 'aria-label': `Buy ${next!.name} for ${cost} Coffee`, onclick: () => s.buy(i) }, h('span', { class: 'cap' }, cost, h('span', { html: ICON.cup, style: 'display:contents' }))),
       );
     });
     this.sheet = h(
       'aside',
-      { class: `sheet ${s.left ? 'left' : ''}`, 'aria-label': s.def.name },
+      { class: `sheet ${s.left ? 'left' : ''} ${had ? '' : 'in'}`, 'aria-label': s.def.name },
       h('header', {}, h('img', { src: s.image, alt: '' }), h('div', {}, h('h2', {}, s.def.name), h('p', { class: 'fl' }, s.def.flavour)), x),
       h('div', { class: 'facts' }, s.facts.map(([a, b]) => h('span', {}, a, h('b', {}, b)))),
       s.extra ?? null,
@@ -329,13 +357,15 @@ export class Hud {
         'footer',
         {},
         s.target
-          ? h('div', { class: 'dial' }, h('button', { type: 'button', 'aria-label': 'Previous target', html: ICON.back, onclick: () => s.target!.prev() }), h('span', {}, s.target.label), h('button', { type: 'button', 'aria-label': 'Next target', html: ICON.next, onclick: () => s.target!.next() }))
+          ? h('div', { class: 'dial' }, h('button', { type: 'button', 'data-k': 'prev', 'aria-label': 'Previous target', html: ICON.back, onclick: () => s.target!.prev() }), h('span', {}, s.target.label), h('button', { type: 'button', 'data-k': 'next', 'aria-label': 'Next target', html: ICON.next, onclick: () => s.target!.next() }))
           : h('span'),
-        h('button', { class: 'key sell', type: 'button', onclick: () => s.sellIt() }, h('span', { class: 'cap' }, 'Sell for', h('span', { class: 'num' }, s.sell))),
+        h('button', { class: 'key sell', type: 'button', 'data-k': 'sell', onclick: () => s.sellIt() }, h('span', { class: 'cap' }, 'Sell for', h('span', { class: 'num' }, s.sell))),
       ),
     );
     this.el.append(this.sheet);
     this.sheet.style.pointerEvents = 'auto';
+    this.sheet.scrollTop = top;
+    if (focus) (this.sheet.querySelector(`[data-k="${focus}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
   }
 
   /** Room the equipment takes, for the camera. */

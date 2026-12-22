@@ -2,6 +2,20 @@
 
 What changed for players, newest first.
 
+## [0.2.0] - 2026-12-22
+
+Your first day. Reception is a real floor now: 21 waves, a boss at the end of the afternoon, and a time card.
+
+- Build Coffee Machines and Auto-Replies, upgrade them along three paths, sell what does not work.
+- Interns, New Hires and Requesters, and the Head of Comms with her megaphone.
+- Ctrl Alt Del: freezes the whole floor for a moment and closes the worst one. Then it needs a while.
+- Start the next wave early and get Coffee for it.
+- A staff pass introduces everyone the first time they walk in. The handbook keeps them.
+- Sound for everything, and a house band that plays harder when it gets busy.
+- Your day is saved at every wave. Close the tab and pick it up again later.
+- Mouse, keyboard and touch. On a phone the floor makes room for the upgrade sheet.
+- Tell us how much fun it was, from 0 to 10, on your time card.
+
 ## [0.1.0] - 2026-12-22
 
 The style frame: one floor to look at, before the game itself moves in.

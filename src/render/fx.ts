@@ -6,7 +6,7 @@ import type { Stage } from './stage';
 export const CELL = {
   blob: 0, puff: 1, spark: 2, ring: 3, streak: 4, star: 5, paper: 6, drop: 7, note: 8, bang: 9, huh: 10, zed: 11, splat: 12, flake: 13, cross: 14, cup: 15,
   confetti: 16, mail: 17, check: 18, plus: 19, d0: 20, d1: 21, d2: 22, d3: 23, d4: 24, d5: 25, d6: 26, d7: 27, d8: 28, d9: 29, minus: 30, pct: 31, clock: 32,
-  bolt: 33, chip: 34, tile: 35, dash: 36, disc: 37, wave: 38, arrow: 39, hole: 40, eye: 41, shield: 42, heart: 43, crown: 44, wifi: 45, focus: 46, glow: 47,
+  bolt: 33, chip: 34, tile: 35, dash: 36, disc: 37, wave: 38, arrow: 39, hole: 40, eye: 41, shield: 42, heart: 43, crown: 44, wifi: 45, focus: 46, glow: 47, bar: 48, staple: 49, slip: 50,
 } as const;
 export type Cell = keyof typeof CELL;
 
@@ -245,6 +245,21 @@ function atlas(): THREE.CanvasTexture {
     x.stroke();
   });
   cell('disc', (x) => disc(x, 0, 0, 58));
+  cell('bar', (x) => x.fillRect(-62, -62, 124, 124));
+  cell('staple', (x) => {
+    x.lineWidth = 14;
+    x.beginPath();
+    x.moveTo(-40, 26);
+    x.lineTo(-40, -22);
+    x.lineTo(40, -22);
+    x.lineTo(40, 26);
+    x.stroke();
+  });
+  cell('slip', (x) => {
+    x.fillRect(-24, -50, 48, 100);
+    x.fillStyle = '#b0b0b0';
+    for (let i = 0; i < 4; i++) x.fillRect(-15, -34 + i * 19, 30, 6);
+  });
   cell('hole', (x) => {
     x.globalAlpha = 0.9;
     disc(x, 0, 0, 40);

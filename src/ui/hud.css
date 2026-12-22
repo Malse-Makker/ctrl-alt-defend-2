@@ -33,8 +33,8 @@
 .flap::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #000; }
 .flap .fu { transform-origin: 50% 100%; }
 .flap .fl { transform-origin: 50% 0; transform: rotateX(90deg); }
-.flap.go .fu { animation: fu .13s ease-in forwards; }
-.flap.go .fl { animation: fl .16s .13s ease-out forwards; }
+.flap.flip .fu { animation: fu .13s ease-in forwards; }
+.flap.flip .fl { animation: fl .16s .13s ease-out forwards; }
 @keyframes fu { to { transform: rotateX(-90deg); } }
 @keyframes fl { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
 
@@ -159,4 +159,9 @@
   .sheet header { grid-template-columns: 50px 1fr 34px; padding-bottom: 5px; } .sheet header img { width: 58px; height: 58px; } .sheet .fl { display: none; }
   .path { min-height: 0; padding: 5px 0; } .path p { font-size: 13px; line-height: 1.2; } .path .buy { min-height: 46px; }
   .tip { display: none; }
+}
+
+/* no room beside the clock: the strip hangs under it */
+@media (max-width: 1240px) and (min-width: 700px) and (min-height: 521px) {
+  .telex { left: 50%; translate: -50% 0; top: calc(100% + 1px); border-radius: 0 0 3px 3px; background: linear-gradient(#cfc4a8, var(--paper) 9px); transform-origin: 50% 0; } .telex.up { transform: scaleY(.1); }
 }

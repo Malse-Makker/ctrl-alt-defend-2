@@ -1,0 +1,143 @@
+// The building: one stage, one set of puppets, and whichever screen you are looking at.
+import { Fx } from '../render/fx';
+import { Portraits } from '../render/portrait';
+import { Puppets } from '../render/puppets';
+import { Room } from '../render/room';
+import { Stage } from '../render/stage';
+import type { LevelDef } from '../sim/data/level-types';
+import type { Tiers } from '../sim/data/towers';
+import { Sound } from '../audio/sound';
+import { h } from '../ui/dom';
+import { Doors } from '../ui/doors';
+import { Store } from './profile';
+import { Governor } from './governor';
+
+/** Something on screen that wants to be drawn every frame. */
+export interface Scene {
+  frame(dt: number): void;
+  fit?(): void;
+  dispose(): void;
+}
+
+export class App {
+  readonly ui: HTMLElement;
+  /** Menus and papers on top of the scene. */
+  readonly top: HTMLElement;
+  readonly store = new Store();
+  readonly sound: Sound;
+  readonly doors: Doors;
+  readonly gov: Governor;
+  room: Room | null = null;
+  scene: Scene | null = null;
+  shift = false;
+  private last = 0;
+
+  private constructor(
+    readonly stage: Stage,
+    readonly pup: Puppets,
+    readonly fx: Fx,
+    readonly shots: Portraits,
+    root: HTMLElement,
+  ) {
+    this.ui = h('div', { class: 'layer' });
+    this.top = h('div', { class: 'layer' });
+    root.append(this.ui, this.top);
+    this.doors = new Doors(root);
+    const { settings } = this.store.p;
+    this.sound = new Sound({ sfx: settings.sfx, music: settings.music, on: settings.sound });
+    this.gov = new Governor(stage, settings);
+    stage.calm = settings.calm;
+    for (const e of ['keydown', 'keyup'] as const) addEventListener(e, (k) => (this.shift = k.shiftKey));
+    addEventListener('resize', () => this.fit());
+  }
+
+  static async open(): Promise<App> {
+    const stage = new Stage(document.querySelector<HTMLCanvasElement>('#stage')!);
+    const font = (f: string): Promise<unknown> => document.fonts.load(f).catch(() => null);
+    const [pup] = await Promise.all([Puppets.load(stage), font('750 20px "National Park Variable"'), font('700 20px "Barlow Condensed"')]);
+    const fx = new Fx(stage);
+    const app = new App(stage, pup, fx, new Portraits(stage, pup), document.querySelector('#ui')!);
+    stage.resize(innerWidth, innerHeight);
+    stage.scene.add(pup.group, fx.mesh);
+    stage.casters.add(pup.shadows);
+    return app;
+  }
+
+  fit(): void {
+    if (this.scene?.fit) this.scene.fit();
+    else {
+      this.stage.resize(innerWidth, innerHeight);
+      this.room?.setView(this.stage.view);
+    }
+  }
+
+  /** Load another floor and throw the old one out. */
+  async floor(level: LevelDef): Promise<Room> {
+    if (this.room?.level === level) return this.room;
+    const room = await Room.load(this.stage, level);
+    this.leave();
+    this.room = room;
+    this.stage.scene.add(room.group);
+    this.stage.casters.add(room.shadows);
+    this.fx.clear();
+    return room;
+  }
+
+  private leave(): void {
+    if (!this.room) return;
+    this.stage.scene.remove(this.room.group);
+    this.stage.casters.remove(this.room.shadows);
+    this.room.dispose();
+    this.room = null;
+  }
+
+  show(s: Scene): void {
+    this.scene?.dispose();
+    this.fx.clear();
+    this.stage.zoom = 1;
+    this.stage.pan.set(0, 0);
+    this.stage.sway.set(0, 0);
+    this.stage.setPulse(0);
+    this.scene = s;
+    this.gov.pause(2.5);
+    this.fit();
+  }
+
+  run(): void {
+    const loop = (now: number): void => {
+      requestAnimationFrame(loop);
+      const real = this.last ? (now - this.last) / 1000 : 0;
+      this.last = now;
+      this.gov.tick(real);
+      this.scene?.frame(Math.min(0.1, real));
+      const w = window as unknown as { __n?: number };
+      w.__n = (w.__n ?? 0) + 1;
+    };
+    requestAnimationFrame(loop);
+  }
+
+  // ---------------------------------------------------------------- pictures and sound
+
+  towerPic(k: string, tiers: Tiers = [0, 0, 0]): string | undefined {
+    if (!this.pup.has(`towers/${k}`)) return undefined;
+    // The top tiers stand taller than a plain one.
+    const big = Math.max(...tiers) >= 3 ? 1 : 0;
+    return this.shots.take({ kind: `towers/${k}/${tiers.join('')}`, size: 176, tall: 1.14 + big * 0.34, mid: 0.43 + big * 0.14 });
+  }
+
+  /** Head and shoulders, or down to the waist for a staff pass. */
+  face(k: string, big = false): string {
+    if (!this.pup.has(`people/${k}`)) return '';
+    const kind = `people/${k}/100`;
+    if (k === 'baby') return this.shots.take({ kind, size: big ? 216 : 104, tall: big ? 1.35 : 0.95, mid: big ? 0.78 : 1.02, pitch: 0.16 });
+    return this.shots.take(big ? { kind, size: 216, tall: 0.98, mid: 0.84, pitch: 0.14, pose: { turn: 0.25 } } : { kind, size: 104, tall: 0.72, mid: 0.98, pitch: 0.18 });
+  }
+
+  toggleSound(): boolean {
+    const { settings } = this.store.p;
+    settings.sound = this.sound.vol.on = !settings.sound;
+    this.sound.apply();
+    this.store.keep();
+    return settings.sound;
+  }
+}

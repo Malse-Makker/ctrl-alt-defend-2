@@ -1,0 +1,794 @@
+// A day at the office from the player's side: pointing, building, upgrading, and everything the
+// interface shows. The rules are in src/sim, the picture is in view.ts.
+import type { Command } from '../sim/commands';
+import { DIRS, T } from '../sim/board';
+import { COLLEAGUES } from '../sim/data/colleagues';
+import { TARGET_HELP, TARGET_LABELS, TARGET_MODES, TOWERS, TOWER_ORDER, TRAP_TARGET_HELP, TRAP_TARGET_LABELS, TRAP_TARGET_MODES, pathBlock, type TargetMode } from '../sim/data/towers';
+import { BOX_COST, CAD_COOLDOWN, EARLY_PER_COFFEE, TICK_RATE } from '../sim/economy';
+import type { Ev, Tower } from '../sim/state';
+import { bossOf } from '../sim/modes';
+import type { App } from '../app/app';
+import type { Room } from '../render/room';
+import { C } from '../render/fx';
+import { Hud, type HudView } from '../ui/hud';
+import { Notes } from '../ui/notes';
+import { cls, h, text } from '../ui/dom';
+import type { Driver } from './driver';
+import { Reach } from './overlay';
+import { RoundView } from './view';
+import { QUIET, facts, traits } from './facts';
+
+export const HOTKEYS = '1234567890QWER';
+
+export interface RoundHooks {
+  /** The day is over and the dust has settled. */
+  end(r: Round): void;
+  menu(): void;
+  /** Start of every wave, for the save. */
+  wave?(r: Round): void;
+}
+
+interface Tile {
+  tx: number;
+  ty: number;
+}
+
+export class Round {
+  readonly hud: Hud;
+  readonly notes: Notes;
+  readonly view: RoundView;
+  private readonly reach: Reach;
+  private readonly abort = new AbortController();
+  private readonly shown: HudView;
+  /** Kind of tower in your hand. */
+  private hand: string | null = null;
+  private ghost: Tile | null = null;
+  /** Touch: the tower waits on this tile until you say yes. */
+  private readonly ask: HTMLElement;
+  private askYes!: HTMLButtonElement;
+  private picked: number | null = null;
+  private hover: Tile | null = null;
+  /** Choosing where the tomatoes land. */
+  private aiming: number | null = null;
+  private touch = false;
+  private last = { x: 0, y: 0 };
+  private drag: { id: string; pointer: number; x: number; y: number; on: boolean } | null = null;
+  private swallow = false;
+  private pointers = new Map<number, { x: number; y: number }>();
+  private pan: { x: number; y: number; far: number; pinch: number; zoom: number } | null = null;
+  private free: Tile[] = [];
+  private sheetKey = '';
+  private factsT = 0;
+  private hour: number;
+  private endT = -1;
+  private ended = false;
+  /** Look once, when the upgrade sheet opens, whether it lies on top of the tower. */
+  private aside = false;
+  paused = false;
+  /** Something lies on top of the desk (menu, mini-game). */
+  covered = false;
+  private coach: HTMLElement | null = null;
+  private coachStep = 0;
+  private time = 0;
+
+  constructor(
+    readonly app: App,
+    readonly room: Room,
+    readonly driver: Driver,
+    private readonly hooks: RoundHooks,
+  ) {
+    const { g } = this;
+    const { stage, pup, fx, sound, ui } = app;
+    this.view = new RoundView(g, pup, fx, stage, sound, this.me);
+    this.reach = new Reach(stage);
+    stage.scene.add(this.reach.mesh);
+    this.shown = { focus: g.s.focus, focusMax: g.s.focusMax, coffee: 0, hour: 9, wave: 0, waves: 0, phase: 'ready', speed: app.store.p.settings.speed, paused: false, cad: 0, picked: null, prices: {} };
+    this.hud = new Hud(ui, {
+      pick: (id) => (this.swallow ? (this.swallow = false) : this.take(id)),
+      grab: (id, e) => (this.drag = { id, pointer: e.pointerId, x: e.clientX, y: e.clientY, on: false }),
+      start: () => this.next(),
+      cad: () => this.cad(),
+      speed: () => this.faster(),
+      pause: () => this.pause(),
+      menu: () => hooks.menu(),
+      sound: () => app.toggleSound(),
+    });
+    this.notes = new Notes(this.hud.el);
+    this.hud.setShop(
+      TOWER_ORDER.map((id, i) => {
+        const t = TOWERS[id];
+        return { id, name: t.name, short: t.short, price: t.base.cost, hotkey: HOTKEYS[i], special: t.special, lockedUntil: g.shop.includes(id) ? undefined : t.unlockLevel, image: app.towerPic(id) };
+      }),
+    );
+    this.ask = h(
+      'div',
+      { class: 'hand hide' },
+      h('button', { class: 'key dark', type: 'button', onclick: () => this.drop() }, h('span', { class: 'cap' }, 'Cancel')),
+      (this.askYes = h('button', { class: 'key red', type: 'button', onclick: () => this.confirm() }, h('span', { class: 'cap' }, 'Place'))),
+    );
+    this.hud.el.append(this.ask);
+    this.hour = this.targetHour();
+    this.listen();
+    this.fit();
+    this.nextUp();
+    if (g.level.id === 1 && g.s.phase === 'plan' && g.s.mode === 'career' && !app.store.p.stars[1]) this.teach();
+  }
+
+  get g(): Driver['game'] {
+    return this.driver.game;
+  }
+
+  get me(): number {
+    return this.driver.me;
+  }
+
+  // ---------------------------------------------------------------- pointing
+
+  private listen(): void {
+    const { signal } = this.abort;
+    const cv = this.app.stage.canvas;
+    cv.addEventListener('pointerdown', (e) => this.down(e), { signal });
+    addEventListener('pointermove', (e) => this.move(e), { signal });
+    addEventListener('pointerup', (e) => this.up(e, false), { signal });
+    addEventListener('pointercancel', (e) => this.up(e, true), { signal });
+    cv.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (!this.cancel()) this.select(null);
+    }, { signal });
+    cv.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      this.app.stage.zoomAt(e.clientX, e.clientY, this.app.stage.zoom * Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0016));
+    }, { signal, passive: false });
+    addEventListener('keydown', (e) => this.key(e), { signal });
+    addEventListener('resize', () => this.fit(), { signal });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.g.s.players === 1 && this.g.s.phase === 'running') this.pause(true);
+    }, { signal });
+  }
+
+  fit(): void {
+    const { stage } = this.app;
+    stage.insets = this.hud.insets();
+    stage.resize(innerWidth, innerHeight);
+    this.room.setView(stage.view);
+    const b = this.hud.board.getBoundingClientRect();
+    this.hud.el.style.setProperty('--deck', b.height > innerHeight * 0.8 ? '56px' : `${Math.round(innerHeight - b.top)}px`);
+  }
+
+  private tileAt(x: number, y: number): Tile | null {
+    const { board } = this.g;
+    // Worktops are higher than the floor: first see whether you point at one of those.
+    for (const top of new Set([...board.tops].filter((v) => v > 0))) {
+      const p = this.app.stage.pick(x, y, top);
+      if (!p) continue;
+      const [tx, ty] = [Math.floor(p.x), Math.floor(p.z)];
+      if (board.inside(tx, ty) && board.tops[ty * board.w + tx] === top) return { tx, ty };
+    }
+    const p = this.app.stage.pick(x, y);
+    if (!p) return null;
+    const [tx, ty] = [Math.floor(p.x), Math.floor(p.z)];
+    return board.inside(tx, ty) ? { tx, ty } : null;
+  }
+
+  /** A tower is taller than its tile: the pot of a coffee machine counts as the machine too. */
+  private towerUnder(x: number, y: number): Tower | null {
+    const t = this.tileAt(x, y);
+    const direct = t && this.g.towerAt(t.tx, t.ty);
+    if (direct) return direct;
+    const p = this.app.stage.pick(x, y, 0.75);
+    return (p && this.g.towerAt(Math.floor(p.x), Math.floor(p.z))) || null;
+  }
+
+  private foeUnder(x: number, y: number): number | null {
+    let best: number | null = null;
+    let near = this.touch ? 30 : 22;
+    for (const b of this.view.bodies.values()) {
+      const q = this.app.stage.project(b.sx, b.tall * 0.55, b.sy);
+      const d = Math.hypot(q.x - x, (q.y - y) * 0.7);
+      if (d < near) {
+        near = d;
+        best = b.id;
+      }
+    }
+    return best;
+  }
+
+  private down(e: PointerEvent): void {
+    this.touch = e.pointerType !== 'mouse';
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.last = { x: e.clientX, y: e.clientY };
+    if (e.button > 0) return;
+    if (this.pointers.size === 2) {
+      const [a, b] = [...this.pointers.values()];
+      this.pan = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, far: 99, pinch: Math.hypot(a.x - b.x, a.y - b.y), zoom: this.app.stage.zoom };
+      return;
+    }
+    this.pan = { x: e.clientX, y: e.clientY, far: 0, pinch: 0, zoom: 1 };
+    if (this.hand && this.touch) this.hold(e.clientX, e.clientY - 46);
+  }
+
+  private move(e: PointerEvent): void {
+    const at = this.pointers.get(e.pointerId);
+    if (at) {
+      at.x = e.clientX;
+      at.y = e.clientY;
+    }
+    const d = this.drag;
+    if (d && d.pointer === e.pointerId) {
+      if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 16) {
+        d.on = true;
+        this.swallow = true;
+        this.touch = e.pointerType !== 'mouse';
+        if (this.hand !== d.id) this.take(d.id);
+      }
+      if (d.on) this.hold(e.clientX, e.clientY - (this.touch ? 54 : 0));
+      return;
+    }
+    if (this.pointers.size === 2 && this.pan) {
+      const [a, b] = [...this.pointers.values()];
+      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      this.app.stage.panBy(m.x - this.pan.x, m.y - this.pan.y);
+      this.app.stage.zoomAt(m.x, m.y, (this.pan.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / Math.max(20, this.pan.pinch));
+      this.pan.x = m.x;
+      this.pan.y = m.y;
+      return;
+    }
+    if (e.pointerType === 'mouse') this.touch = false;
+    if (this.pan && at) {
+      if (this.hand && this.touch) return this.hold(e.clientX, e.clientY - 46);
+      const dx = e.clientX - this.last.x;
+      const dy = e.clientY - this.last.y;
+      this.pan.far += Math.abs(dx) + Math.abs(dy);
+      if (this.pan.far > 8 && this.app.stage.zoom > 1.01) this.app.stage.panBy(dx, dy);
+    }
+    this.last = { x: e.clientX, y: e.clientY };
+    if (e.target !== this.app.stage.canvas) {
+      this.hover = null;
+      if (this.hand && !this.touch) this.ghost = null;
+      return;
+    }
+    if (this.touch) return;
+    this.hover = this.tileAt(e.clientX, e.clientY);
+    if (this.hand) this.hold(e.clientX, e.clientY);
+  }
+
+  private up(e: PointerEvent, off: boolean): void {
+    this.pointers.delete(e.pointerId);
+    const d = this.drag;
+    if (d?.pointer === e.pointerId) {
+      this.drag = null;
+      setTimeout(() => (this.swallow = false), 0);
+      if (d.on && !off && this.hand) {
+        const over = document.elementFromPoint(e.clientX, e.clientY);
+        if (over && this.hud.board.contains(over)) this.drop();
+        else this.confirm();
+      }
+      return;
+    }
+    const p = this.pan;
+    if (!p) return;
+    if (this.pointers.size === 0) this.pan = null;
+    if (off || e.button > 0 || p.far > 8 || p.pinch) return;
+    this.tap(e.clientX, e.clientY);
+  }
+
+  private tap(x: number, y: number): void {
+    const { g } = this;
+    if (this.covered) return;
+    if (this.aiming !== null) {
+      const t = this.tileAt(x, y);
+      if (t) {
+        this.send({ c: 'aim', id: this.aiming, ...t }, x, y);
+        this.app.sound.play('click');
+      }
+      this.aiming = null;
+      return;
+    }
+    if (this.hand) {
+      if (!this.touch) {
+        this.hold(x, y);
+        this.confirm();
+      }
+      return;
+    }
+    const tile = this.tileAt(x, y);
+    const hz = g.s.hazard;
+    if (tile && hz.on && hz.tx === tile.tx && hz.ty === tile.ty) {
+      const kind = g.level.hazard?.kind;
+      if (kind === 'pizza') return void this.send({ c: 'pizza' }, x, y);
+      if (kind === 'phone') return void this.send({ c: 'phone', hang: true }, x, y);
+    }
+    const t = this.towerUnder(x, y);
+    if (t) {
+      if (this.picked === t.id) this.select(null);
+      else this.select(t.id);
+      return;
+    }
+    const f = this.foeUnder(x, y);
+    if (f !== null) {
+      const b = this.view.bodies.get(f);
+      if (b) this.meet(b.k);
+      return;
+    }
+    if (tile && g.board.has(tile.tx, tile.ty, T.boxes)) {
+      if (this.boxes && this.boxes.tx === tile.tx && this.boxes.ty === tile.ty) {
+        this.boxes = null;
+        return void this.send({ c: 'clear', ...tile }, x, y);
+      }
+      this.boxes = tile;
+      this.notes.say(`Moving boxes. Tap again to clear them for ${BOX_COST} Coffee.`, x, y, false);
+      return;
+    }
+    this.boxes = null;
+    this.select(null);
+  }
+  private boxes: Tile | null = null;
+
+  private key(e: KeyboardEvent): void {
+    if (this.covered || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const on = e.target as HTMLElement;
+    if (on.tagName === 'INPUT' || on.tagName === 'TEXTAREA') return;
+    const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+    const button = on.tagName === 'BUTTON';
+    if (k === ' ' && !(button && !on.classList.contains('go'))) {
+      e.preventDefault();
+      this.next();
+    } else if (k === 'Escape') {
+      if (!this.cancel()) {
+        if (this.picked !== null) this.select(null);
+        else this.hooks.menu();
+      }
+    } else if (k === 'P') this.pause();
+    else if (k === 'F') this.faster();
+    else if (k === 'M') this.app.toggleSound();
+    else if (k === 'Delete' || k === 'Backspace') this.cad();
+    else if (this.picked !== null && 'ASD'.includes(k)) this.buy('ASD'.indexOf(k));
+    else if (this.picked !== null && k === 'X') this.sell();
+    else if (this.picked !== null && k === 'T') this.aimMode(1);
+    else {
+      const i = HOTKEYS.indexOf(k);
+      if (i >= 0 && k.length === 1 && this.g.shop.includes(TOWER_ORDER[i])) this.take(TOWER_ORDER[i]);
+    }
+  }
+
+  // ---------------------------------------------------------------- doing
+
+  private send(c: Command, x = this.last.x, y = this.last.y): ReturnType<Driver['send']> {
+    const r = this.driver.send(c);
+    if (!r.ok) {
+      this.app.sound.play('refuse');
+      if (r.why) this.notes.say(r.why, x, y);
+      if (r.why?.startsWith('Not enough')) this.hud.refuse();
+    }
+    return r;
+  }
+
+  /** Pick a tower up from the keyboard, or put it back. */
+  private take(id: string): void {
+    if (this.hand === id) return this.drop();
+    this.select(null);
+    this.aiming = null;
+    this.hand = id;
+    this.ghost = this.touch ? null : this.hover;
+    this.free = [];
+    for (let ty = 0; ty < this.g.board.h; ty++) for (let tx = 0; tx < this.g.board.w; tx++) if (!this.g.tileWhy(id, tx, ty)) this.free.push({ tx, ty });
+    this.app.sound.play('click');
+    if (this.touch && !this.drag?.on) this.notes.say('Tap a spot on the floor.', innerWidth / 2, innerHeight * 0.45, false);
+  }
+
+  private drop(): void {
+    this.hand = null;
+    this.ghost = null;
+    cls(this.ask, 'hide', true);
+  }
+
+  private cancel(): boolean {
+    if (this.aiming !== null) {
+      this.aiming = null;
+      return true;
+    }
+    if (!this.hand) return false;
+    this.drop();
+    return true;
+  }
+
+  private hold(x: number, y: number): void {
+    this.last = { x, y };
+    this.ghost = this.tileAt(x, y);
+  }
+
+  private confirm(): void {
+    if (!this.hand || !this.ghost) return;
+    const { hand, ghost } = this;
+    const at = this.app.stage.project(ghost.tx + 0.5, 0.6, ghost.ty + 0.5);
+    const r = this.send({ c: 'place', k: hand, ...ghost }, at.x, at.y);
+    if (!r.ok) return;
+    this.free = this.free.filter((f) => f.tx !== ghost.tx || f.ty !== ghost.ty);
+    if (this.shift && !this.touch) return;
+    this.drop();
+  }
+  private get shift(): boolean {
+    return this.app.shift;
+  }
+
+  private select(id: number | null): void {
+    if (id !== null) this.app.sound.play('click');
+    this.picked = id;
+    this.sheetKey = '';
+    if (id === null) this.hud.showSheet(null);
+    this.app.stage.slide.x = this.app.stage.slide.y = 0;
+    this.aside = id !== null;
+  }
+
+  private buy(path: number): void {
+    if (this.picked === null) return;
+    const t = this.g.tower(this.picked);
+    if (!t) return;
+    const at = this.app.stage.project(t.x, 1, t.y);
+    this.send({ c: 'upgrade', id: t.id, path }, at.x, at.y);
+  }
+
+  private sell(): void {
+    if (this.picked === null) return;
+    if (this.send({ c: 'sell', id: this.picked }).ok) this.select(null);
+  }
+
+  private aimMode(by: number): void {
+    const t = this.picked !== null ? this.g.tower(this.picked) : null;
+    if (!t) return;
+    const modes = this.modes(t);
+    if (!modes) return;
+    const mode = modes[(modes.indexOf(t.mode) + by + modes.length) % modes.length];
+    if (this.send({ c: 'mode', id: t.id, mode }).ok) this.app.sound.play('click');
+  }
+
+  private modes(t: Tower): readonly TargetMode[] | null {
+    const r = TOWERS[t.k].role;
+    return r === 'trap' ? TRAP_TARGET_MODES : r === 'damage' || r === 'smash' ? TARGET_MODES : null;
+  }
+
+  private next(): void {
+    if (this.g.over) return;
+    if (this.paused) this.pause(false);
+    if (this.send({ c: 'next' }, innerWidth / 2, innerHeight * 0.6).ok) this.app.sound.play('key');
+  }
+
+  private cad(): void {
+    const b = this.hud.board.getBoundingClientRect();
+    this.send({ c: 'cad' }, b.right - 200, b.top);
+  }
+
+  private faster(): void {
+    const s = this.app.store.p.settings;
+    s.speed = (s.speed % 3) + 1;
+    this.app.store.keep();
+    this.app.sound.play('click');
+  }
+
+  pause(on = !this.paused): void {
+    if (this.g.s.players > 1 || this.g.over) return;
+    this.paused = on;
+    this.app.sound.play('click');
+  }
+
+  // ---------------------------------------------------------------- telling
+
+  private meet(k: string): void {
+    const d = COLLEAGUES[k];
+    this.notes.pass(d, this.app.face(k, true), d.counters.filter((c) => TOWERS[c]).slice(0, 4).map((c) => ({ name: TOWERS[c].name, img: this.app.towerPic(c) ?? '' })).filter((c) => c.img));
+  }
+
+  private nextUp(): void {
+    const { g } = this;
+    const groups = g.s.wave < g.waves.total ? g.waves.wave(g.s.wave) : [];
+    const n = new Map<string, number>();
+    for (const w of groups) n.set(w.who, (n.get(w.who) ?? 0) + w.n);
+    this.hud.setNext([...n].map(([k, c]) => ({ image: this.app.face(k), n: c, name: COLLEAGUES[k].name })));
+  }
+
+  private tell(list: Ev[]): void {
+    const { app, g } = this;
+    for (const e of list) {
+      switch (e.t) {
+        case 'wave': {
+          this.nextUp();
+          const boss = bossOf(g.waves.wave(e.n - 1));
+          app.sound.music({ scene: boss ? 'boss' : 'work', heat: Math.min(1, Number.isFinite(e.of) ? (e.n - 1) / (e.of - 1) : e.n / 30) });
+          if (boss) {
+            const d = COLLEAGUES[boss];
+            app.sound.play('boss');
+            this.notes.announce(d.name, d.quote, { img: app.face(boss), sec: 4.5, boss: true });
+            app.stage.addShake(0.3);
+          } else {
+            app.sound.play('wave');
+            this.notes.announce(e.n === e.of ? 'Last wave' : `Wave ${e.n}`, e.early ? `Early start: ${e.early} Coffee extra` : '', { sec: 1.5 });
+          }
+          for (const w of g.waves.wave(e.n - 1)) if (app.store.first('met', w.who) && !COLLEAGUES[w.who].boss) this.meet(w.who);
+          this.hooks.wave?.(this);
+          break;
+        }
+        case 'phase': {
+          const f = g.foe(e.id);
+          if (f) this.notes.announce(COLLEAGUES[f.k].name, e.phase === 2 ? 'Now the voice goes up.' : 'Last warning. Everyone hurries.', { sec: 2, boss: true });
+          break;
+        }
+        case 'end':
+          this.endT = e.reason === 'won' ? 2.4 : 1.6;
+          this.drop();
+          this.select(null);
+          app.sound.music({ scene: 'off' });
+          app.sound.play(e.reason === 'won' ? 'win' : 'lose');
+          this.notes.boss(null);
+          break;
+        case 'sold':
+          if (this.picked === e.by) this.select(null);
+          break;
+        case 'gift':
+          if (e.to === this.me) this.notes.announce(`${e.n} Coffee for you`, '', { sec: 1.6 });
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- somebody's first day
+
+  private teach(): void {
+    this.coach = h('div', { class: 'coach' }, h('span', { class: 'n' }), h('span', { class: 't' }));
+    this.hud.el.append(this.coach);
+    this.coachStep = 0;
+  }
+
+  private coachTick(): void {
+    if (!this.coach) return;
+    const { g } = this;
+    const mail = g.s.towers.filter((t) => t.k === 'autoreply');
+    const steps: [string, () => boolean, string?][] = [
+      [this.touch ? 'Everybody wants something from you. Drag the Auto-Reply onto the floor, next to the walkway.' : 'Everybody wants something from you. Take the Auto-Reply and put it next to the walkway.', () => mail.length > 0, '[data-id="autoreply"]'],
+      ['A Coffee Machine pays for the rest. Put one anywhere you like, or save up for another Auto-Reply.', () => g.s.towers.length > 1 || g.s.phase !== 'plan', '[data-id="coffee"]'],
+      ['Ready? Clock in and the first people walk through the door.', () => g.s.phase !== 'plan', '.go'],
+      ['Tap a tower to upgrade it. One upgraded tower does more than two plain ones.', () => g.s.totals.upgrades > 0],
+      ['Too many at once? Ctrl Alt Del freezes the whole floor and closes the worst one.', () => g.s.totals.cad > 0 || g.s.wave >= 7, '.cad'],
+    ];
+    while (this.coachStep < steps.length && steps[this.coachStep][1]()) this.coachStep++;
+    this.hud.el.querySelectorAll('.point').forEach((e) => e.classList.remove('point'));
+    const s = steps[this.coachStep];
+    // The last two wait until they mean something.
+    const wait = !s || (this.coachStep === 3 && g.coffee(this.me) < 40) || (this.coachStep === 4 && (!g.cadReady || g.s.foes.length < 6));
+    cls(this.coach, 'hide', wait || this.notes.busy || this.picked !== null);
+    if (!s) {
+      this.coach.remove();
+      this.coach = null;
+      return;
+    }
+    text(this.coach.querySelector('.n')!, `${this.coachStep + 1}/5`);
+    text(this.coach.querySelector('.t')!, s[0]);
+    if (!wait && s[2] && !this.hand) this.hud.el.querySelector(s[2])?.classList.add('point');
+  }
+
+  // ---------------------------------------------------------------- the picture
+
+  private targetHour(): number {
+    const { g } = this;
+    const [a, b] = g.level.look.day;
+    if (!Number.isFinite(g.waves.total)) return (a + g.s.wave * 0.75 + g.time * 0.004) % 24;
+    if (g.s.wave === 0) return a;
+    const part = Math.min(1, Math.max(0, 1 - g.s.timer / 16));
+    return a + (b - a) * Math.min(1, (g.s.wave - 1 + (g.s.wave < g.waves.total ? part * 0.8 : 0)) / Math.max(1, g.waves.total - 1));
+  }
+
+  frame(real: number): void {
+    const { app, g } = this;
+    const { stage, pup, fx } = app;
+    const speed = g.s.players > 1 ? 1 : app.store.p.settings.speed;
+    const still = this.paused || (this.covered && g.s.players === 1);
+    const dt = still ? 0 : real * speed;
+    this.time += real;
+    const alpha = this.driver.advance(
+      dt,
+      () => this.view.before(),
+      (e) => {
+        this.view.events(e);
+        this.tell(e);
+      },
+    );
+    const want = this.targetHour();
+    this.hour = want < this.hour - 3 ? want : this.hour + (want - this.hour) * Math.min(1, real * 0.8);
+    stage.setHour(this.hour, g.level.look.indoor);
+
+    pup.begin();
+    this.view.draw(alpha, dt, real, { picked: this.picked, hover: this.hover && !this.hand ? (g.towerAt(this.hover.tx, this.hover.ty)?.id ?? null) : null });
+    this.overlay();
+    pup.end();
+    fx.end(still ? real : dt);
+    this.panel(real);
+    this.notes.step(real, stage.insets.t);
+    this.coachTick();
+    stage.render(real);
+    if (this.endT > 0 && (this.endT -= real) <= 0 && !this.ended) {
+      this.ended = true;
+      this.hooks.end(this);
+    }
+  }
+
+  /** The tower in your hand, what it reaches, and where it may stand. */
+  private overlay(): void {
+    const { g, reach } = this;
+    const { pup, fx, stage } = this.app;
+    const { board } = g;
+    if (this.hand) {
+      const a = 0.2 + 0.05 * Math.sin(this.time * 4);
+      for (const f of this.free) fx.now('tile', f.tx + 0.5, board.tops[f.ty * board.w + f.tx] + 0.012, f.ty + 0.5, 0.94, C.cream, a, { flat: true });
+      const at = this.ghost;
+      cls(this.ask, 'hide', !(this.touch && at && !this.drag));
+      if (!at) return reach.hide();
+      const def = TOWERS[this.hand];
+      const check = g.canPlace(this.hand, at.tx, at.ty, this.me);
+      const st = g.preview(this.hand, at.tx, at.ty);
+      const good = check.ok;
+      const [x, y] = [at.tx + 0.5, at.ty + 0.5];
+      const top = board.tops[at.ty * board.w + at.tx];
+      pup.add(`towers/${this.hand}/000`, { x, y: top + 0.06 + 0.03 * Math.sin(this.time * 5), z: y, turn: 0, spin: this.time, fade: 0.12, flash: good ? 0.08 : 0 });
+      fx.now('tile', x, top + 0.02, y, 1.04, good ? C.leaf : C.tomato, 0.95, { flat: true });
+      const col = good ? C.cream : C.tomato;
+      if (def.role === 'chair') {
+        reach.hide();
+        const lane = g.bestLane(at.tx, at.ty, st.range);
+        this.lane(x, y, lane.dir, lane.length, col);
+      } else if (def.role === 'mortar' || st.global) {
+        reach.hide();
+        if (def.role !== 'mortar') this.covers(at, st.range, true, true);
+      } else {
+        reach.show(board, at.tx, at.ty, st.range, { sight: g.aims(this.hand), c: col, blinds: g.blindsDown });
+        if (def.role !== 'economy' && def.role !== 'support') this.covers(at, st.range, g.aims(this.hand), false);
+      }
+      if (this.touch && !this.drag) {
+        const q = stage.project(x, 0, y + (stage.view === 'wide' ? 0.6 : 0));
+        this.ask.style.left = `${Math.max(100, Math.min(innerWidth - 100, q.x))}px`;
+        this.ask.style.top = `${Math.min(innerHeight - 60, q.y + 14)}px`;
+        this.askYes.disabled = !good;
+        text(this.askYes.firstElementChild!, good ? `Place for ${check.cost}` : 'Not here');
+      }
+      return;
+    }
+    cls(this.ask, 'hide', true);
+    if (this.aiming !== null) {
+      reach.hide();
+      const t = g.tower(this.aiming);
+      const at = this.hover;
+      if (t && at) fx.now('ring', at.tx + 0.5, 0.03, at.ty + 0.5, g.stats(t).aoe * 2, C.tomato, 0.95, { flat: true });
+      return;
+    }
+    const id = this.picked ?? (this.hover ? (g.towerAt(this.hover.tx, this.hover.ty)?.id ?? null) : null);
+    const t = id === null ? undefined : g.tower(id);
+    if (!t) return reach.hide();
+    const def = TOWERS[t.k];
+    const st = g.stats(t);
+    if (def.role === 'chair') {
+      reach.hide();
+      this.lane(t.x, t.y, t.dir, g.laneOf(t), C.cream);
+    } else if (def.role === 'mortar') {
+      reach.hide();
+      fx.now('ring', t.ax, 0.03, t.ay, st.aoe * 2, C.tomato, 0.95, { flat: true });
+      fx.now('cross', t.ax, 0.03, t.ay, 0.4, C.tomato, 0.95, { flat: true });
+    } else if (st.global) reach.hide();
+    else reach.show(board, t.tx, t.ty, st.range, { sight: g.aims(t.k), c: C.cream, blinds: g.blindsDown });
+  }
+
+  /** Dots on the bits of walkway it can do something about. */
+  private covers(at: Tile, range: number, sight: boolean, anywhere: boolean): void {
+    const { fx } = this.app;
+    const c = this.g.board.cover(at.tx, at.ty, anywhere ? 99 : range, { sight, anywhere, blinds: this.g.blindsDown });
+    c.pts.forEach((p, i) => i % 2 === 0 && fx.now('disc', p.x, 0.022, p.y, 0.17, C.mustard, 0.9, { flat: true }));
+  }
+
+  private lane(x: number, y: number, dir: number, len: number, c: (typeof C)[keyof typeof C]): void {
+    const { fx } = this.app;
+    const [dx, dy] = DIRS[dir];
+    for (let k = 0.6; k < len; k += 0.5) fx.now('arrow', x + dx * k, 0.03, y + dy * k, 0.42, c, 0.55 + 0.4 * Math.sin(this.time * 6 - k * 2), { flat: true, rot: Math.atan2(dy, dx) });
+  }
+
+  private panel(dt: number): void {
+    const { g, hud, shown: v } = this;
+    const s = g.s;
+    v.focus = s.focus;
+    v.focusMax = s.focusMax;
+    v.coffee = g.coffee(this.me);
+    v.hour = this.hour;
+    v.wave = s.wave;
+    v.waves = Number.isFinite(g.waves.total) ? g.waves.total : 0;
+    v.phase = g.over ? 'over' : s.phase === 'plan' || s.wave < g.waves.total ? 'ready' : 'over';
+    v.speed = this.app.store.p.settings.speed;
+    v.paused = this.paused;
+    v.cad = s.phase === 'running' ? Math.max(0, Math.min(1, 1 - (s.cadAt - g.time) / CAD_COOLDOWN)) : 0;
+    v.picked = this.hand;
+    v.timer = s.phase === 'running' ? s.timer : undefined;
+    v.early = Math.ceil(Math.max(0, s.timer) / EARLY_PER_COFFEE);
+    for (const k of g.shop) v.prices[k] = g.price(k, this.me);
+    hud.update(v, dt);
+    const boss = s.foes.find((f) => COLLEAGUES[f.k].boss && !f.gone);
+    this.notes.boss(boss && !g.over ? COLLEAGUES[boss.k].name : null, boss?.hp, boss?.max);
+    this.sheet(dt);
+  }
+
+  private sheet(dt: number): void {
+    const { g, hud } = this;
+    if (this.picked === null) return;
+    const t = g.tower(this.picked);
+    if (!t) return this.select(null);
+    const def = TOWERS[t.k];
+    const costs = [0, 1, 2].map((p) => (pathBlock(t.tiers, p) ? null : g.upgradePrice(t, p)));
+    const coffee = g.coffee(this.me);
+    const mine = g.mayTouch(t, this.me);
+    const claim = g.claimValue(t);
+    const key = [t.id, t.tiers, t.mode, t.quiet, t.dir, mine, costs, costs.map((c) => c !== null && coffee >= c), claim > 0].join('|');
+    const st = g.stats(t);
+    this.factsT -= dt;
+    if (key === this.sheetKey) {
+      if (this.factsT <= 0) {
+        this.factsT = 0.25;
+        hud.sheetFacts(facts(def, st, t), g.sellValue(t));
+        const pot = document.querySelector('.sheet .pot .num');
+        if (pot) text(pot, claim);
+      }
+      return;
+    }
+    this.sheetKey = key;
+    const modes = this.modes(t);
+    const trap = def.role === 'trap';
+    const tags = traits(def, st);
+    const extra = h(
+      'div',
+      { class: 'extra' },
+      tags.length ? h('p', { class: 'tags' }, tags.join(' · ')) : null,
+      t.quiet ? h('p', { class: 'quiet' }, QUIET[t.quiet]) : null,
+      modes ? h('p', { class: 'mode' }, trap ? (TRAP_TARGET_HELP[t.mode] ?? '') : TARGET_HELP[t.mode]) : null,
+      st.bank ? h('button', { class: 'key petrol pot', type: 'button', 'data-k': 'pot', disabled: claim <= 0, onclick: () => this.send({ c: 'claim', id: t.id }) }, h('span', { class: 'cap' }, 'Empty the pot', h('span', { class: 'num' }, claim))) : null,
+      def.role === 'chair' ? h('button', { class: 'key', type: 'button', 'data-k': 'turn', onclick: () => this.send({ c: 'turn', id: t.id, dir: (t.dir + 1) % 4 }) }, h('span', { class: 'cap' }, 'Turn the chair')) : null,
+      def.role === 'mortar' ? h('button', { class: 'key', type: 'button', 'data-k': 'aim', onclick: () => { this.aiming = t.id; this.notes.say('Choose where the tomatoes land.', innerWidth / 2, innerHeight / 2, false); } }, h('span', { class: 'cap' }, 'Choose where it lands')) : null,
+    );
+    const at = this.app.stage.project(t.x, 0.6, t.y);
+    hud.showSheet({
+      def,
+      tiers: t.tiers,
+      image: this.app.towerPic(t.k, t.tiers) ?? '',
+      facts: facts(def, st, t),
+      costs: costs.map((c) => (mine ? c : null)),
+      coffee,
+      sell: g.sellValue(t),
+      target: modes && mine ? { label: (trap ? TRAP_TARGET_LABELS[t.mode] : null) ?? TARGET_LABELS[t.mode], prev: () => this.aimMode(-1), next: () => this.aimMode(1) } : null,
+      buy: (p) => this.buy(p),
+      sellIt: () => this.sell(),
+      close: () => this.select(null),
+      extra: extra.childElementCount ? extra : null,
+      left: at.x > innerWidth * 0.62,
+    });
+    if (this.aside) {
+      this.aside = false;
+      this.makeRoom(at.x, at.y);
+    }
+  }
+
+  /** On a phone the sheet covers half the floor: slide the floor until the tower is in the other half. */
+  private makeRoom(x: number, y: number): void {
+    const r = document.querySelector('.sheet')?.getBoundingClientRect();
+    if (!r || x < r.left - 30 || x > r.right + 30 || y < r.top - 50 || y > r.bottom + 30) return;
+    const { slide, insets } = this.app.stage;
+    if (r.width > innerWidth * 0.8) slide.y = (insets.t + r.top) / 2 - y;
+    else slide.x = r.left > innerWidth - r.right ? r.left / 2 - x : (r.right + innerWidth) / 2 - x;
+  }
+
+  /** Seconds the day took. */
+  get seconds(): number {
+    return Math.round(this.g.s.tick / TICK_RATE);
+  }
+
+  dispose(): void {
+    this.abort.abort();
+    this.hud.dispose();
+    this.app.stage.scene.remove(this.reach.mesh);
+    this.app.stage.setPulse(0);
+    this.app.stage.slide.x = this.app.stage.slide.y = 0;
+  }
+}

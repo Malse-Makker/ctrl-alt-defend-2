@@ -4,6 +4,16 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
+| 2026-12-22 | Alleen hoge meubels houden het zicht tegen (kasten, wanden, zuilen), lage niet | Je ziet aan het voorwerp zelf of een toren eroverheen kijkt; niemand hoeft een lijstje te onthouden |
+| 2026-12-22 | Een golf eerder starten levert Coffee op: 1 per 4 seconden die je overslaat | Goede spelers wachten niet, en durven wordt beloond |
+| 2026-12-22 | Ctrl+Alt+Del: alles staat 2,5 seconde stil, de zwaarste collega (geen baas) verdwijnt, bazen verliezen 8%. Afkoeltijd 80 seconden, eerste keer na 30 seconden, gedeeld door het team | Een noodknop die een ronde kan redden, maar niet de verdediging vervangt |
+| 2026-12-22 | Nieuwe collega: The Birthday, met taart. Geneest iedereen binnen 2 tegels | Dwingt je om iemand anders dan de voorste te kiezen |
+| 2026-12-22 | Boss Rush: 11 bazen achter elkaar, 260 Coffee om mee te beginnen. Endless: golven uit een formule, elke 10e een baas | Twee eindspellen zonder extra levels te hoeven bouwen |
+| 2026-12-22 | Een ronde wordt bij elke golf bewaard en kun je later afmaken | Een ronde duurt 6 tot 15 minuten; op een telefoon word je gestoord |
+| 2026-12-22 | Recognition bij opnieuw spelen: het verschil met je beste ronde, en minstens 2 | Steeds hetzelfde makkelijke level spelen is dan niet de snelste weg |
+| 2026-12-22 | Geluid en muziek worden live gemaakt in de browser, zonder geluidsbestanden | Eigen werk, geen download, en de muziek kan meegaan met hoe druk het is |
+| 2026-12-22 | Liftdeuren tussen de schermen, een personeelspas bij elke nieuwe collega | Laden valt niet op, en je leert de collega kennen op het moment dat hij binnenloopt |
+| 2026-12-22 | Het spel meet zelf de beeldsnelheid en tekent minder pixels als het te traag wordt | Oude laptops en telefoons doen dan mee zonder dat iemand een instelling hoeft te zoeken |
 | 2026-12-22 | Stijl: "de werkdag als licht", kantoor uit 1974 met de problemen van nu. Zie `docs/style/STYLE.md` | Moet in een oogopslag anders zijn dan versie 1 en dan andere tower defenses |
 | 2026-12-22 | De camera kijkt recht de kamer in (poppenhuis), niet schuin isometrisch | Vult een breed scherm beter, en op een staande telefoon draait de kamer een kwartslag |
 | 2026-12-22 | Een level is een werkdag: golf 1 is 9 uur, de baas komt aan het eind van de middag. Het zonlicht schuift mee | Je ziet hoe ver je bent zonder naar een teller te kijken |

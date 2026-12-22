@@ -185,7 +185,12 @@ export class Game {
     return s;
   }
 
-  private live(t: Tower): Stats {
+  /** What a tower would do on a tile, before you pay for it. */
+  preview(k: string, tx: number, ty: number): Stats {
+    return this.live({ id: 0, k, tiers: [0, 0, 0], tx, ty, x: tx + 0.5, y: ty + 0.5 });
+  }
+
+  private live(t: Pick<Tower, 'id' | 'k' | 'tiers' | 'tx' | 'ty' | 'x' | 'y'>): Stats {
     const def = TOWERS[t.k];
     const s = computeStats(def, t.tiers);
     const b = this.board;

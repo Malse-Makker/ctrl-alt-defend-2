@@ -159,7 +159,7 @@ export class Puppets {
     const out: Batch[] = [];
     const t = tiers ? [...tiers].map(Number) : [0, 0, 0];
     const top = t.indexOf(Math.max(...t));
-    const keep = tiers ? (p: Part): boolean => shown(p.show, t) : undefined;
+    const keep = (p: Part): boolean => shown(p.show, t);
     const paint = tiers && t[top] >= 3 ? (k: number): [number, number, number] | null => (k === 1 ? PATH_COLOR[top] : t[top] >= 4 ? PATH_HULL[top] : null) : undefined;
     for (const n of [name, `${name}.glass`]) {
       const g = pack.geometry(n, { keep, paint, pivots: true });
