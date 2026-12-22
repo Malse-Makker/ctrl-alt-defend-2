@@ -2,6 +2,14 @@
 
 What changed for players, newest first.
 
+## [0.9.0] - 2026-12-22
+
+Level 8, Hot Desks: nobody owns a desk, so you build on everyone else’s.
+
+- Every wave a few desks are booked. When a desk phone rings, hang up for Coffee.
+- The Pomodoro Timer lobs a tomato over walls onto a tile you pick.
+- The Birthday hands out cake, and everyone around her gets HP back.
+
 ## [0.8.0] - 2026-12-22
 
 Level 7, The Car Park: two floors down, three rows of cars, no signal.
