@@ -2,6 +2,16 @@
 
 What changed for players, newest first.
 
+## [0.17.0] - 2026-12-22
+
+Work as a team: up to eight people on one floor.
+
+- Start a team and send the link, or read the five-letter code out loud.
+- Everybody has their own Coffee and their own towers, and income is split. The host can change both.
+- Give Coffee to somebody who is short, call something across the floor, or point at a spot.
+- A refresh or a lost connection gives you your chair back. If somebody leaves, the others get their Coffee and their towers.
+- On an upright phone there is a menu button now.
+
 ## [0.16.0] - 2026-12-22
 
 Level 15, Boardroom III: your annual review, at night, with both doors open.

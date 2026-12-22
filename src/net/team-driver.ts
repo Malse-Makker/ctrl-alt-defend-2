@@ -1,11 +1,23 @@
 // Plays the server's log on this browser's own copy of the game, a fraction of a second behind.
-import type { Driver } from '../game/driver';
+import type { Crew, Driver } from '../game/driver';
 import { apply, type Command } from '../sim/commands';
 import { DT } from '../sim/economy';
 import type { Game } from '../sim/game';
 import { hashText } from '../sim/math';
 import type { Check, Ev, State } from '../sim/state';
-import type { Op } from './protocol';
+import type { Op, TeamInfo } from './protocol';
+
+/** The line to the server. Every call says whether it went out. */
+export interface Out {
+  cmd(c: Command): boolean;
+  sync(): void;
+  speed(n: number): void;
+  pause(on: boolean): void;
+  mark(x: number, y: number): void;
+  call(n: number): void;
+}
+
+const nothing = (): void => {};
 
 /** Ticks we like to have in hand, so a late message does not stop the picture. */
 const HAND_MIN = 4;
@@ -22,14 +34,16 @@ export class TeamDriver implements Driver {
   private asked = false;
   /** How often this copy had to be replaced. Zero, unless a browser does arithmetic its own way. */
   repairs = 0;
-  /** The picture has to start over: we skipped a piece, or got a fresh copy. */
-  jumped: () => void = () => {};
+  readonly crew: Crew;
 
   constructor(
     readonly game: Game,
-    public me: number,
-    private readonly out: { cmd(c: Command): boolean; sync(): void },
-  ) {}
+    readonly me: number,
+    info: TeamInfo,
+    private readonly out: Out,
+  ) {
+    this.crew = { info, speed: (n) => out.speed(n), pause: (on) => out.pause(on), tellMark: (x, y) => out.mark(x, y), tellCall: (n) => out.call(n), changed: nothing, mark: nothing, call: nothing, no: nothing, waiting: nothing, jumped: nothing };
+  }
 
   // ---------------------------------------------------------------- from the server
 
@@ -48,7 +62,7 @@ export class TeamDriver implements Driver {
     this.asked = false;
     this.game.load(s);
     this.game.events.length = 0;
-    this.jumped();
+    this.crew.jumped();
   }
 
   // ---------------------------------------------------------------- to the server
@@ -74,10 +88,10 @@ export class TeamDriver implements Driver {
 
   advance(seconds: number, before: () => void, after: (e: Ev[]) => void): number {
     const g = this.game;
-    if (this.ahead > 100) this.skip(after);
+    if (this.ahead > 100 * this.speed) this.skip(after);
     // Run a little faster when too much is waiting, a little slower when we are about to run dry.
-    const over = this.ahead - this.want;
-    const rate = Math.max(0.6, Math.min(2.5, 1 + over * 0.05));
+    const over = this.ahead - this.want * this.speed;
+    const rate = Math.max(0.6, Math.min(2.5, 1 + (over * 0.05) / this.speed));
     this.acc = Math.min(this.acc + seconds * rate, 0.35);
     this.orders(after);
     while (this.acc >= DT) {
@@ -130,13 +144,13 @@ export class TeamDriver implements Driver {
   private skip(after: (e: Ev[]) => void): void {
     const g = this.game;
     this.orders();
-    while (this.ahead > this.want) {
+    while (this.ahead > this.want * this.speed) {
       this.tick();
       this.orders();
       if (g.events.length > 200) g.events = g.events.filter((e) => e.t === 'end');
     }
     const end = g.drain().filter((e) => e.t === 'end');
-    this.jumped();
+    this.crew.jumped();
     if (end.length) after(end);
   }
 }

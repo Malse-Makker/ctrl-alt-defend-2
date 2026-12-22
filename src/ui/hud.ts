@@ -178,12 +178,12 @@ export class Hud {
       h(
         'div',
         { class: 'right' },
-        sq('Speed', this.speedCap, () => api.speed(), 'keep'),
-        sq('Pause', this.pauseCap, () => api.pause(), 'keep'),
+        sq('Speed', this.speedCap, () => api.speed(), 'keep sp'),
+        sq('Pause', this.pauseCap, () => api.pause(), 'pz'),
         sq('Sound', snd, () => {
           snd.innerHTML = api.sound() ? ICON.sound : ICON.mute;
         }),
-        sq('Menu', h('span', { class: 'cap', html: ICON.menu }), () => api.menu()),
+        sq('Menu', h('span', { class: 'cap', html: ICON.menu }), () => api.menu(), 'keep'),
       ),
     );
     this.well = h('div', { class: 'well', role: 'group', 'aria-label': 'Towers' });

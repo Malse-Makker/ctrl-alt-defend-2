@@ -3,7 +3,7 @@ import { key, trap, type Screen } from './kit';
 import type { Settings } from '../../app/profile';
 
 /** The memo you hang on your chair when you walk away. */
-export function menuScreen(o: { floor: string; resume(): void; again(): void; options(): void; leave(): void; team: boolean }): Screen {
+export function menuScreen(o: { floor: string; resume(): void; again(): void; options(): void; leave(): void; team: boolean; stop?(): void }): Screen {
   const el = h(
     'div',
     { class: 'shade', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Back in five' },
@@ -12,7 +12,7 @@ export function menuScreen(o: { floor: string; resume(): void; again(): void; op
       { class: 'memo2' },
       h('h2', {}, 'Back in five'),
       h('p', {}, o.team ? 'Your team keeps working while you read this.' : `${o.floor} waits for you.`),
-      h('div', { class: 'list' }, key('Back to work', o.resume, { tone: 'red' }), o.team ? null : key('Start this day over', o.again), key('Settings', o.options), key(o.team ? 'Leave the team' : 'Go home', o.leave)),
+      h('div', { class: 'list' }, key('Back to work', o.resume, { tone: 'red' }), o.team ? null : key('Start this day over', o.again), key('Settings', o.options), o.stop ? key('Stop this day for everyone', o.stop) : null, key(o.team ? 'Leave the team' : 'Go home', o.leave)),
       h('dl', { class: 'keys' }, ([['Space', 'next wave'], ['1 to R', 'pick a tower'], ['Shift', 'keep building'], ['A S D', 'upgrade'], ['T, X', 'target, sell'], ['P, F', 'pause, speed'], ['Delete', 'Ctrl Alt Del']] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
     ),
   );

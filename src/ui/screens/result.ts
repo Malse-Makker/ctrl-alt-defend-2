@@ -17,6 +17,8 @@ export interface ResultApi {
   next: { label: string; go(): void } | null;
   again(): void;
   lift(): void;
+  /** In a team the only way on is back to the others. */
+  team?: { back(): void; leave(): void };
   /** Returns whether it arrived. */
   feedback(fun: number, words: string, name: string): Promise<boolean>;
   name: string;
@@ -94,7 +96,7 @@ export function resultScreen(api: ResultApi): Screen {
       ),
       s.mode === 'career' && won ? h('div', { class: 'recog' }, h('p', {}, api.recognition > 0 ? [h('b', { class: 'num' }, `+${api.recognition}`), ' Recognition from upstairs.'] : 'Upstairs has seen this before.', api.record ? ' Your best day on this floor.' : ''), stamp) : null,
       ask,
-      h('footer', {}, api.next && won ? key(api.next.label, api.next.go, { tone: 'red', cls: 'wide2' }) : key(won ? 'Play again' : 'Try again', api.again, { tone: 'red', cls: 'wide2' }), api.next && won ? key('Again', api.again) : null, key('Lift', api.lift)),
+      api.team ? h('footer', {}, key('Back to the team', api.team.back, { tone: 'red', cls: 'wide2' }), key('Leave the team', api.team.leave)) : h('footer', {}, api.next && won ? key(api.next.label, api.next.go, { tone: 'red', cls: 'wide2' }) : key(won ? 'Play again' : 'Try again', api.again, { tone: 'red', cls: 'wide2' }), api.next && won ? key('Again', api.again) : null, key('Lift', api.lift)),
     ),
   );
   // The stamp comes down, then the stars, one after the other.

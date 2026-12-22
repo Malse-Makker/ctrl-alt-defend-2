@@ -40,8 +40,13 @@ if [[ "${CODE:-}" != "0" ]]; then
 fi
 for _ in $(seq 1 12); do
   V="$(live)"
-  if grep -q "\"commit\":\"$COMMIT\"" <<< "$V"; then echo "Live: $V"; exit 0; fi
+  if grep -q "\"commit\":\"$COMMIT\"" <<< "$V"; then 
+    MP="$("${SSH[@]}" "$HOST" "curl -fsS -m 5 http://127.0.0.1:$PORT/mp/health 2>/dev/null || true")"
+    API="$("${SSH[@]}" "$HOST" "curl -fsS -m 5 http://127.0.0.1:$PORT/api/health 2>/dev/null || true")"
+    [[ -n "$MP" && -n "$API" ]] || { sleep 2; continue; }
+    echo "Live: $V"; echo "Teams: $MP"; echo "Relay: $API"; exit 0
+  fi
   sleep 2
 done
-echo "Built, but version.json says: ${V:-nothing}" >&2
+echo "Built, but not everything answers. version.json: ${V:-nothing}, teams: ${MP:-nothing}, relay: ${API:-nothing}" >&2
 exit 1

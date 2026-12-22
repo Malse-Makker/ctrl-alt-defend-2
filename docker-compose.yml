@@ -14,6 +14,21 @@ services:
       - "${WEB_PORT:-8092}:80"
     depends_on:
       - relay
+      - mp
+
+  mp:
+    build:
+      context: .
+      dockerfile: deploy/mp.Dockerfile
+    container_name: cad2-mp
+    restart: unless-stopped
+    environment:
+      # Only needed for pages on another host than this server.
+      MP_ORIGINS: ${MP_ORIGINS:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
 
   relay:
     build: ./server/relay

@@ -10,7 +10,13 @@ import { liftScreen } from '../ui/screens/lift';
 import { resultScreen } from '../ui/screens/result';
 import { menuScreen, optionsScreen } from '../ui/screens/menu';
 import { handbookScreen } from '../ui/screens/handbook';
+import { doorScreen, lobbyScreen, noticeScreen, type Lobby } from '../ui/screens/team';
+import type { Driver } from '../game/driver';
+import type { TeamDriver } from '../net/team-driver';
+import type { ToServer } from '../net/protocol';
+import { lastSeat } from '../net/link';
 import { Attract } from './attract';
+import { Team } from './team';
 import type { App } from './app';
 import { savedRound, saveRound, type Saved } from './profile';
 import { roundReport, sendFeedback, sendRound } from './report';
@@ -20,6 +26,8 @@ export class Flow {
   private sheet: Screen | null = null;
   private round: Round | null = null;
   private busy = false;
+  private team: Team | null = null;
+  private meeting: Lobby | null = null;
 
   constructor(private readonly app: App) {}
 
@@ -29,6 +37,7 @@ export class Flow {
     this.screen?.dispose?.();
     this.screen?.el.remove();
     this.screen = s;
+    if (s !== this.meeting) this.meeting = null;
     if (s) this.app.top.append(s.el);
   }
 
@@ -72,6 +81,10 @@ export class Flow {
   async start(): Promise<void> {
     await this.lobby();
     this.title();
+    const code = new URLSearchParams(location.search).get('join');
+    const seat = lastSeat();
+    if (seat) this.connect({ t: 'back', code: seat.code, token: seat.token, v: __VERSION__ });
+    else if (code !== null) this.door(code.slice(0, 9));
     await this.app.doors.open();
   }
 
@@ -105,7 +118,10 @@ export class Flow {
           this.click();
           this.options();
         },
-        extras: [],
+        extras: [{ label: 'Work as a team', go: () => {
+          this.click();
+          this.door('');
+        } }],
       }),
     );
   }
@@ -184,33 +200,160 @@ export class Flow {
     );
   }
 
+  // ---------------------------------------------------------------- a team
+
+  private address(code: string | null): string {
+    const u = new URL(location.href);
+    u.search = code ? `?join=${code}` : '';
+    u.hash = '';
+    return u.href;
+  }
+
+  private door(code: string, why?: string): void {
+    const { store } = this.app;
+    const go = (hello: ToServer, name: string): void => {
+      this.click();
+      store.p.name = name.trim();
+      store.keep();
+      this.connect(hello);
+    };
+    this.over(
+      doorScreen({
+        name: store.p.name,
+        code,
+        why,
+        create: (name) => go({ t: 'create', name, reach: store.reach, v: __VERSION__ }, name),
+        join: (c, name) => go({ t: 'join', code: c, name, v: __VERSION__ }, name),
+        back: () => {
+          this.click();
+          this.quit();
+          this.over(null);
+        },
+      }),
+    );
+  }
+
+  private connect(hello: ToServer): void {
+    this.team?.leave();
+    let seated = false;
+    const team: Team = new Team(hello, {
+      changed: () => {
+        if (team !== this.team || !team.info) return;
+        if (!seated) {
+          seated = true;
+          history.replaceState(null, '', this.address(team.info.code));
+          if (!team.info.playing) this.meet();
+        } else if (this.meeting) this.meeting.show(team.info, team.you);
+        // Somebody called the day off while you were working.
+        else if (this.round && !team.info.playing && !this.round.g.over) void this.toMeeting();
+      },
+      begin: (d) => void this.teamDay(d),
+      no: (why) => this.meeting?.say(why),
+      end: (why) => {
+        if (team !== this.team) return;
+        this.team = null;
+        history.replaceState(null, '', this.address(null));
+        if (hello.t === 'back' && !seated) return;
+        if (!seated) return this.door(hello.t === 'join' ? hello.code : '', why);
+        this.over(noticeScreen('The team is gone', why, 'To the lobby', () => {
+          this.click();
+          void this.home();
+        }));
+      },
+    });
+    this.team = team;
+  }
+
+  /** The meeting room, on top of the lobby. */
+  private meet(): void {
+    const { team, app } = this;
+    if (!team?.info) return;
+    this.over(null);
+    this.meeting = lobbyScreen({
+      invite: this.address(team.info.code),
+      reach: app.store.reach,
+      modes: app.store.p.promoted >= 15,
+      set: (s) => {
+        this.click();
+        team.set(s);
+      },
+      go: () => {
+        this.click();
+        team.go();
+      },
+      leave: () => {
+        this.click();
+        this.quit();
+        this.title();
+      },
+      click: this.click,
+    });
+    this.put(this.meeting);
+    this.meeting.show(team.info, team.you);
+  }
+
+  private quit(): void {
+    this.team?.leave();
+    this.team = null;
+    history.replaceState(null, '', this.address(null));
+  }
+
+  /** Back to the others, wherever you are now. */
+  private async toMeeting(): Promise<void> {
+    const { team, app } = this;
+    if (!team) return this.home();
+    team.lobby();
+    await this.once(async () => {
+      await app.doors.around('', 'Meeting room', async () => {
+        this.over(null);
+        this.put(null);
+        await this.lobby();
+        this.meet();
+      }, () => app.sound.play('lift'));
+    });
+  }
+
+  private async teamDay(d: TeamDriver): Promise<void> {
+    // The doors may just be moving for something else: everybody leaves together, so wait for them.
+    while (this.busy) await new Promise((ok) => setTimeout(ok, 120));
+    if (!this.team || this.team.driver !== d) return;
+    await this.once(() => this.work(d));
+  }
+
   // ---------------------------------------------------------------- a day
 
   async play(id: number, o: Options = {}, save?: Saved): Promise<void> {
     await this.once(async () => {
-      const { app } = this;
-      const level = LEVELS[id];
-      await app.doors.around(
-        String(id),
-        level.name,
-        async () => {
-          const room = await app.floor(level);
-          this.put(null);
-          this.over(null);
-          const g = save ? Game.from(level, save.state) : new Game(level, { seed: (Math.random() * 2 ** 31) | 0, ...o });
-          const started = performance.now();
-          const round: Round = new Round(app, room, new LocalDriver(g), {
-            end: (r) => this.done(r, (performance.now() - started) / 1000),
-            menu: () => this.menu(),
-            wave: (r) => saveRound({ v: __VERSION__, level: id, state: JSON.parse(JSON.stringify(r.g.s)) }),
-          });
-          this.round = round;
-          app.show({ frame: (dt) => round.frame(dt), fit: () => round.fit(), dispose: () => round.dispose() });
-          app.sound.music({ scene: 'plan', heat: 0, tune: id - 1 });
-        },
-        () => app.sound.play('lift'),
-      );
+      const g = save ? Game.from(LEVELS[id], save.state) : new Game(LEVELS[id], { seed: (Math.random() * 2 ** 31) | 0, ...o });
+      await this.work(new LocalDriver(g));
     });
+  }
+
+  private async work(driver: Driver): Promise<void> {
+    const { app } = this;
+    const { level } = driver.game;
+    const { id } = level;
+    await app.doors.around(
+      String(id),
+      level.name,
+      async () => {
+        const room = await app.floor(level);
+        this.put(null);
+        this.over(null);
+        const started = performance.now();
+        const round: Round = new Round(app, room, driver, {
+          end: (r) => this.done(r, (performance.now() - started) / 1000),
+          menu: () => this.menu(),
+          wave: (r) => {
+            if (!driver.crew) saveRound({ v: __VERSION__, level: id, state: JSON.parse(JSON.stringify(r.g.s)) });
+          },
+        });
+        this.round = round;
+        app.show({ frame: (dt) => round.frame(dt), fit: () => round.fit(), dispose: () => round.dispose() });
+        app.sound.music({ scene: 'plan', heat: 0, tune: id - 1 });
+      },
+      () => app.sound.play('lift'),
+    );
   }
 
   private menu(): void {
@@ -221,7 +364,11 @@ export class Flow {
     this.over(
       menuScreen({
         floor: g.level.name,
-        team: g.s.players > 1,
+        team: !!this.team,
+        stop: this.team?.host ? () => {
+          this.click();
+          void this.toMeeting();
+        } : undefined,
         resume: () => {
           this.click();
           this.over(null);
@@ -237,6 +384,11 @@ export class Flow {
         },
         leave: () => {
           this.click();
+          if (this.team) {
+            this.quit();
+            void this.home();
+            return;
+          }
           // A day you walk out of can be picked up later, from the start of the wave you were in.
           if (g.s.phase === 'plan') saveRound(null);
           void this.home(app.store.reach);
@@ -263,7 +415,8 @@ export class Flow {
     const { p } = app.store;
     const { g } = r;
     const id = g.level.id;
-    saveRound(null);
+    const { team } = this;
+    if (!team) saveRound(null);
     p.rounds++;
     const flawless = g.s.focus >= g.s.focusMax;
     const before = p.stars[id] ?? 0;
@@ -279,7 +432,8 @@ export class Flow {
     }
     app.store.keep();
     const report = roundReport(g, p, real);
-    void sendRound(report);
+    // One report per day: the host sends it.
+    if (!team || team.host) void sendRound(report);
     const next = LEVELS[id + 1];
     this.over(null);
     this.put(
@@ -300,6 +454,17 @@ export class Flow {
           this.click();
           void this.home(Math.min(id + (g.s.phase === 'won' ? 1 : 0), app.store.reach));
         },
+        team: team ? {
+          back: () => {
+            this.click();
+            void this.toMeeting();
+          },
+          leave: () => {
+            this.click();
+            this.quit();
+            void this.home();
+          },
+        } : undefined,
         feedback: (fun, words, name) => {
           p.name = name;
           app.store.keep();

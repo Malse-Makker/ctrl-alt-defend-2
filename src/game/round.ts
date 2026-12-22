@@ -18,6 +18,9 @@ import { Reach } from './overlay';
 import { RoundView } from './view';
 import { HAZARD_LINE, QUIET, facts, traits } from './facts';
 import { Chore } from '../ui/chore';
+import { CrewPanel } from '../ui/crew';
+import { CALLS } from '../net/protocol';
+import { PLAYER } from './colours';
 import type { HazardDef } from '../sim/data/level-types';
 
 export const HOTKEYS = '1234567890QWER';
@@ -70,6 +73,12 @@ export class Round {
   /** Something lies on top of the desk (menu, mini-game). */
   covered = false;
   private chore: Chore | null = null;
+  private crew: CrewPanel | null = null;
+  /** Your next tap shows the others a spot. */
+  private pointing = false;
+  private marks: { by: number; x: number; y: number; t: number }[] = [];
+  /** In a team: towers you put down that the server has not answered yet. */
+  private wanted: { k: string; tx: number; ty: number; t: number }[] = [];
   private coach: HTMLElement | null = null;
   private coachStep = 0;
   private time = 0;
@@ -111,6 +120,7 @@ export class Round {
     );
     this.hud.el.append(this.ask);
     this.hour = this.targetHour();
+    if (driver.crew) this.withCrew(driver.crew);
     this.listen();
     this.fit();
     this.nextUp();
@@ -123,6 +133,53 @@ export class Round {
 
   get me(): number {
     return this.driver.me;
+  }
+
+  private withCrew(c: NonNullable<Driver['crew']>): void {
+    const { g, app } = this;
+    const panel = (this.crew = new CrewPanel(this.hud.el, {
+      coffee: (i) => g.coffee(i),
+      gift: (to, n) => this.send({ c: 'gift', to, n }),
+      call: (n) => c.tellCall(n),
+      point: () => {
+        this.drop();
+        this.select(null);
+        this.pointing = true;
+        this.notes.say('Tap the spot they should look at.', innerWidth / 2, innerHeight * 0.45, false);
+      },
+      click: () => app.sound.play('click'),
+    }));
+    const show = (): void => {
+      panel.show(c.info, this.me, g.s.shared);
+      cls(this.hud.el, 'guest', c.info.host !== this.me);
+    };
+    show();
+    c.changed = () => {
+      show();
+      this.paused = c.info.paused;
+    };
+    c.mark = (by, x, y) => {
+      this.marks.push({ by, x, y, t: 0 });
+      app.sound.play('warn', { vol: 0.5, pan: x / g.board.w - 0.5 });
+    };
+    c.call = (by, n) => {
+      panel.say(by, CALLS[n] ?? '');
+      app.sound.play('paper');
+    };
+    c.no = (why) => {
+      this.wanted = [];
+      app.sound.play('refuse');
+      if (why) this.notes.say(why, this.last.x || innerWidth / 2, this.last.y || innerHeight / 2);
+    };
+    c.waiting = (on) => panel.waiting(on);
+    c.jumped = () => {
+      this.view.bodies.clear();
+      this.nextUp();
+      this.sheetKey = '';
+      this.wanted = [];
+      if (g.over && this.endT < 0) this.tell([{ t: 'end', reason: g.s.reason ?? 'gaveup' }]);
+    };
+    this.paused = c.info.paused;
   }
 
   // ---------------------------------------------------------------- pointing
@@ -278,6 +335,13 @@ export class Round {
   private tap(x: number, y: number): void {
     const { g } = this;
     if (this.covered) return;
+    this.crew?.close();
+    if (this.pointing) {
+      this.pointing = false;
+      const p = this.app.stage.pick(x, y);
+      if (p && g.board.inside(Math.floor(p.x), Math.floor(p.z))) this.driver.crew?.tellMark(p.x, p.z);
+      return;
+    }
     if (this.aiming !== null) {
       const t = this.tileAt(x, y);
       if (t) {
@@ -373,10 +437,16 @@ export class Round {
     this.aiming = null;
     this.hand = id;
     this.ghost = this.touch ? null : this.hover;
-    this.free = [];
-    for (let ty = 0; ty < this.g.board.h; ty++) for (let tx = 0; tx < this.g.board.w; tx++) if (!this.g.tileWhy(id, tx, ty)) this.free.push({ tx, ty });
+    this.look();
     this.app.sound.play('click');
     if (this.touch && !this.drag?.on) this.notes.say('Tap a spot on the floor.', innerWidth / 2, innerHeight * 0.45, false);
+  }
+
+  /** Where the tower in your hand may stand. */
+  private look(): void {
+    const { hand, g } = this;
+    this.free = [];
+    if (hand) for (let ty = 0; ty < g.board.h; ty++) for (let tx = 0; tx < g.board.w; tx++) if (!g.tileWhy(hand, tx, ty) && !g.towerAt(tx, ty)) this.free.push({ tx, ty });
   }
 
   private drop(): void {
@@ -386,6 +456,11 @@ export class Round {
   }
 
   private cancel(): boolean {
+    if (this.crew?.close()) return true;
+    if (this.pointing) {
+      this.pointing = false;
+      return true;
+    }
     if (this.aiming !== null) {
       this.aiming = null;
       return true;
@@ -406,6 +481,10 @@ export class Round {
     const at = this.app.stage.project(ghost.tx + 0.5, 0.6, ghost.ty + 0.5);
     const r = this.send({ c: 'place', k: hand, ...ghost }, at.x, at.y);
     if (!r.ok) return;
+    if (this.crew) {
+      this.wanted.push({ k: hand, ...ghost, t: 0 });
+      this.app.sound.play('click');
+    }
     this.free = this.free.filter((f) => f.tx !== ghost.tx || f.ty !== ghost.ty);
     if (this.shift && !this.touch) return;
     this.drop();
@@ -462,14 +541,26 @@ export class Round {
   }
 
   private faster(): void {
+    this.app.sound.play('click');
+    const { crew } = this.driver;
+    if (crew) {
+      if (crew.info.host === this.me) crew.speed((crew.info.speed % 3) + 1);
+      else this.notes.say('The host sets the speed.', innerWidth - 160, 90);
+      return;
+    }
     const s = this.app.store.p.settings;
     s.speed = (s.speed % 3) + 1;
     this.app.store.keep();
-    this.app.sound.play('click');
   }
 
   pause(on = !this.paused): void {
-    if (this.g.s.players > 1 || this.g.over) return;
+    if (this.g.over) return;
+    const { crew } = this.driver;
+    if (crew) {
+      if (crew.info.host === this.me) crew.pause(on);
+      else if (on !== this.paused) this.notes.say('Only the host can pause.', innerWidth - 160, 90);
+      return;
+    }
     this.paused = on;
     this.app.sound.play('click');
   }
@@ -537,7 +628,11 @@ export class Round {
         case 'phone':
           this.endChore();
           break;
+        case 'placed':
+          if (this.crew && this.hand) this.look();
+          break;
         case 'sold':
+          if (this.crew && this.hand) this.look();
           if (this.picked === e.by) this.select(null);
           break;
         case 'gift':
@@ -629,12 +724,13 @@ export class Round {
   frame(real: number): void {
     const { app, g } = this;
     const { stage, pup, fx } = app;
-    const speed = g.s.players > 1 ? 1 : app.store.p.settings.speed;
-    const still = this.paused || (this.covered && g.s.players === 1);
+    const { crew } = this.driver;
+    const speed = crew ? crew.info.speed : app.store.p.settings.speed;
+    const still = this.paused || (this.covered && !crew);
     const dt = still ? 0 : real * speed;
     this.time += real;
     const alpha = this.driver.advance(
-      dt,
+      crew ? real * speed : dt,
       () => this.view.before(),
       (e) => {
         this.view.events(e);
@@ -654,6 +750,7 @@ export class Round {
     this.notes.step(real, stage.insets.t);
     if (this.g.s.hazard.on) this.openChore();
     this.chore?.step(this.g.s.hazard.until - this.g.time);
+    this.crew?.step(real);
     this.coachTick();
     stage.render(real);
     if (this.endT > 0 && (this.endT -= real) <= 0 && !this.ended) {
@@ -667,6 +764,18 @@ export class Round {
     const { g, reach } = this;
     const { pup, fx, stage } = this.app;
     const { board } = g;
+    for (const m of this.marks) {
+      m.t += 1 / 60;
+      const beat = (m.t * 1.4) % 1;
+      fx.now('ring', m.x, 0.05, m.y, 0.5 + beat * 1.9, PLAYER[m.by], (1 - beat) * Math.min(1, 4.5 - m.t), { flat: true });
+      fx.now('disc', m.x, 0.05, m.y, 0.34, PLAYER[m.by], Math.min(1, 4.5 - m.t), { flat: true });
+    }
+    this.marks = this.marks.filter((m) => m.t < 4.5);
+    for (const w of this.wanted) {
+      w.t += 1 / 60;
+      pup.add(`towers/${w.k}/000`, { x: w.tx + 0.5, y: board.tops[w.ty * board.w + w.tx] + 0.02, z: w.ty + 0.5, turn: 0, spin: 0, fade: 0.4 });
+    }
+    this.wanted = this.wanted.filter((w) => w.t < 2 && !g.towerAt(w.tx, w.ty));
     if (this.hand) {
       const a = 0.2 + 0.05 * Math.sin(this.time * 4);
       for (const f of this.free) fx.now('tile', f.tx + 0.5, board.tops[f.ty * board.w + f.tx] + 0.012, f.ty + 0.5, 0.94, C.cream, a, { flat: true });
@@ -749,7 +858,7 @@ export class Round {
     v.wave = s.wave;
     v.waves = Number.isFinite(g.waves.total) ? g.waves.total : 0;
     v.phase = g.over ? 'over' : s.phase === 'plan' || s.wave < g.waves.total ? 'ready' : 'over';
-    v.speed = this.app.store.p.settings.speed;
+    v.speed = this.driver.crew ? this.driver.crew.info.speed : this.app.store.p.settings.speed;
     v.paused = this.paused;
     v.cad = s.phase === 'running' ? Math.max(0, Math.min(1, 1 - (s.cadAt - g.time) / CAD_COOLDOWN)) : 0;
     v.picked = this.hand;

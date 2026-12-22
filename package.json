@@ -11,7 +11,7 @@
     "test": "vitest run",
     "check": "npm run typecheck && npm run test",
     "balance": "tsx tools/balance.ts",
-    "mp": "MP_PORT=8098 ALLOWED_ORIGINS= tsx server/mp/main.ts",
+    "mp": "MP_PORT=8098 tsx server/mp/main.ts",
     "build:mp": "esbuild server/mp/main.ts --bundle --platform=node --format=cjs --target=node24 --external:bufferutil --external:utf-8-validate --outfile=dist-server/mp.cjs"
   },
   "dependencies": {

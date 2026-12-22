@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Room, cleanName, fingerprint, randomCode } from '../server/mp/rooms';
-import { TeamDriver } from '../src/net/team-driver';
+import { TeamDriver, type Out } from '../src/net/team-driver';
 import { CODE } from '../src/net/protocol';
 import { LEVELS } from '../src/sim/data/levels';
 import { Game } from '../src/sim/game';
 import type { State } from '../src/sim/state';
 import { BOTS } from '../src/sim/bots';
 
+const line = (sync: () => void): Out => ({ cmd: () => true, sync, speed: () => {}, pause: () => {}, mark: () => {}, call: () => {} });
 const copy = (s: State): State => JSON.parse(JSON.stringify(s)) as State;
 const team = (n: number, reach = 3): Room => {
   const r = new Room('TESTS', reach);
@@ -85,7 +86,7 @@ function day(level: number, seconds: number, o: { shared?: boolean; late?: numbe
   r.set(0, { level, shared: o.shared ?? false });
   expect(r.start(0, 99)).toBeNull();
   let syncs = 0;
-  const d: TeamDriver = new TeamDriver(Game.from(LEVELS[level], copy(r.game!.s)), 1, { cmd: () => true, sync: () => syncs++ });
+  const d: TeamDriver = new TeamDriver(Game.from(LEVELS[level], copy(r.game!.s)), 1, r.info(), line(() => syncs++));
   const bot = BOTS.greedy();
   // The bot thinks on a copy, and what it does goes through the front door like everybody's.
   bot.act(new Game(LEVELS[level], {}, copy(r.game!.s)), true);
@@ -137,7 +138,7 @@ describe('the copy in the browser', () => {
     const r = team(2);
     r.start(0, 5);
     let syncs = 0;
-    const d: TeamDriver = new TeamDriver(Game.from(LEVELS[3], copy(r.game!.s)), 1, { cmd: () => true, sync: () => { syncs++; r.take(); d.load(copy(r.game!.s)); } });
+    const d: TeamDriver = new TeamDriver(Game.from(LEVELS[3], copy(r.game!.s)), 1, r.info(), line(() => { syncs++; r.take(); d.load(copy(r.game!.s)); }));
     r.command(0, { c: 'next' });
     d.game.s.wallets[0] += 1;
     for (let i = 0; i < 80; i++) {
@@ -154,9 +155,9 @@ describe('the copy in the browser', () => {
   it('catches up after a long sleep without playing it all', () => {
     const r = team(2);
     r.start(0, 5);
-    const d = new TeamDriver(Game.from(LEVELS[3], copy(r.game!.s)), 1, { cmd: () => true, sync: () => {} });
+    const d = new TeamDriver(Game.from(LEVELS[3], copy(r.game!.s)), 1, r.info(), line(() => {}));
     let jumps = 0;
-    d.jumped = () => jumps++;
+    d.crew.jumped = () => jumps++;
     r.command(0, { c: 'next' });
     for (let i = 0; i < 60 * 30; i++) r.tick(1 / 60);
     d.feed(r.take());

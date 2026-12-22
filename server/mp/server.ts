@@ -36,7 +36,7 @@ export function startServer(o: Options): { server: Server; rooms: Map<string, Ro
   const rooms = new Map<string, Room>();
   const conns = new Set<Conn>();
   const maxRooms = o.maxRooms ?? 60;
-  const perAddress = o.perAddress ?? 16;
+  const perAddress = o.perAddress ?? 40;
 
   const server = createServer((req, res) => {
     if (req.url === '/mp/health') {
@@ -175,7 +175,8 @@ export function startServer(o: Options): { server: Server; rooms: Map<string, Ro
         const was = r.paused;
         why = cmd ? r.command(me, cmd) : 'That did not make sense.';
         if (why) send(c, { t: 'no', why });
-        else if (was !== r.paused) tell(r);
+        else flush(r);
+        if (was !== r.paused) tell(r);
         return;
       }
       case 'mark': {

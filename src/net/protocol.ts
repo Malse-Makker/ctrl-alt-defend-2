@@ -41,7 +41,7 @@ export interface TeamInfo {
 export type Op = number | [player: number, c: Command] | { left: number } | { hash: number };
 
 /** Things to call across the floor. The words live here, so nobody can type at strangers. */
-export const CALLS = ['Help over here', 'I am saving up', 'Start the next one', 'Wait a second', 'Nice one', 'Coffee?'] as const;
+export const CALLS = ['Help over here', 'I am saving up', 'Next wave, go', 'Wait a second', 'Nice one', 'Thank you', 'Coffee?'] as const;
 
 export type ToServer =
   | { t: 'create'; name: string; v: string; reach: number }

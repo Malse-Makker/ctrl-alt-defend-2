@@ -33,6 +33,7 @@ export default defineConfig({
   base: './',
   define: { __VERSION__: JSON.stringify(version), __COMMIT__: JSON.stringify(commit), __MODELS__: JSON.stringify(models) },
   plugins: [versionFile],
+  server: { proxy: { '/mp': { target: 'http://127.0.0.1:8098', ws: true } } },
   build: { target: 'es2022', chunkSizeWarningLimit: 900 },
   test: { include: ['tests/**/*.test.ts'] },
 } as Parameters<typeof defineConfig>[0]);
