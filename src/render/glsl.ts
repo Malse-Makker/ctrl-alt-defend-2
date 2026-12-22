@@ -208,7 +208,10 @@ void puppet(inout vec3 p, inout vec3 n){
     else if(an==31){ float a=iB.z*1.35; q=ry(q,a); n=ry(n,a); p=q+pv; }
     else if(an==32){ q=rz(q,-iB.x); n=rz(n,-iB.x); p=q+pv; }
     else if(an==33){ q=rz(q,-iB.y); n=rz(n,-iB.y); p=q+pv; }
-    if(an==16||an==17||(an>=24&&an<=28)){ p=ry(p,iB.x); n=ry(n,iB.x); }
+    else if(an==34){ q=rx(q,-iB.y); n=rx(n,-iB.y); p=q+pv; }
+    else if(an==36){ float t=clamp(iB.z*2.0-0.6,0.0,1.0); float a=t*1.4; q=rx(q,a); n=rx(n,a); p=q+pv; }
+    else if(an==35){ float a=iB.z*1.45; q=rx(q,a); n=rx(n,a); p=q+pv; }
+    if(an==16||an==17||an==35||an==36||(an>=24&&an<=28)){ p=ry(p,iB.x); n=ry(n,iB.x); }
   }
   float sq=iA.w;
   p*=vec3(1.0-sq*0.5,1.0+sq,1.0-sq*0.5)*iC.w;

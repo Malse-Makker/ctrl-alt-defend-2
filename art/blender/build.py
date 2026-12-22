@@ -4,6 +4,7 @@
   Options: --draft (fast bake, for looking around)
 """
 import json
+import multiprocessing
 import os
 import sys
 import time
@@ -20,12 +21,23 @@ from pack import Pack  # noqa: E402
 kit.FONT_PATH = os.path.join(ROOT, 'node_modules/@fontsource/national-park/files/national-park-latin-700-normal.woff2')
 
 
+_job = None
+
+
+def _run(k):
+    return _job(k)
+
+
 def puppets(name, table, reach, detail=1.0):
     kit.Model.detail = detail
     p = Pack()
-    for k, f in table.items():
-        m = f()
-        p.add(k, m, ao=ambient(m, rays=40, reach=reach))
+    # Every model on its own processor core: fourteen towers in the time of the slowest two or three.
+    global _job
+    _job = lambda k: (lambda m: (k, m, ambient(m, rays=40, reach=reach)))(table[k]())
+    with multiprocessing.get_context('fork').Pool(min(8, len(table))) as pool:
+        done = pool.map(_run, list(table), chunksize=1)
+    for k, m, ao in done:
+        p.add(k, m, ao=ao)
         if m.glass:
             p.add(k + '.glass', m.glass)
         print(f'    {k}: {m.tris()} triangles, {len(m.parts)} parts')

@@ -13,6 +13,8 @@ from kit import Model, mix
 STILL, AIM, KICK, SPINY, SPINZ, BOB, POP, SWAY, SPINX = 0, 16, 17, 18, 19, 20, 21, 22, 23
 # the same but on top of an aiming head
 A_SPINY, A_SPINZ, A_BOB, A_POP, A_SPINX = 24, 25, 26, 27, 28
+# 34 turns the other way round x, 35 hinges forward on a hit (on an aiming head)
+SPINBACK, SLAM = 34, 35
 
 
 def foot(m, r=0.33, h=0.055, c='soot'):
@@ -285,4 +287,7 @@ def autoreply():
     return m
 
 
-TOWERS = {'coffee': coffee, 'autoreply': autoreply}
+from towers2 import MORE as _second  # noqa: E402  (they borrow the helpers above)
+from towers3 import MORE as _third  # noqa: E402
+
+TOWERS = {'coffee': coffee, 'autoreply': autoreply, **_second, **_third}
