@@ -12,4 +12,4 @@ __pycache__/
 .claude/settings.local.json
 art/blender/levels.json
 deploy/target
-data/
+/data/
