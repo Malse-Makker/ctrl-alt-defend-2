@@ -21,6 +21,8 @@ export interface Decor extends Rect {
   o?: Record<string, string | number>;
   /** Hangs on a wall or lies on the floor: does not block anything. */
   flat?: boolean;
+  /** A worktop you may build on, this high. */
+  top?: number;
 }
 
 export type Side = 'n' | 'e' | 's' | 'w';
@@ -68,7 +70,38 @@ export interface RoomLook {
   indoor?: boolean;
 }
 
-export type ZoneKind = 'nobuild' | 'bay' | 'desk' | 'raised' | 'cold' | 'badwifi' | 'digital' | 'physical' | 'tacksonly' | 'dark' | 'boxes' | 'glass';
+/**
+ * What is special about a piece of floor.
+ * nobuild: nothing goes here. bay, desk: a place you may build where the level says `onlyIn`.
+ * raised: towers reach further. cold: towers are slow. badwifi: DIGITAL towers are slow.
+ * digital, physical, tacks: only those towers. lit: a lamp, on a floor that is dark.
+ * boxes: moving boxes you can pay to clear. blinds: glass that closes. mirror: glass you can only
+ * see through from the west. closed: a room towers do not reach into or out of.
+ */
+export type ZoneKind = 'nobuild' | 'bay' | 'desk' | 'raised' | 'cold' | 'badwifi' | 'digital' | 'physical' | 'tacks' | 'lit' | 'boxes' | 'blinds' | 'mirror' | 'closed';
+
+/** Something that happens on a floor now and then. Times in seconds. */
+export type HazardDef =
+  /** The projector asks you to line up the picture; until you do, you cannot build. */
+  | { kind: 'projector'; first: number; every: number; time: number; reward: number; warn: number }
+  /** A crowd heads for lunch and everyone hurries. */
+  | { kind: 'lunch'; first: number; every: number; time: number; swarm: string; haste: number }
+  /** The connection drops: DIGITAL towers stop until you plug the cable back in. */
+  | { kind: 'nointernet'; first: number; every: number; time: number; reward: number }
+  /** Exhaust fumes over the route: towers in a cloud reach less far. */
+  | { kind: 'smoke'; first: number; every: number; time: number; clouds: number; r: number; reach: number }
+  /** A desk phone rings. Hang up for Coffee; let it ring and that desk is stuck on the call. */
+  | { kind: 'phone'; first: number; every: number; time: number; reward: number; stuck: number }
+  /** Everyone stands still, then everyone runs. */
+  | { kind: 'firealarm'; first: number; every: number; freeze: number; rush: number; haste: number }
+  /** The blinds of the glass room come down: no tower sees through. */
+  | { kind: 'blinds'; first: number; every: number; time: number; warn: number }
+  /** A form from HR. Until you sign it, you cannot upgrade. */
+  | { kind: 'form'; first: number; every: number; time: number; reward: number }
+  /** The cooling fails: the cold is gone, but the racks smoke. */
+  | { kind: 'overheat'; first: number; every: number; time: number; clouds: number; r: number; reach: number }
+  /** A pizza somewhere near the route. Take it for Coffee, and its spot is lit for a while. */
+  | { kind: 'pizza'; first: number; every: number; time: number; reward: number; light: number; r: number };
 
 export interface Zone extends Rect {
   kind: ZoneKind;
@@ -91,6 +124,19 @@ export interface LevelDef {
   desk: Pt;
   decor: Decor[];
   zones?: Zone[];
+  /** Building is only allowed inside zones of this kind. */
+  onlyIn?: 'bay' | 'desk';
+  /** Dark floor: towers outside a lit zone reach less far. */
+  dark?: boolean;
+  /** Who comes in, wave by wave: "intern:5@0.8 + newhire:2@1.2" is five Interns 0.8 s apart, then two New Hires. */
+  waves: readonly string[];
+  hazard?: HazardDef;
+  /** Every wave uses all the doors at once. */
+  allDoors?: boolean;
+  /** This many empty flex desks are booked at the start of every wave. */
+  booked?: number;
+  /** The boss has been here before and comes back heavier. */
+  bossHp?: number;
   look: RoomLook;
   /** Things that move: placed by the game, not baked into the room. */
   movers?: { m: string; x: number; y: number; t?: 0 | 1 | 2 | 3 }[];

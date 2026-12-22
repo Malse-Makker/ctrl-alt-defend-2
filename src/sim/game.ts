@@ -1,0 +1,777 @@
+// One round. All rules live here and in systems/. The same class runs in the browser, in the team
+// server, in the tests and under the bots; it never looks at a clock, the screen or Math.random.
+import { Board, DIRS, T, inLane } from './board';
+import { COLLEAGUES } from './data/colleagues';
+import type { HazardDef, LevelDef } from './data/level-types';
+import { TARGET_MODES, TOWERS, TOWER_ORDER, pathBlock, type TargetMode, type TowerDef } from './data/towers';
+import * as E from './economy';
+import { clamp, hyp, rollFrom } from './math';
+import { RUSH_COFFEE, RUSH_GAP, bossOf, waveSource, type WaveSource } from './modes';
+import { trackAt } from './path';
+import { newTotals, type Check, type EndReason, type Ev, type Foe, type Mode, type State, type Tower } from './state';
+import { computeStats, needsSight, type Stats } from './stats';
+import { stepAuras, stepFoes, spawnFoe } from './systems/foes';
+import { stepBosses } from './systems/bosses';
+import { hazardOpen, stepHazard } from './systems/hazards';
+import { damage, killed, stepBars, stepCraters, stepPiles, stepTowers } from './systems/towers';
+
+export interface Options {
+  seed?: number;
+  mode?: Mode;
+  /** From the meta shop. */
+  costMult?: number;
+  extraCoffee?: number;
+  extraFocus?: number;
+  players?: number;
+  /** One wallet for the whole team instead of one each. */
+  shared?: boolean;
+  /** Only the owner may change a tower (the default). */
+  own?: boolean;
+  /** Towers for sale; by default everything this floor has unlocked. */
+  shop?: readonly string[];
+}
+
+export const DARK_REACH = 0.6;
+export const COLD_RATE = 0.5;
+export const RAISED_REACH = 1.25;
+export const WIFI_RATE = 0.6;
+
+const NO_COFFEE = 'Not enough Coffee.';
+const no = (why: string, cost?: number): Check => ({ ok: false, why, cost });
+
+export function shopFor(level: number, mode: Mode = 'career'): string[] {
+  return TOWER_ORDER.filter((k) => mode !== 'career' || TOWERS[k].unlockLevel <= level);
+}
+
+export class Game {
+  readonly board: Board;
+  readonly waves: WaveSource;
+  readonly shop: readonly string[];
+  events: Ev[] = [];
+  /** Colleagues by id, rebuilt every tick. */
+  private byId = new Map<number, Foe>();
+  private cache = new Map<number, Stats>();
+  private lanes = new Map<string, number>();
+  /** Set every tick by the auras. */
+  rush = 1;
+  cover: { taken: number; haste: number } | null = null;
+  noCoffee = false;
+
+  constructor(
+    readonly level: LevelDef,
+    opts: Options = {},
+    public s: State = freshState(level, opts),
+  ) {
+    this.board = new Board(level);
+    for (const i of s.cleared) this.board.open(i);
+    this.waves = waveSource(level, s.mode, s.seed);
+    this.shop = opts.shop ?? shopFor(level.id, s.mode);
+  }
+
+  /** Continue from a state that came over the network or out of a save. */
+  static from(level: LevelDef, s: State): Game {
+    return new Game(level, {}, s);
+  }
+
+  // ---------------------------------------------------------------- small helpers
+
+  get time(): number {
+    return this.s.tick / E.TICK_RATE;
+  }
+
+  get over(): boolean {
+    return this.s.phase === 'won' || this.s.phase === 'lost';
+  }
+
+  get stars(): 0 | 1 | 2 | 3 {
+    if (this.s.mode !== 'career') return 0;
+    return this.s.phase === 'won' ? E.starsFor(this.s.focus, this.s.focusMax) : 0;
+  }
+
+  emit(e: Ev): void {
+    this.events.push(e);
+  }
+
+  drain(): Ev[] {
+    const e = this.events;
+    this.events = [];
+    return e;
+  }
+
+  random(): number {
+    const r = rollFrom(this.s.rng);
+    this.s.rng = r.state;
+    return r.value;
+  }
+
+  between(lo: number, hi: number): number {
+    return lo + this.random() * (hi - lo);
+  }
+
+  pick<A>(list: readonly A[]): A {
+    return list[Math.floor(this.random() * list.length) % list.length];
+  }
+
+  tower(id: number): Tower | undefined {
+    return this.s.towers.find((t) => t.id === id);
+  }
+
+  foe(id: number): Foe | undefined {
+    return this.byId.get(id) ?? this.s.foes.find((f) => f.id === id);
+  }
+
+  towerAt(tx: number, ty: number): Tower | undefined {
+    return this.s.towers.find((t) => t.tx === tx && t.ty === ty);
+  }
+
+  onFloor(f: { x: number; y: number }): boolean {
+    return this.board.onFloor(f);
+  }
+
+  get blindsDown(): boolean {
+    return this.s.hazard.on && this.level.hazard?.kind === 'blinds';
+  }
+
+  hazardOf<K extends HazardDef['kind']>(kind: K): Extract<HazardDef, { kind: K }> | null {
+    const h = this.level.hazard;
+    return this.s.hazard.on && h?.kind === kind ? (h as Extract<HazardDef, { kind: K }>) : null;
+  }
+
+  // ---------------------------------------------------------------- Coffee
+
+  coffee(player = 0): number {
+    return this.s.wallets[this.s.shared ? 0 : player];
+  }
+
+  private purse(player: number): number {
+    return this.s.shared ? 0 : clamp(player, 0, this.s.wallets.length - 1);
+  }
+
+  /** Income for the team. With a wallet each, everybody gets an equal part. */
+  earn(n: number): number {
+    if (this.noCoffee) return 0;
+    const w = this.s.wallets;
+    if (this.s.shared) w[0] += n;
+    else for (let i = 0; i < w.length; i++) w[i] += n / this.s.players;
+    return n;
+  }
+
+  earnFor(player: number, n: number): number {
+    if (this.noCoffee) return 0;
+    this.s.wallets[this.purse(player)] += n;
+    return n;
+  }
+
+  /** Money that is not income (a sale, a pot): never blocked. */
+  payTo(player: number, n: number): void {
+    this.s.wallets[this.purse(player)] += n;
+  }
+
+  private spend(player: number, n: number): void {
+    this.s.wallets[this.purse(player)] -= n;
+    this.s.totals.spent += n;
+  }
+
+  // ---------------------------------------------------------------- what a tower does right now
+
+  /** Something changed that towers care about: work their numbers out again. */
+  stale(): void {
+    this.cache.clear();
+  }
+
+  stats(t: Tower): Stats {
+    let s = this.cache.get(t.id);
+    if (!s) this.cache.set(t.id, (s = this.live(t)));
+    return s;
+  }
+
+  private live(t: Tower): Stats {
+    const def = TOWERS[t.k];
+    const s = computeStats(def, t.tiers);
+    const b = this.board;
+    if (!s.global) {
+      s.range *= this.smokeAt(t.x, t.y) * (this.isDark(t.tx, t.ty) ? DARK_REACH : 1) * (b.has(t.tx, t.ty, T.raised) ? RAISED_REACH : 1);
+    }
+    if (def.damageClass === 'digital' && b.has(t.tx, t.ty, T.badwifi)) s.interval /= WIFI_RATE;
+    if (this.isCold(t.tx, t.ty)) s.interval /= COLD_RATE;
+    if (def.role !== 'support' && def.role !== 'economy') {
+      const p = this.poster(t);
+      s.damage = (s.damage + p.add) * p.damage;
+      s.dot *= p.damage;
+      if (!s.global) s.range *= p.range;
+      s.breaksBoxes ||= p.shield;
+      s.seesHidden ||= p.hidden;
+    }
+    return s;
+  }
+
+  /** What the posters around a tower give it. Of each kind the best one counts. */
+  poster(t: { id: number; x: number; y: number }): { damage: number; add: number; range: number; shield: boolean; hidden: boolean; discount: number } {
+    const a = { damage: 1, add: 0, range: 1, shield: false, hidden: false, discount: 0 };
+    for (const p of this.s.towers) {
+      if (p.id === t.id || p.quiet || TOWERS[p.k].role !== 'support') continue;
+      const s = computeStats(TOWERS[p.k], p.tiers);
+      if (hyp(p.x - t.x, p.y - t.y) > s.range) continue;
+      a.damage = Math.max(a.damage, s.auraDamage);
+      a.add = Math.max(a.add, s.auraAdd);
+      a.range = Math.max(a.range, s.auraRange);
+      a.discount = Math.max(a.discount, s.discount);
+      a.shield ||= s.auraShield;
+      a.hidden ||= s.auraHidden;
+    }
+    return a;
+  }
+
+  smokeAt(x: number, y: number): number {
+    let f = 1;
+    for (const c of this.s.clouds) if (hyp(x - c.x, y - c.y) <= c.r) f = Math.min(f, c.reach);
+    for (const e of this.s.foes) {
+      const sm = COLLEAGUES[e.k].boss?.smoke;
+      if (sm && this.onFloor(e) && hyp(x - e.x, y - e.y) <= sm.r) f = Math.min(f, sm.reach);
+    }
+    return f;
+  }
+
+  isDark(tx: number, ty: number): boolean {
+    if (!this.level.dark || this.board.has(tx, ty, T.lit)) return false;
+    const g = this.s.glow;
+    return !(g && this.time < g.until && hyp(tx + 0.5 - g.x, ty + 0.5 - g.y) <= g.r);
+  }
+
+  isCold(tx: number, ty: number): boolean {
+    return this.board.has(tx, ty, T.cold) && !this.hazardOf('overheat');
+  }
+
+  canSee(t: Tower, f: Foe): boolean {
+    return this.board.sees(t.tx, t.ty, f.track, f.d, this.blindsDown);
+  }
+
+  /** Does this colleague notice the tower? Not one behind a one-way mirror. */
+  noticed(f: Foe, t: Tower): boolean {
+    return !this.level.zones?.some((z) => z.kind === 'mirror') || this.board.sight(f.x, f.y, t.x, t.y, false);
+  }
+
+  laneOf(t: Tower, range = this.stats(t).range): number {
+    const key = `${t.tx},${t.ty},${t.dir},${range},${this.s.cleared.length}`;
+    let l = this.lanes.get(key);
+    if (l === undefined) this.lanes.set(key, (l = this.board.lane(t.tx, t.ty, t.dir, range)));
+    return l;
+  }
+
+  // ---------------------------------------------------------------- building
+
+  copies(k: string, player: number): number {
+    return this.s.towers.filter((t) => t.k === k && t.owner === player).length;
+  }
+
+  price(k: string, player = 0): number {
+    return E.placePrice(E.towerDef(k), this.copies(k, player), this.s.costMult);
+  }
+
+  upgradePrice(t: Tower, path: number): number | null {
+    if (t.tiers[path] >= 4) return null;
+    return Math.round(E.tierPrice(TOWERS[t.k], path, t.tiers[path] + 1, this.s.costMult) * (1 - this.poster(t).discount));
+  }
+
+  sellValue(t: Tower): number {
+    return E.sellPrice(t.spent) + Math.floor(t.pot);
+  }
+
+  mayTouch(t: Tower, player: number): boolean {
+    return !this.s.own || t.owner === player;
+  }
+
+  mayBuildAt(player: number, tx: number, ty: number): boolean {
+    const z = this.s.zones;
+    const mine = this.s.playerZone[player];
+    return !z || mine === undefined || mine < 0 || z[ty * this.board.w + tx] === mine;
+  }
+
+  /** Why this tile takes no tower at all, whoever asks and whatever it costs. Null when it does. */
+  tileWhy(k: string, tx: number, ty: number): string | null {
+    const b = this.board;
+    if (!b.inside(tx, ty)) return 'That is outside the office.';
+    const f = b.at(tx, ty);
+    if (f & T.walk) return 'That is the walkway. People need to get through.';
+    if (f & T.boxes) return `Moving boxes. Tap them to clear them for ${E.BOX_COST} Coffee.`;
+    if (f & T.block) return 'Something is already standing there.';
+    if (f & T.nobuild) return 'Nothing can stand there.';
+    if (this.level.onlyIn && !(f & T[this.level.onlyIn])) return this.level.onlyIn === 'bay' ? 'Only in the empty parking bays.' : 'Only on the flex desks.';
+    const def = TOWERS[k];
+    if (f & T.digital && def.damageClass === 'physical') return 'This is the old company. DIGITAL towers only.';
+    if (f & T.physical && def.damageClass === 'digital') return 'This is the startup. PHYSICAL towers only.';
+    if (f & T.tacks && def.role !== 'trap') return 'That is the queue for the soup. Only Thumbtacks go there.';
+    if (def.role !== 'economy' && def.role !== 'support' && !def.base.global && b.walkDistance(tx + 0.5, ty + 0.5) > def.base.range - 0.2) return 'Too far from the walkway to reach anyone.';
+    return null;
+  }
+
+  canPlace(k: string, tx: number, ty: number, player = 0): Check {
+    if (!TOWERS[k] || !this.shop.includes(k)) return no('Not available on this floor yet.');
+    if (this.over) return no('The day is over.');
+    const cost = this.price(k, player);
+    const why = this.tileWhy(k, tx, ty);
+    if (why) return no(why, cost);
+    if (this.towerAt(tx, ty)) return no('You already put something there.', cost);
+    const i = ty * this.board.w + tx;
+    if (this.s.booked.includes(i)) return no('Booked by someone else this wave.', cost);
+    if (this.s.stuck && this.s.stuck.tx === tx && this.s.stuck.ty === ty) return no('Someone is on the phone at that desk.', cost);
+    if (TOWERS[k].special && this.copies(k, player) > 0) return no('You only get one of these.', cost);
+    if (this.hazardOf('projector') && !this.s.hazard.solved.includes(player)) return no('The projector first. Nobody can concentrate.', cost);
+    if (!this.mayBuildAt(player, tx, ty)) return no('That part of the office belongs to someone else.', cost);
+    if (this.coffee(player) < cost) return no(NO_COFFEE, cost);
+    return { ok: true, cost };
+  }
+
+  place(k: string, tx: number, ty: number, player = 0): Check & { id?: number } {
+    const c = this.canPlace(k, tx, ty, player);
+    if (!c.ok) return c;
+    const cost = c.cost!;
+    const paid = Array.from({ length: this.s.players }, (_, i) => (i === player ? cost : 0));
+    const t: Tower = {
+      id: this.s.nextId++,
+      k,
+      owner: player,
+      tx,
+      ty,
+      x: tx + 0.5,
+      y: ty + 0.5,
+      tiers: [0, 0, 0],
+      mode: 'first',
+      spent: cost,
+      paid,
+      cd: 0,
+      t2: 0,
+      pot: 0,
+      quiet: null,
+      hush: 0,
+      mop: 0,
+      rate: 1,
+      idle: null,
+      idleT: 0,
+      dir: 0,
+      roll: 0,
+      rolling: 0,
+      chair: 0,
+      knocked: [],
+      ax: tx + 0.5,
+      ay: ty + 0.5,
+      dmg: 0,
+      kills: 0,
+      shots: 0,
+      brewed: 0,
+    };
+    const def = TOWERS[k];
+    if (def.role === 'chair') t.dir = this.bestLane(tx, ty, def.base.range).dir;
+    if (def.role === 'mortar') this.aimAtRoute(t);
+    this.spend(player, cost);
+    this.s.towers.push(t);
+    this.s.totals.built[k] = (this.s.totals.built[k] ?? 0) + 1;
+    this.stale();
+    this.emit({ t: 'placed', by: t.id, k, player, x: t.x, y: t.y });
+    return { ...c, id: t.id };
+  }
+
+  /** The lane that crosses the most walkway. */
+  bestLane(tx: number, ty: number, range: number): { dir: number; length: number } {
+    let best = { dir: 0, length: 0 };
+    let most = -1;
+    const p = { x: 0, y: 0, dx: 0, dy: 0 };
+    for (let dir = 0; dir < 4; dir++) {
+      const length = this.board.lane(tx, ty, dir, range);
+      let n = 0;
+      for (const t of this.board.tracks) for (let d = 0; d <= t.len; d += 0.25) if (inLane(tx + 0.5, ty + 0.5, dir, length, trackAt(t, d, p))) n++;
+      if (n > most) {
+        most = n;
+        best = { dir, length };
+      }
+    }
+    return best;
+  }
+
+  /** The tomato timer starts out aimed at the nearest bit of walkway. */
+  private aimAtRoute(t: Tower): void {
+    let gap = Infinity;
+    const p = { x: 0, y: 0, dx: 0, dy: 0 };
+    for (const tr of this.board.tracks.slice(0, this.board.routes)) {
+      for (let d = 0; d <= tr.len; d += 0.25) {
+        trackAt(tr, d, p);
+        const g = hyp(p.x - t.x, p.y - t.y);
+        if (this.onFloor(p) && g < gap) {
+          gap = g;
+          t.ax = Math.floor(p.x) + 0.5;
+          t.ay = Math.floor(p.y) + 0.5;
+        }
+      }
+    }
+  }
+
+  canUpgrade(t: Tower, path: number, player = 0): Check {
+    if (path !== 0 && path !== 1 && path !== 2) return no('No such path.');
+    const why = pathBlock(t.tiers, path);
+    if (why) return no(why);
+    const cost = this.upgradePrice(t, path)!;
+    if (this.over) return no('The day is over.', cost);
+    if (!this.mayTouch(t, player)) return no('That is not your tower.', cost);
+    if (this.hazardOf('form') && !this.s.hazard.solved.includes(player)) return no('Sign the form first. HR is waiting.', cost);
+    if (this.coffee(player) < cost) return no(NO_COFFEE, cost);
+    return { ok: true, cost };
+  }
+
+  upgrade(id: number, path: number, player = 0): Check {
+    const t = this.tower(id);
+    if (!t) return no('No such tower.');
+    const c = this.canUpgrade(t, path, player);
+    if (!c.ok) return c;
+    this.spend(player, c.cost!);
+    t.spent += c.cost!;
+    t.paid[player] = (t.paid[player] ?? 0) + c.cost!;
+    t.tiers[path]++;
+    const tot = this.s.totals;
+    tot.upgrades++;
+    const key = `${t.k}_${path}`;
+    tot.tiers[key] = Math.max(tot.tiers[key] ?? 0, t.tiers[path]);
+    this.stale();
+    this.emit({ t: 'upgraded', by: t.id, k: t.k, player, x: t.x, y: t.y });
+    return c;
+  }
+
+  sell(id: number, player = 0): Check {
+    const t = this.tower(id);
+    if (!t) return no('No such tower.');
+    if (this.over) return no('The day is over.');
+    if (!this.mayTouch(t, player)) return no('That is not your tower.');
+    const value = this.sellValue(t);
+    // Everybody gets their own part back; what is in the pot belongs to the owner.
+    let left = value;
+    t.paid.forEach((n, p) => {
+      if (!n || p === t.owner) return;
+      const part = Math.floor(n * E.SELL_SHARE);
+      this.payTo(p, part);
+      left -= part;
+    });
+    this.payTo(t.owner, left);
+    this.s.totals.fromSales += value;
+    this.s.totals.sold++;
+    this.s.towers = this.s.towers.filter((o) => o !== t);
+    this.s.bars = this.s.bars.filter((b) => b.by !== t.id);
+    this.stale();
+    this.emit({ t: 'sold', by: t.id, k: t.k, player, x: t.x, y: t.y });
+    return { ok: true, cost: -value };
+  }
+
+  /** What emptying this pot pays now. An Offshore Account empties all of yours. */
+  claimValue(t: Tower): number {
+    const bank = this.stats(t).bank;
+    if (!bank) return 0;
+    const pots = bank.claimAll ? this.s.towers.filter((o) => o.owner === t.owner) : [t];
+    return pots.reduce((sum, o) => sum + Math.floor(Math.floor(o.pot) * (1 + (bank.claimBonus ?? 0))), 0);
+  }
+
+  claim(id: number, player = 0): Check {
+    const t = this.tower(id);
+    if (!t) return no('No such tower.');
+    if (!this.mayTouch(t, player)) return no('That is not your tower.');
+    const bank = this.stats(t).bank;
+    let sum = 0;
+    for (const o of bank?.claimAll ? this.s.towers.filter((o) => o.owner === t.owner) : [t]) {
+      const inside = Math.floor(o.pot);
+      if (inside <= 0) continue;
+      const n = Math.floor(inside * (1 + (bank?.claimBonus ?? 0)));
+      o.pot -= inside;
+      o.brewed += n;
+      sum += n;
+      this.emit({ t: 'claim', by: o.id, n });
+    }
+    if (sum <= 0) return no('The pot is empty.');
+    this.payTo(t.owner, sum);
+    this.s.totals.fromPots += sum;
+    return { ok: true, cost: -sum };
+  }
+
+  aimMode(id: number, mode: TargetMode, player = 0): Check {
+    const t = this.tower(id);
+    if (!t || !TARGET_MODES.includes(mode)) return no('No such tower.');
+    if (!this.mayTouch(t, player)) return no('That is not your tower.');
+    t.mode = mode;
+    return { ok: true };
+  }
+
+  turn(id: number, dir: number, player = 0): Check {
+    const t = this.tower(id);
+    if (!t || TOWERS[t.k].role !== 'chair' || !DIRS[dir]) return no('Only the chair can be turned.');
+    if (!this.mayTouch(t, player)) return no('That is not your tower.');
+    t.dir = dir;
+    t.roll = 0;
+    t.rolling = 0;
+    t.cd = Math.min(t.cd, 0.5);
+    return { ok: true };
+  }
+
+  aimAt(id: number, tx: number, ty: number, player = 0): Check {
+    const t = this.tower(id);
+    if (!t || TOWERS[t.k].role !== 'mortar') return no('That one does not lob anything.');
+    if (!this.mayTouch(t, player)) return no('That is not your tower.');
+    if (!this.board.inside(tx, ty)) return no('That is outside the office.');
+    t.ax = tx + 0.5;
+    t.ay = ty + 0.5;
+    return { ok: true };
+  }
+
+  clearBoxes(tx: number, ty: number, player = 0): Check {
+    const i = ty * this.board.w + tx;
+    if (this.over) return no('The day is over.');
+    if (!this.board.has(tx, ty, T.boxes)) return no('There are no boxes there.');
+    if (!this.mayBuildAt(player, tx, ty)) return no('That part of the office belongs to someone else.');
+    if (this.coffee(player) < E.BOX_COST) return no(NO_COFFEE, E.BOX_COST);
+    this.spend(player, E.BOX_COST);
+    this.board.open(i);
+    this.s.cleared.push(i);
+    this.emit({ t: 'boxes', tx, ty, player });
+    return { ok: true, cost: E.BOX_COST };
+  }
+
+  gift(from: number, to: number, n: number): Check {
+    if (this.s.shared) return no('You share one wallet already.');
+    if (from === to || to < 0 || to >= this.s.players) return no('Nobody to give it to.');
+    const a = Math.floor(n);
+    if (a <= 0 || this.coffee(from) < a) return no(NO_COFFEE);
+    this.s.wallets[from] -= a;
+    this.s.wallets[to] += a;
+    this.emit({ t: 'gift', from, to, n: a });
+    return { ok: true, cost: a };
+  }
+
+  /** A smoke break from the meta shop: Focus back, up to what you started with. */
+  breather(n: number): Check {
+    if (this.over || this.s.focus >= this.s.focusMax) return no('You are as focused as you will ever be.');
+    this.s.focus = Math.min(this.s.focusMax, this.s.focus + n);
+    return { ok: true };
+  }
+
+  // ---------------------------------------------------------------- Ctrl+Alt+Del
+
+  get cadReady(): boolean {
+    return this.s.phase === 'running' && this.time >= this.s.cadAt;
+  }
+
+  /** Everything hangs for a moment, the biggest problem is closed, and bosses lose a piece. */
+  ctrlAltDel(player = 0): Check {
+    if (this.s.phase !== 'running') return no('Nothing is running.');
+    if (!this.cadReady) return no('Still restarting.');
+    const here = this.s.foes.filter((f) => !f.gone && this.onFloor(f));
+    if (!here.length) return no('Nothing is running.');
+    let worst: Foe | null = null;
+    for (const f of here) {
+      f.stunT = Math.max(f.stunT, E.CAD_FREEZE);
+      f.stunTakes = 1;
+      if (COLLEAGUES[f.k].boss) damage(this, f, f.max * E.CAD_BOSS, { box: true, hit: false });
+      else if (!worst || f.hp + f.shield > worst.hp + worst.shield) worst = f;
+    }
+    if (worst) {
+      damage(this, worst, worst.hp + worst.shield + 1, { box: true, hit: false });
+      killed(this, worst, 0.35);
+    }
+    for (const f of here) if (f.gone && f !== worst) killed(this, f, 0.35);
+    this.s.cadAt = this.time + E.CAD_COOLDOWN;
+    this.s.totals.cad++;
+    this.emit({ t: 'cad', player, hits: here.length, gone: worst?.id ?? null });
+    return { ok: true };
+  }
+
+  // ---------------------------------------------------------------- the day
+
+  start(): void {
+    if (this.s.phase !== 'plan') return;
+    this.s.phase = 'running';
+    this.nextWave(0);
+  }
+
+  /** Do not wait for the timer. Pays a little for the time you did not take. */
+  callWave(): Check {
+    if (this.s.phase === 'plan') {
+      this.start();
+      return { ok: true };
+    }
+    if (this.s.phase !== 'running' || this.s.wave >= this.waves.total) return no('No more waves to call.');
+    if (this.s.mode === 'bossrush' && this.s.foes.some((f) => COLLEAGUES[f.k].boss)) return no('One boss at a time.');
+    const n = Math.ceil(Math.max(0, this.s.timer) / E.EARLY_PER_COFFEE);
+    this.s.totals.early++;
+    this.nextWave(n);
+    return { ok: true, cost: -n };
+  }
+
+  giveUp(): void {
+    if (this.s.phase === 'plan') this.s.phase = 'running';
+    this.finish('gaveup');
+  }
+
+  finish(reason: EndReason): void {
+    if (this.over) return;
+    this.s.phase = reason === 'won' ? 'won' : 'lost';
+    this.s.reason = reason;
+    this.emit({ t: 'end', reason });
+  }
+
+  private nextWave(early: number): void {
+    const s = this.s;
+    if (s.wave > 0) {
+      const pay = E.salary(Math.min(s.wave, 25));
+      s.totals.fromSalary += this.earn(pay);
+      this.emit({ t: 'salary', n: pay });
+      if (early > 0) s.totals.fromBonus += this.earn(early);
+      this.payday();
+    }
+    const groups = this.waves.wave(s.wave);
+    s.wave++;
+    this.book();
+    const b = this.board;
+    const track = (s.wave - 1) % b.routes;
+    let at = 0;
+    let n = 0;
+    for (const g of groups) {
+      for (let i = 0; i < g.n; i++) {
+        s.queue.push({ at: s.tick + Math.round(at * E.TICK_RATE), who: g.who, track: this.level.allDoors ? n % b.routes : track, hp: g.hp ?? 1 });
+        at += g.gap;
+        n++;
+      }
+    }
+    s.queue.sort((a, c) => a.at - c.at);
+    s.timer = s.mode === 'bossrush' ? RUSH_GAP : Math.max(E.WAVE_GAP, s.mode === 'endless' ? 13 : 0);
+    this.emit({ t: 'wave', n: s.wave, of: this.waves.total, boss: bossOf(groups) !== null, early });
+  }
+
+  /** Start of a wave: pots and fresh pots. */
+  private payday(): void {
+    if (this.noCoffee) return;
+    for (const t of this.s.towers) {
+      const st = this.stats(t);
+      if (st.bank) t.pot = Math.min(st.bank.cap, (t.pot + st.bank.perWave) * (1 + st.bank.interest));
+      if (st.waveIncome > 0) {
+        this.s.totals.fromMachines += this.earnFor(t.owner, st.waveIncome);
+        t.brewed += st.waveIncome;
+        this.emit({ t: 'coffee', by: t.id, n: st.waveIncome, pot: false });
+      }
+    }
+  }
+
+  /** Hot Desks: a few empty desks are booked for this wave. */
+  private book(): void {
+    const n = this.level.booked ?? 0;
+    if (!n) return;
+    const w = this.board.w;
+    const free = this.board.flex.filter((i) => !this.towerAt(i % w, Math.floor(i / w)));
+    this.s.booked = [];
+    for (let i = 0; i < n && free.length; i++) this.s.booked.push(free.splice(Math.floor(this.random() * free.length) % free.length, 1)[0]);
+    this.emit({ t: 'booked', tiles: [...this.s.booked] });
+  }
+
+  step(): void {
+    const s = this.s;
+    if (s.phase !== 'running') return;
+    s.tick++;
+    stepHazard(this);
+    if (s.stuck && this.time >= s.stuck.until) s.stuck = null;
+    if (s.glow && this.time >= s.glow.until) {
+      s.glow = null;
+      this.stale();
+    }
+    while (s.queue.length && s.queue[0].at <= s.tick) {
+      const q = s.queue.shift()!;
+      spawnFoe(this, q.who, q.track, 0, false, q.hp);
+    }
+    this.byId.clear();
+    for (const f of s.foes) this.byId.set(f.id, f);
+    if (s.clouds.length || s.foes.some((f) => COLLEAGUES[f.k].boss?.smoke)) this.stale();
+    stepBosses(this);
+    stepAuras(this);
+    stepTowers(this);
+    stepFoes(this);
+    stepPiles(this);
+    stepBars(this);
+    stepCraters(this);
+    if (s.clouds.length) {
+      for (const c of s.clouds) c.life -= E.DT;
+      s.clouds = s.clouds.filter((c) => c.life > 0);
+      if (!s.clouds.length) this.stale();
+    }
+    s.foes = s.foes.filter((f) => !f.gone);
+    s.totals.crowd = Math.max(s.totals.crowd, s.foes.length);
+    if (this.over) return;
+    const empty = s.foes.length === 0 && s.queue.length === 0;
+    if (s.wave < this.waves.total) {
+      if (empty && s.timer > E.CLEAR_GAP) s.timer = E.CLEAR_GAP;
+      // In Boss Rush the next one waits politely until the last one has gone.
+      if (s.mode === 'bossrush' && !empty) s.timer = Math.max(s.timer, E.CLEAR_GAP);
+      s.timer -= E.DT;
+      if (s.timer <= 0) this.nextWave(0);
+    } else if (empty) this.finish('won');
+  }
+
+  /** Play on until the round ends or this many seconds have passed. For tests and bots. */
+  run(seconds: number, each?: (g: Game) => void): void {
+    const end = this.s.tick + Math.round(seconds * E.TICK_RATE);
+    while (this.s.phase === 'running' && this.s.tick < end) {
+      this.step();
+      each?.(this);
+    }
+  }
+
+  needsPlayer(player: number): boolean {
+    return hazardOpen(this, player);
+  }
+
+  def(t: Tower): TowerDef {
+    return TOWERS[t.k];
+  }
+
+  aims(k: string): boolean {
+    return needsSight(TOWERS[k]);
+  }
+}
+
+export function freshState(level: LevelDef, o: Options): State {
+  const players = clamp(Math.floor(o.players ?? 1), 1, 8);
+  const shared = players === 1 || (o.shared ?? false);
+  const mode = o.mode ?? 'career';
+  const coffee = (mode === 'bossrush' ? RUSH_COFFEE : E.startCoffee(mode === 'endless' ? 5 : level.id)) + (o.extraCoffee ?? 0);
+  const focus = 100 + (o.extraFocus ?? 0);
+  const seed = (o.seed ?? 1) | 0;
+  return {
+    level: level.id,
+    mode,
+    seed,
+    rng: seed,
+    tick: 0,
+    nextId: 1,
+    phase: 'plan',
+    reason: null,
+    focus,
+    focusMax: focus,
+    players,
+    shared,
+    own: players > 1 && (o.own ?? true),
+    costMult: o.costMult ?? 1,
+    // Everybody starts with the full amount, so nobody begins unable to build. Only income is split.
+    wallets: Array.from({ length: shared ? 1 : players }, () => coffee),
+    wave: 0,
+    timer: E.WAVE_GAP,
+    queue: [],
+    foes: [],
+    towers: [],
+    piles: [],
+    bars: [],
+    shells: [],
+    craters: [],
+    clouds: [],
+    hazard: { on: false, next: level.hazard?.first ?? 0, until: 0, warned: false, solved: [], tx: -1, ty: -1 },
+    stuck: null,
+    glow: null,
+    cleared: [],
+    booked: [],
+    audit: null,
+    cadAt: E.CAD_FIRST,
+    zones: null,
+    playerZone: [],
+    totals: newTotals(),
+  };
+}
