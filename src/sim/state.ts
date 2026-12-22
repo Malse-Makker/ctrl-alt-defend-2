@@ -219,6 +219,8 @@ export interface State {
   cadAt: number;
   zones: number[] | null;
   playerZone: number[];
+  /** Players who left for good. Their Coffee went to the others, their towers belong to everybody. */
+  gone: number[];
   totals: Totals;
 }
 

@@ -70,7 +70,18 @@ export class Game {
 
   /** Continue from a state that came over the network or out of a save. */
   static from(level: LevelDef, s: State): Game {
+    // Days saved before teams could lose somebody.
+    s.gone ??= [];
     return new Game(level, {}, s);
+  }
+
+  /** The same day from another copy: whatever this one thought is forgotten. */
+  load(s: State): void {
+    this.s = s;
+    for (const i of s.cleared) this.board.open(i);
+    this.byId.clear();
+    this.lanes.clear();
+    this.stale();
   }
 
   // ---------------------------------------------------------------- small helpers
@@ -150,21 +161,26 @@ export class Game {
   /** Income for the team. With a wallet each, everybody gets an equal part. */
   earn(n: number): number {
     if (this.noCoffee) return 0;
-    const w = this.s.wallets;
-    if (this.s.shared) w[0] += n;
-    else for (let i = 0; i < w.length; i++) w[i] += n / this.s.players;
+    this.split(n);
     return n;
+  }
+
+  private split(n: number): void {
+    const { wallets: w, shared, gone } = this.s;
+    if (shared) w[0] += n;
+    else for (let i = 0; i < w.length; i++) if (!gone.includes(i)) w[i] += n / (w.length - gone.length);
   }
 
   earnFor(player: number, n: number): number {
     if (this.noCoffee) return 0;
-    this.s.wallets[this.purse(player)] += n;
+    this.payTo(player, n);
     return n;
   }
 
   /** Money that is not income (a sale, a pot): never blocked. */
   payTo(player: number, n: number): void {
-    this.s.wallets[this.purse(player)] += n;
+    if (this.s.gone.includes(player)) this.split(n);
+    else this.s.wallets[this.purse(player)] += n;
   }
 
   private spend(player: number, n: number): void {
@@ -283,7 +299,7 @@ export class Game {
   }
 
   mayTouch(t: Tower, player: number): boolean {
-    return !this.s.own || t.owner === player;
+    return !this.s.own || t.owner === player || this.s.gone.includes(t.owner);
   }
 
   mayBuildAt(player: number, tx: number, ty: number): boolean {
@@ -537,13 +553,24 @@ export class Game {
 
   gift(from: number, to: number, n: number): Check {
     if (this.s.shared) return no('You share one wallet already.');
-    if (from === to || to < 0 || to >= this.s.players) return no('Nobody to give it to.');
+    if (from === to || to < 0 || to >= this.s.players || this.s.gone.includes(to)) return no('Nobody to give it to.');
     const a = Math.floor(n);
     if (a <= 0 || this.coffee(from) < a) return no(NO_COFFEE);
     this.s.wallets[from] -= a;
     this.s.wallets[to] += a;
     this.emit({ t: 'gift', from, to, n: a });
     return { ok: true, cost: a };
+  }
+
+  /** Somebody went home: what they had is divided, what they built stays. */
+  leave(player: number): void {
+    const { s } = this;
+    if (s.players < 2 || player < 0 || player >= s.players || s.gone.includes(player) || s.gone.length >= s.players - 1) return;
+    s.gone.push(player);
+    if (s.shared) return;
+    const left = s.wallets[player];
+    s.wallets[player] = 0;
+    this.split(left);
   }
 
   /** A smoke break from the meta shop: Focus back, up to what you started with. */
@@ -777,6 +804,7 @@ export function freshState(level: LevelDef, o: Options): State {
     cadAt: E.CAD_FIRST,
     zones: null,
     playerZone: [],
+    gone: [],
     totals: newTotals(),
   };
 }
