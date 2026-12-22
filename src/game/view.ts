@@ -232,9 +232,20 @@ export class RoundView {
         break;
       }
       case 'gate':
+        if (e.cup) {
+          const b = this.bodies.get(e.id);
+          if (b) b.squash = 0.12;
+          fx.burst('puff', 3, e.x, 0.95, e.y + 0.3, { speed: 0.15, up: 0.6, size: 0.14, to: 0.36, life: 0.9, c: [C.white], a: 0.5, drag: 0.6, spin: 1 });
+          sound.play('coffee', { pan: this.pan(e.x, e.y), vol: 0.32, vary: 0.12 });
+          break;
+        }
         this.gate = 1;
         sound.play('gate', { pan: this.pan(e.x, e.y), vary: 0.02 });
         fx.bit('glow', e.x, 0.75, e.y + 0.4, { life: 0.4, s0: 0.5, s1: 0.8, c: C.screen, add: 1, a: 0.8 });
+        break;
+      case 'turned':
+        this.stage.addShake(0.1);
+        sound.play('rumble', { vol: 0.8 });
         break;
       case 'split':
         fx.burst('paper', 6, g.foe(e.id)?.x ?? 0, 0.8, g.foe(e.id)?.y ?? 0, { speed: 2, up: 2.6, g: 6, size: 0.18, to: 0.14, life: 1, c: [C.white], floor: true });
@@ -661,6 +672,13 @@ export class RoundView {
       });
       fx.now('blob', b.sx, 0.012, b.sy, gt.wide, C.ink, (ghost ? 0.2 : 0.42) * enter, { flat: true });
       if (!f) continue;
+      if (f.buzz > 0 && !b.boxed) {
+        // A cup in the right hand, and steps that leave a bit of steam behind.
+        const [sx, cx] = [Math.sin(b.turn), Math.cos(b.turn)];
+        const [mx, mz] = [b.sx + sx * 0.24 - cx * 0.16, b.sy + cx * 0.24 + sx * 0.16];
+        pup.add('items/mug', { x: mx, y: 0.5 * size + 0.02 * Math.sin(b.phase * 2), z: mz, turn: b.turn, scale: 1.15 });
+        if (Math.random() < dt * 2.2) fx.bit('puff', mx, 0.74 * size, mz, { life: 0.7, s0: 0.08, s1: 0.22, vy: 0.4, c: C.white, a: 0.4 });
+      }
       this.marks(b, f, stunned, ghost ?? false, boss);
     }
   }
@@ -718,7 +736,9 @@ export class RoundView {
       const l = this.look(t);
       const role = g.role(t);
       const from = g.original(t);
-      if (role === 'fan') l.want = Math.atan2(DIRS[g.facing(t)][0], DIRS[g.facing(t)][1]);
+      // On the table everything looks the way it did before the turn, plus how far the table is.
+      const lag = g.s.spin > 0 && g.board.turns(t.tx, t.ty) ? (this.tableTurn() * Math.PI) / 2 : 0;
+      if (role === 'fan') l.want = Math.atan2(DIRS[g.facing(t)][0], DIRS[g.facing(t)][1]) + lag;
       l.aim += near(l.want, l.aim) * Math.min(1, dt * 14);
       l.kick = Math.max(0, l.kick - dt * 5);
       l.pop = Math.max(0, l.pop - dt * 1.6);
@@ -735,7 +755,7 @@ export class RoundView {
         x,
         y: top,
         z: y,
-        turn: role === 'chair' || t.k === 'copier' ? Math.atan2(DIRS[t.dir][0], DIRS[t.dir][1]) : 0,
+        turn: role === 'chair' || t.k === 'copier' ? Math.atan2(DIRS[t.dir][0], DIRS[t.dir][1]) + lag : 0,
         aim: t.k === 'copier' ? 0 : l.aim,
         kick: l.kick,
         squash: l.kick * -0.05 + bounce,
@@ -958,8 +978,65 @@ export class RoundView {
     }
   }
 
+  /** How far behind the table still is, in quarter turns. */
+  private tableTurn(): number {
+    const t = this.g.level.turn!;
+    const p = this.g.onTable(t.x + t.n / 2 + 1, t.y + t.n / 2);
+    return Math.atan2(-(p.y - t.y - t.n / 2), p.x - t.x - t.n / 2) / (Math.PI / 2);
+  }
+
+  /** The parts of the floor that move: belts, the table, trays going round. */
+  private moving(): void {
+    const { g, pup, fx } = this;
+    const { turn, belts } = g.level;
+    const { w } = g.board;
+    if (turn) {
+      const x = turn.x + turn.n / 2;
+      const z = turn.y + turn.n / 2;
+      pup.add('movers/turntable', { x, y: 0, z, turn: (-g.s.turned * Math.PI) / 2 + (this.tableTurn() * Math.PI) / 2 });
+      fx.now('blob', x, 0.02, z, turn.n * 1.45, C.ink, 0.5, { flat: true });
+    }
+    for (const { tiles, every } of g.board.rings) {
+      const n = tiles.length;
+      const mid = (i: number): [number, number] => [(tiles[(i + n) % n] % w) + 0.5, Math.floor(tiles[(i + n) % n] / w) + 0.5];
+      const top = g.board.tops[tiles[0]];
+      for (let j = 0; j < n * 2; j++) {
+        const at = (j / 2 + g.time / every) % n;
+        const i = Math.floor(at);
+        const k = at - i;
+        const [a, b] = [mid(i), mid(i + 1)];
+        // Links turn along when they go round a corner.
+        const back = mid(i - 1);
+        const on = mid(i + 2);
+        const [ix, iz] = k < 0.5 ? [a[0] - back[0], a[1] - back[1]] : [b[0] - a[0], b[1] - a[1]];
+        const [ox, oz] = k < 0.5 ? [b[0] - a[0], b[1] - a[1]] : [on[0] - b[0], on[1] - b[1]];
+        const f = k < 0.5 ? k + 0.5 : k - 0.5;
+        const turn = Math.atan2(ix * (1 - f) + ox * f, iz * (1 - f) + oz * f);
+        const x = a[0] + (b[0] - a[0]) * k;
+        const z = a[1] + (b[1] - a[1]) * k;
+        pup.add('movers/slat', { x, y: top - 0.03 + (j % 2) * 0.003, z, turn });
+        const near = tiles[Math.round(at) % n];
+        if (j % 2 === 0 && own(j, 5) < 0.55 && !g.towerAt(near % w, Math.floor(near / w))) pup.add(`movers/dish${Math.floor(own(j, 6) * 3)}`, { x, y: top - 0.03, z, turn: turn + own(j, 7) - 0.5 });
+      }
+    }
+    for (const b of belts ?? []) {
+      const [dx, dy] = DIRS[b.to];
+      const long = dx ? b.w : b.h;
+      const wide = dx ? b.h : b.w;
+      const x0 = dx > 0 ? b.x : dx < 0 ? b.x + b.w : b.x + b.w / 2;
+      const z0 = dy > 0 ? b.y : dy < 0 ? b.y + b.h : b.y + b.h / 2;
+      const off = (this.time * b.v) % 0.5;
+      for (let d = off; d < long; d += 0.5) {
+        const [cx, cz] = [x0 + dx * d, z0 + dy * d];
+        const e = wide * 0.44;
+        fx.line([cx - dy * e, 0.035, cz - dx * e, cx + dx * 0.16, 0.035, cz + dy * 0.16, cx + dy * e, 0.035, cz + dx * e], 0.055, C.cream, 0.5 * Math.min(1, d * 3, (long - d) * 3), { flat: true });
+      }
+    }
+  }
+
   private floor(dt: number): void {
     const { g, pup } = this;
+    this.moving();
     this.gate = Math.max(0, this.gate - dt * 2.2);
     this.door += dt * 0.7;
     for (const m of g.level.movers ?? []) pup.add(`movers/${m.m}`, { x: m.x, y: 0, z: m.y, turn: ((m.t ?? 0) * -Math.PI) / 2, spin: this.door, open: Math.min(1, this.gate * 1.6) });

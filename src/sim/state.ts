@@ -50,6 +50,9 @@ export interface Foe {
   shownUntil: number;
   shown: boolean;
   gateT: number;
+  /** Seconds of caffeine left, and how much faster it makes them. */
+  buzz: number;
+  buzzBy: number;
   phase: 1 | 2 | 3;
   callT: number;
   actT: number;
@@ -238,6 +241,13 @@ export interface State {
   /** A desk stuck on a call, and a spot lit by a pizza box. */
   stuck: { tx: number; ty: number; until: number } | null;
   glow: { x: number; y: number; r: number; until: number } | null;
+  /** Quarter turns the table has made, and when the next one comes (in seconds of play). */
+  turned: number;
+  turnAt: number;
+  /** How much of the last quarter is still to go: 1 to 0. */
+  spin: number;
+  /** Per motion lamp: the second it goes out. */
+  lamps: number[];
   cleared: number[];
   booked: number[];
   audit: { k: string; until: number } | null;
@@ -259,7 +269,10 @@ export type Ev =
   | { t: 'kill'; id: number; k: string; x: number; y: number; pay: number; after: number }
   | { t: 'leak'; id: number; k: string; focus: number }
   | { t: 'split'; id: number; into: string; n: number }
-  | { t: 'gate'; id: number; x: number; y: number }
+  | { t: 'gate'; id: number; x: number; y: number; cup: boolean }
+  | { t: 'turned'; n: number }
+  | { t: 'moved'; route: number }
+  | { t: 'lamp'; i: number; on: boolean }
   | { t: 'coffee'; by: number; n: number; pot: boolean }
   | { t: 'claim'; by: number; n: number }
   | { t: 'placed' | 'upgraded' | 'sold'; by: number; k: string; player: number; x: number; y: number }

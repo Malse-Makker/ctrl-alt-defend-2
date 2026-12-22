@@ -103,7 +103,7 @@ export function stepHazard(g: Game): void {
   if (def.kind === 'lunch') {
     // No lunch while the boss is in: the day should be able to end.
     if (g.s.wave >= g.waves.total) return later();
-    const track = Math.max(0, g.s.wave - 1) % b.routes;
+    const track = g.route(Math.max(1, g.s.wave));
     let at = 0;
     for (const w of parseWave(def.swarm)) {
       for (let i = 0; i < w.n; i++) {

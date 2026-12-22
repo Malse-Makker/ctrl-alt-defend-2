@@ -2,6 +2,14 @@
 
 What changed for players, newest first.
 
+## [0.20.0] - 2026-12-22
+
+The first three floors are redrawn from scratch, and each of them does something.
+
+- Coffee Corner: people walk round a coffee bar, stop for a cup and leave faster than they came. You can build on the bar.
+- Canteen: two kitchens with a belt round each. What you build on a belt goes round with it.
+- Boardroom: you build on the big table, and every new wave it makes a quarter turn with everything on it.
+
 ## [0.19.0] - 2026-12-22
 
 The towers are redesigned. There are sixteen now, and no two do the same job.

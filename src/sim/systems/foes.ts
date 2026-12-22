@@ -8,10 +8,10 @@ import type { Foe, Tower } from '../state';
 import { hazardPace } from './hazards';
 import { damage, killed, sing } from './towers';
 
-/** Seconds it takes to find your pass at a gate. */
-export const GATE_HOLD = 0.4;
 /** How far in front of a barrier people stop. */
 const BAR_GAP = 0.3;
+/** And in front of a car or a closed door. */
+const CROSS_GAP = 0.85;
 /** Close enough to catch somebody's song. */
 const HUM_R = 0.8;
 const at = { x: 0, y: 0, dx: 1, dy: 0 };
@@ -60,6 +60,8 @@ export function spawnFoe(g: Game, k: string, track: number, d: number, extra: bo
     shownUntil: 0,
     shown: false,
     gateT: 0,
+    buzz: 0,
+    buzzBy: 1,
     phase: 1,
     callT: 4,
     actT: def.boss?.cry?.every ?? def.boss?.smoke?.every ?? def.heal?.every ?? 0,
@@ -102,7 +104,7 @@ function pace(f: Foe, floor: number): number {
   let v = def.speed;
   if (!def.onlyFears) v *= f.aura * (f.slowT > 0 ? f.slow : 1);
   if (def.boss && f.phase >= 3) v *= def.boss.hurry;
-  return v * f.haste * f.wind * floor;
+  return v * f.haste * f.wind * floor * (f.buzz > 0 ? f.buzzBy : 1);
 }
 
 function leak(g: Game, f: Foe): void {
@@ -128,6 +130,7 @@ export function stepFoes(g: Game): void {
       f.stunFall = 1;
     }
     if (f.slowT > 0) f.slowT = Math.max(0, f.slowT - DT);
+    if (f.buzz > 0) f.buzz = Math.max(0, f.buzz - DT);
     if (f.vulT > 0 && (f.vulT -= DT) <= 0) f.vul = f.vulT = 0;
     if (f.bleedT > 0) {
       f.bleedT -= DT;
@@ -157,12 +160,36 @@ export function stepFoes(g: Game): void {
       continue;
     }
     const track = g.board.tracks[f.track];
-    let next = f.d + pace(f, floor) * DT;
+    const ride = track.rides.find((r) => f.d >= r.from && f.d < r.to);
+    if (ride) {
+      // In the lift everybody is equally fast.
+      f.d = Math.min(ride.to, f.d + ((ride.to - ride.from) / ride.time) * DT);
+      trackAt(track, f.d, at);
+      f.x = at.x;
+      f.y = at.y;
+      f.dx = at.dx;
+      f.dy = at.dy;
+      continue;
+    }
+    const legsGo = pace(f, floor);
+    const belt = g.board.belt(f.track, f.d);
+    // A moving floor carries you even when you stand still. Walking against it you always win a little.
+    const v = belt ? (legsGo > 0 ? Math.max(legsGo * 0.3, legsGo + belt) : belt) : legsGo;
+    let next = Math.max(0, f.d + v * DT);
     for (const gate of g.board.gates) {
-      if (gate.track !== f.track || f.d >= gate.d || next < gate.d) continue;
+      if (gate.track !== f.track || f.d >= gate.d || next < gate.d || f.id % gate.of !== gate.nr) continue;
       next = gate.d;
-      f.gateT = GATE_HOLD;
-      g.emit({ t: 'gate', id: f.id, x: gate.x, y: gate.y });
+      f.gateT = gate.hold;
+      if (gate.buzz) {
+        f.buzz = gate.buzz.time;
+        f.buzzBy = gate.buzz.mult;
+      }
+      g.emit({ t: 'gate', id: f.id, x: gate.x, y: gate.y, cup: !!gate.buzz });
+    }
+    for (const c of g.board.crossings) {
+      if (c.track !== f.track || !g.shut(c.def)) continue;
+      const stop = c.d - CROSS_GAP;
+      if (f.d <= stop + 1e-6 && next > stop) next = Math.max(f.d, stop);
     }
     for (const b of g.s.bars) {
       if (b.track !== f.track || b.hp <= 0) continue;

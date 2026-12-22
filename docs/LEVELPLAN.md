@@ -6,10 +6,10 @@ plaatje zonder tekst herkent, en als je er anders bouwt dan op de vorige.
 | # | Vloer | Wat er nieuw is | Stand |
 |---|---|---|---|
 | 1 | Reception | Poortjes waar iedereen even stilstaat | blijft |
-| 2 | Coffee Corner | Rondje om een eiland. Bij de bar pakt iedereen koffie en loopt daarna sneller | te doen |
+| 2 | Coffee Corner | Rondje om een eiland. Bij de bar pakt iedereen koffie en loopt daarna sneller | klaar (0.20) |
 | 3 | Presentation Room | Collegezaal met treden: hoger staan is verder kijken. De projector blijft | te doen |
-| 4 | Canteen | Lopende band voor de dienbladen: wie erop staat gaat sneller. Lunchdrukte blijft | te doen |
-| 5 | Boardroom | De tafel in het midden is bouwgrond en draait na elke golf een kwartslag | te doen |
+| 4 | Canteen | Twee keukens met een lopende band eromheen: torens op de band gaan rond. Lunchdrukte blijft | klaar (0.20) |
+| 5 | Boardroom | De tafel in het midden is bouwgrond en draait na elke golf een kwartslag | klaar (0.20) |
 | 6 | Work From Home | Slechte wifi en muren | blijft |
 | 7 | The Car Park | Hellingbaan, en auto's die het pad oversteken zodat mensen zich ophopen | te doen |
 | 8 | Hot Desks | De wanden verhuizen: om de paar golven loopt de route anders | te doen |
@@ -21,10 +21,12 @@ plaatje zonder tekst herkent, en als je er anders bouwt dan op de vorige.
 | 14 | Release Night | Lampen met bewegingsmelder: licht waar iemand loopt | te doen |
 | 15 | The Top Floor | Draaiend restaurant bij nacht: de ring draait onder je torens door (was Boardroom III) | te doen |
 
-## Wat de regels daarvoor moeten kunnen
+## Wat de regels kunnen
 
-1. Stukken pad met een eigen snelheid (band, koffie op).
-2. Een pad met een sprong erin (paternoster).
-3. Een route per golf (verhuisde wanden).
-4. Een plateau met torens dat draait (tafel, restaurant).
-5. Een oversteek die even dicht is (auto's, deur).
+Alles staat als gegevens in het levelbestand (`src/sim/data/level-types.ts`) en is getest in `tests/floors.test.ts`.
+
+1. `belts`: vloer die mensen meeneemt, mee of tegen, ook als ze stilstaan.
+2. `stops`: iedereen staat even stil, en loopt daarna eventueel sneller (koffie).
+3. `turn` en `carousels`: een tafel die draait en een band die rondgaat, met je torens erop.
+4. Een derde getal bij een hoek van het pad: daar stappen mensen in de lift.
+5. `crossings`, `shift` en zone `motion`: auto's en deuren, verhuisde wanden, lampen met een bewegingsmelder.

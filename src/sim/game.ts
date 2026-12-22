@@ -2,7 +2,7 @@
 // server, in the tests and under the bots; it never looks at a clock, the screen or Math.random.
 import { Board, DIRS, T, inLane, offCord, type Line } from './board';
 import { COLLEAGUES } from './data/colleagues';
-import type { HazardDef, LevelDef } from './data/level-types';
+import type { Crossing, HazardDef, LevelDef } from './data/level-types';
 import { TARGET_MODES, TOWERS, TOWER_ORDER, pathBlock, type TargetMode, type TowerDef } from './data/towers';
 import * as E from './economy';
 import { clamp, hyp, rollFrom } from './math';
@@ -36,6 +36,10 @@ export const DARK_REACH = 0.6;
 export const COLD_RATE = 0.5;
 export const RAISED_REACH = 1.25;
 export const WIFI_RATE = 0.6;
+/** Seconds a motion lamp burns after the last colleague has passed. */
+const LAMP_STAYS = 3;
+/** Seconds a quarter turn of the table takes. */
+const TURN_TIME = 1.6;
 
 const NO_COFFEE = 'Not enough Coffee.';
 const no = (why: string, cost?: number): Check => ({ ok: false, why, cost });
@@ -74,6 +78,10 @@ export class Game {
     // Days saved by an older version of the rules.
     s.gone ??= [];
     s.rules ??= newRules();
+    s.turned ??= 0;
+    s.turnAt ??= 0;
+    s.spin ??= 0;
+    s.lamps ??= [];
     return new Game(level, {}, s);
   }
 
@@ -228,7 +236,8 @@ export class Game {
   /** Every stretch of cord a landline has on the floor. */
   cords(t: Tower): Line[] {
     const s = this.stats(t);
-    const out: Line[] = [[t.x, t.y, t.ax, t.ay]];
+    const end = this.board.turns(t.tx, t.ty) ? this.onTable(t.ax, t.ay) : { x: t.ax, y: t.ay };
+    const out: Line[] = [[t.x, t.y, end.x, end.y]];
     if (s.network) for (const o of this.s.towers) if (o !== t && o.owner === t.owner && this.role(o) === 'cord' && hyp(o.x - t.x, o.y - t.y) <= s.network) out.push([t.x, t.y, o.x, o.y]);
     return out;
   }
@@ -285,12 +294,138 @@ export class Game {
 
   isDark(tx: number, ty: number): boolean {
     if (!this.level.dark || this.board.has(tx, ty, T.lit)) return false;
+    if (this.board.has(tx, ty, T.motion) && this.board.lamps.some((l, i) => (this.s.lamps[i] ?? 0) > this.time && tx >= l.x && ty >= l.y && tx < l.x + l.w && ty < l.y + l.h)) return false;
     const g = this.s.glow;
     return !(g && this.time < g.until && hyp(tx + 0.5 - g.x, ty + 0.5 - g.y) <= g.r);
   }
 
   isCold(tx: number, ty: number): boolean {
     return this.board.has(tx, ty, T.cold) && !this.hazardOf('overheat');
+  }
+
+  /** Is there a car in the way, or is the door closed? */
+  shut(c: Crossing): boolean {
+    const t = this.time - c.first;
+    return t >= 0 && t % c.every < c.time;
+  }
+
+  /** Which way the people of a wave walk. */
+  route(wave: number): number {
+    const { shift } = this.level;
+    return (shift ? Math.floor((wave - 1) / shift.every) : wave - 1) % this.board.routes;
+  }
+
+  /** Where something that belongs at (x, y) on the table is right now, while the table turns. */
+  onTable(x: number, y: number): { x: number; y: number } {
+    const t = this.level.turn;
+    const k = this.s.spin;
+    if (!t || k <= 0) return { x, y };
+    // Slow at both ends. No sines: every machine has to find the same number.
+    const e = k * k * (3 - 2 * k);
+    const n = Math.sqrt((1 - e) * (1 - e) + e * e);
+    const c = (1 - e) / n;
+    const v = e / n;
+    const mx = t.x + t.n / 2;
+    const my = t.y + t.n / 2;
+    return { x: mx + (x - mx) * c + (y - my) * v, y: my - (x - mx) * v + (y - my) * c };
+  }
+
+  /** A quarter turn of the table, with every tower that stands on it. */
+  private quarter(): void {
+    const { s, board } = this;
+    const t = this.level.turn!;
+    const mx = t.x + t.n / 2;
+    const my = t.y + t.n / 2;
+    for (const o of s.towers) {
+      if (!board.turns(o.tx, o.ty)) continue;
+      const [x, y] = [o.tx + 0.5, o.ty + 0.5];
+      o.tx = Math.floor(mx - (y - my));
+      o.ty = Math.floor(my + (x - mx));
+      o.dir = (o.dir + 1) % 4;
+      o.roll = o.rolling = 0;
+      const role = TOWERS[o.k].role;
+      // Where the tomatoes land stays where it was; a cord comes along.
+      if (role === 'cord') {
+        const ax = mx - (o.ay - my);
+        o.ay = my + (o.ax - mx);
+        o.ax = ax;
+      } else if (role !== 'mortar') {
+        o.ax = o.tx + 0.5;
+        o.ay = o.ty + 0.5;
+      }
+    }
+    s.turned++;
+    s.spin = 1;
+    this.stale();
+    for (const o of s.towers) {
+      if (TOWERS[o.k].role !== 'cord' || !board.turns(o.tx, o.ty)) continue;
+      if (!board.inside(Math.floor(o.ax), Math.floor(o.ay))) Object.assign(o, this.bestCord(o.tx, o.ty, this.stats(o).range).end);
+    }
+    this.emit({ t: 'turned', n: s.turned });
+  }
+
+  /** Floors that take your towers for a ride: the table that turns, the belt that goes round. */
+  private stepRides(): void {
+    const { s, board } = this;
+    const { turn } = this.level;
+    if (turn) {
+      if (typeof turn.every === 'number' && this.time >= (s.turnAt ||= turn.every)) {
+        s.turnAt += turn.every;
+        this.quarter();
+      }
+      if (s.spin > 0) {
+        s.spin = Math.max(0, s.spin - E.DT / TURN_TIME);
+        for (const o of s.towers) if (board.turns(o.tx, o.ty)) Object.assign(o, this.onTable(o.tx + 0.5, o.ty + 0.5));
+      }
+    }
+    if (!board.loops.size) return;
+    let moved = false;
+    const mid = (i: number): [number, number] => [(i % board.w) + 0.5, Math.floor(i / board.w) + 0.5];
+    const steps = (tick: number, every: number): number => Math.floor(tick / E.TICK_RATE / every + 0.5);
+    const at = s.towers.map((o) => board.loops.get(o.ty * board.w + o.tx));
+    s.towers.forEach((o, i) => {
+      let l = at[i];
+      if (!l) return;
+      if (steps(s.tick, l.every) !== steps(s.tick - 1, l.every)) {
+        o.tx = l.next % board.w;
+        o.ty = Math.floor(l.next / board.w);
+        l = board.loops.get(l.next)!;
+        moved = true;
+      }
+      const k = this.time / l.every - steps(s.tick, l.every);
+      const here = mid(o.ty * board.w + o.tx);
+      const there = mid(k < 0 ? l.prev : l.next);
+      o.x = here[0] + (there[0] - here[0]) * Math.abs(k);
+      o.y = here[1] + (there[1] - here[1]) * Math.abs(k);
+      if (TOWERS[o.k].role !== 'mortar' && TOWERS[o.k].role !== 'cord') {
+        o.ax = o.x;
+        o.ay = o.y;
+      }
+    });
+    if (!moved) return;
+    this.stale();
+    for (const o of s.towers) {
+      if (!board.loops.has(o.ty * board.w + o.tx)) continue;
+      const role = TOWERS[o.k].role;
+      // Nobody can hold on to a cord that is going round, so it finds its own place.
+      if (role === 'cord') Object.assign(o, this.bestCord(o.tx, o.ty, this.stats(o).range).end);
+      if (role === 'copy' && !this.original(o)) o.dir = Math.max(0, this.neighbour(o.tx, o.ty));
+    }
+  }
+
+  /** Lamps that go on when somebody walks under them. */
+  private stepLamps(): void {
+    const { s, board } = this;
+    if (!board.lamps.length || s.tick % 6) return;
+    board.lamps.forEach((l, i) => {
+      const was = (s.lamps[i] ?? 0) > this.time - 0.2;
+      const now = s.foes.some((f) => !f.gone && f.x >= l.x && f.y >= l.y && f.x <= l.x + l.w && f.y <= l.y + l.h);
+      if (now) s.lamps[i] = this.time + LAMP_STAYS;
+      const on = (s.lamps[i] ??= 0) > this.time;
+      if (on === was) return;
+      this.stale();
+      this.emit({ t: 'lamp', i, on });
+    });
   }
 
   canSee(t: Tower, f: Foe): boolean {
@@ -352,7 +487,9 @@ export class Game {
     if (f & T.digital && def.damageClass === 'physical') return 'This is the old company. DIGITAL towers only.';
     if (f & T.physical && def.damageClass === 'digital') return 'This is the startup. PHYSICAL towers only.';
     if (f & T.tacks && def.role !== 'trap') return 'That is the queue for the soup. Only Thumbtacks go there.';
-    if (def.role !== 'economy' && def.role !== 'copy' && !def.base.global && b.walkDistance(tx + 0.5, ty + 0.5) > def.base.range - 0.2) return 'Too far from the walkway to reach anyone.';
+    // Whatever rides along comes past the walkway sooner or later.
+    const rides = b.turns(tx, ty) || b.loops.has(ty * b.w + tx);
+    if (!rides && def.role !== 'economy' && def.role !== 'copy' && !def.base.global && b.walkDistance(tx + 0.5, ty + 0.5) > def.base.range - 0.2) return 'Too far from the walkway to reach anyone.';
     return null;
   }
 
@@ -767,7 +904,10 @@ export class Game {
     s.wave++;
     this.book();
     const b = this.board;
-    const track = (s.wave - 1) % b.routes;
+    const track = this.route(s.wave);
+    const { shift, turn } = this.level;
+    if (shift && s.wave > 1 && track !== this.route(s.wave - 1)) this.emit({ t: 'moved', route: track });
+    if (turn?.every === 'wave' && s.wave > 1) this.quarter();
     let at = 0;
     let n = 0;
     for (const g of groups) {
@@ -812,6 +952,8 @@ export class Game {
     if (s.phase !== 'running') return;
     s.tick++;
     stepHazard(this);
+    this.stepRides();
+    this.stepLamps();
     if (s.stuck && this.time >= s.stuck.until) s.stuck = null;
     if (s.glow && this.time >= s.glow.until) {
       s.glow = null;
@@ -911,6 +1053,10 @@ export function freshState(level: LevelDef, o: Options): State {
     hazard: { on: false, next: level.hazard?.first ?? 0, until: 0, warned: false, solved: [], tx: -1, ty: -1 },
     stuck: null,
     glow: null,
+    turned: 0,
+    turnAt: 0,
+    spin: 0,
+    lamps: [],
     cleared: [],
     booked: [],
     audit: null,

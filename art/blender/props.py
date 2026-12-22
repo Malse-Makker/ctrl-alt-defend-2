@@ -522,3 +522,6 @@ import props3  # noqa: E402,F401
 import props4  # noqa: E402
 
 MOVERS.update(props4.MOVERS)
+import props5  # noqa: E402
+
+MOVERS.update(props5.MOVERS)

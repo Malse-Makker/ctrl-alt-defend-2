@@ -174,6 +174,16 @@ def rack():
     return m
 
 
+@item
+def mug():
+    """Coffee to go, held out in front."""
+    m = model('mug')
+    m.lathe([(0, 0), (0.055, 0), (0.075, 0.16), (0.07, 0.16), (0, 0.13)], c='chalk', s='paper', seg=16)
+    m.lathe([(0.062, 0.05), (0.071, 0.05), (0.077, 0.115), (0.069, 0.115)], c='tomato', s='paper', seg=16)
+    m.lathe([(0, 0.158), (0.079, 0.158), (0.079, 0.175), (0.06, 0.19), (0, 0.19)], c='walnut_d', s='gloss', seg=16)
+    return m
+
+
 from goods import GOODS  # noqa: E402
 
 ITEMS.update(GOODS)

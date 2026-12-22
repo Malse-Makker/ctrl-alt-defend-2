@@ -2,7 +2,8 @@
 // building and sight, and the rules. Blender reads the same data to build the room (tools/export-levels.ts),
 // so what you see and what counts can never drift apart.
 
-export type Pt = readonly [number, number];
+/** A corner of a walkway. With a third number people disappear here and step out at the next corner that many seconds later. */
+export type Pt = readonly [number, number, number?];
 export type Block = 'junior' | 'medior' | 'senior';
 
 export interface Rect {
@@ -80,9 +81,10 @@ export interface RoomLook {
  * raised: towers reach further. cold: towers are slow. badwifi: DIGITAL towers are slow.
  * digital, physical, tacks: only those towers. lit: a lamp, on a floor that is dark.
  * boxes: moving boxes you can pay to clear. blinds: glass that closes. mirror: glass you can only
- * see through from the west. closed: a room towers do not reach into or out of.
+ * see through from the west. closed: a room towers do not reach into or out of. motion: a lamp that
+ * only burns while somebody walks under it.
  */
-export type ZoneKind = 'nobuild' | 'bay' | 'desk' | 'raised' | 'cold' | 'badwifi' | 'digital' | 'physical' | 'tacks' | 'lit' | 'boxes' | 'blinds' | 'mirror' | 'closed';
+export type ZoneKind = 'nobuild' | 'bay' | 'desk' | 'raised' | 'cold' | 'badwifi' | 'digital' | 'physical' | 'tacks' | 'lit' | 'boxes' | 'blinds' | 'mirror' | 'closed' | 'motion';
 
 /** Something that happens on a floor now and then. Times in seconds. */
 export type HazardDef =
@@ -109,6 +111,57 @@ export type HazardDef =
 
 export interface Zone extends Rect {
   kind: ZoneKind;
+}
+
+/** Moving floor. It carries whoever stands on it, `v` tiles a second towards `to` (0 east, 1 south, 2 west, 3 north). */
+export interface Belt extends Rect {
+  to: 0 | 1 | 2 | 3;
+  v: number;
+}
+
+/** Everybody stops at one of these spots for a moment. With coffee they walk faster afterwards. */
+export interface Stop {
+  at: readonly Pt[];
+  hold: number;
+  buzz?: { time: number; mult: number };
+}
+
+/** A square of floor that makes a quarter turn, with everything on it. The middle can stay where it is. */
+export interface Turntable {
+  x: number;
+  y: number;
+  n: number;
+  /** This many tiles in the middle do not move. */
+  still?: number;
+  /** Seconds between two turns, or once at the start of every wave. */
+  every: number | 'wave';
+}
+
+/** A belt that goes round, one tile wide, along the edge of this rectangle. What you build on it rides along. */
+export interface Carousel extends Rect {
+  /** Seconds per tile. */
+  every: number;
+  /** Against the clock. */
+  back?: boolean;
+}
+
+/** Something that closes the walkway now and then: a car that crosses it, a door that is shut. */
+export interface Crossing {
+  at: Pt;
+  first: number;
+  every: number;
+  time: number;
+  kind: 'car' | 'door';
+  /** A car drives from here to there. */
+  from?: Pt;
+  to?: Pt;
+}
+
+/** The waves take one route for a while, then the walls move and they take the next. */
+export interface Shift {
+  every: number;
+  /** Walls on rails: where each one stands, per route. t is a quarter turn. */
+  walls: { m: string; at: { x: number; y: number; t?: 0 | 1 | 2 | 3 }[] }[];
 }
 
 export interface LevelDef {
@@ -141,6 +194,12 @@ export interface LevelDef {
   allDoors?: boolean;
   /** This many empty flex desks are booked at the start of every wave. */
   booked?: number;
+  belts?: readonly Belt[];
+  stops?: readonly Stop[];
+  turn?: Turntable;
+  carousels?: readonly Carousel[];
+  crossings?: readonly Crossing[];
+  shift?: Shift;
   /** The boss has been here before and comes back heavier. */
   bossHp?: number;
   /** What a colleague pays here compared with the first floors. Later floors are busier for the same money. */

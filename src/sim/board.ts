@@ -1,7 +1,7 @@
 // The floor as the simulation sees it: which tiles are walkway, furniture or special, who can see
 // what, and how much of the walkway a spot covers. Worked out once per level; the only thing that
 // changes during a round is moving boxes being cleared.
-import type { LevelDef, ZoneKind } from './data/level-types';
+import type { Crossing, LevelDef, ZoneKind } from './data/level-types';
 import { TALL } from './data/props';
 import { hyp } from './math';
 import { makeTrack, trackAt, type Spot, type Track } from './path';
@@ -25,6 +25,7 @@ export const T = {
   mirror: 16384,
   tall: 32768,
   closed: 65536,
+  motion: 131072,
 } as const satisfies Record<ZoneKind | 'block' | 'walk' | 'tall', number>;
 
 /** Sight is remembered per tile for every quarter tile of walkway. */
@@ -35,7 +36,22 @@ export interface Gate {
   d: number;
   x: number;
   y: number;
+  hold: number;
+  /** One of a row: only every `of`th colleague stops here. */
+  nr: number;
+  of: number;
+  buzz?: { time: number; mult: number };
 }
+
+/** A door in the walkway, or a car across it. */
+export interface Cross {
+  track: number;
+  d: number;
+  def: Crossing;
+}
+
+/** Seconds it takes to find your pass at a gate. */
+export const GATE_HOLD = 0.4;
 
 export interface Cover {
   /** Tiles of each walkway. */
@@ -58,6 +74,15 @@ export class Board {
   /** Height of the worktop on a tile you may build on. */
   readonly tops: Float32Array;
   readonly gates: Gate[] = [];
+  readonly crossings: Cross[] = [];
+  /** Per walkway, every quarter tile: how fast the floor itself moves you ahead. */
+  readonly push: (Float32Array | null)[];
+  /** Per tile of a belt that goes round: the tile before it, the tile after it and which belt. */
+  readonly loops = new Map<number, { prev: number; next: number; every: number }>();
+  /** The same belts as rows of tiles, in the order they go round. */
+  readonly rings: { tiles: number[]; every: number }[] = [];
+  /** Lamps that only burn while somebody walks there: the tiles of each. */
+  readonly lamps: { x: number; y: number; w: number; h: number }[];
   /** Tiles with moving boxes, in reading order. */
   readonly boxes: number[] = [];
   readonly flex: number[] = [];
@@ -73,7 +98,7 @@ export class Board {
     this.tiles = new Uint32Array(this.w * this.h);
     this.tops = new Float32Array(this.w * this.h);
     for (const d of level.decor) {
-      if (d.flat) continue;
+      if (d.flat && d.top === undefined) continue;
       const f = d.top !== undefined ? 0 : T.block | (TALL.has(d.p) ? T.tall : 0);
       this.mark(d.x, d.y, d.w, d.h, f);
       if (d.top !== undefined) this.each(d.x, d.y, d.w, d.h, (i) => (this.tops[i] = d.top!));
@@ -99,9 +124,64 @@ export class Board {
       if (m.m !== 'gate') continue;
       this.tracks.forEach((t, track) => {
         const near = this.nearest(t, m.x, m.y);
-        if (near.gap < 0.4) this.gates.push({ track, d: near.d, x: m.x, y: m.y });
+        if (near.gap < 0.4) this.gates.push({ track, d: near.d, x: m.x, y: m.y, hold: GATE_HOLD, nr: 0, of: 1 });
       });
     }
+    for (const s of level.stops ?? []) {
+      s.at.forEach(([x, y], nr) =>
+        this.tracks.forEach((t, track) => {
+          const near = this.nearest(t, x, y);
+          if (near.gap < 0.4) this.gates.push({ track, d: near.d, x, y, hold: s.hold, nr, of: s.at.length, buzz: s.buzz });
+        }),
+      );
+    }
+    for (const def of level.crossings ?? []) {
+      this.tracks.forEach((t, track) => {
+        const near = this.nearest(t, def.at[0], def.at[1]);
+        if (near.gap < 0.4) this.crossings.push({ track, d: near.d, def });
+      });
+    }
+    for (const c of level.carousels ?? []) {
+      const ring: number[] = [];
+      for (let x = c.x; x < c.x + c.w - 1; x++) ring.push(c.y * this.w + x);
+      for (let y = c.y; y < c.y + c.h - 1; y++) ring.push(y * this.w + c.x + c.w - 1);
+      for (let x = c.x + c.w - 1; x > c.x; x--) ring.push((c.y + c.h - 1) * this.w + x);
+      for (let y = c.y + c.h - 1; y > c.y; y--) ring.push(y * this.w + c.x);
+      if (c.back) ring.reverse();
+      this.rings.push({ tiles: ring, every: c.every });
+      ring.forEach((i, k) => this.loops.set(i, { prev: ring[(k + ring.length - 1) % ring.length], next: ring[(k + 1) % ring.length], every: c.every }));
+    }
+    this.push = this.tracks.map((t) => {
+      if (!level.belts) return null;
+      const row = new Float32Array(Math.ceil(t.len / GRAIN) + 2);
+      let any = false;
+      for (let i = 0; i < row.length; i++) {
+        const p = trackAt(t, i * GRAIN, this.spot);
+        for (const b of level.belts) {
+          if (p.x < b.x || p.y < b.y || p.x > b.x + b.w || p.y > b.y + b.h) continue;
+          const along = p.dx * DIRS[b.to][0] + p.dy * DIRS[b.to][1];
+          if (along * along < 0.25) continue;
+          row[i] = along * b.v;
+          any = true;
+        }
+      }
+      return any ? row : null;
+    });
+    this.lamps = (level.zones ?? []).filter((z) => z.kind === 'motion');
+  }
+
+  /** How fast the floor moves you ahead here (minus: back). */
+  belt(track: number, d: number): number {
+    const row = this.push[track];
+    return row ? row[Math.round(d / GRAIN)] : 0;
+  }
+
+  /** Does this tile turn with the table? */
+  turns(tx: number, ty: number): boolean {
+    const t = this.level.turn;
+    if (!t || tx < t.x || ty < t.y || tx >= t.x + t.n || ty >= t.y + t.n) return false;
+    const e = (t.n - (t.still ?? 0)) / 2;
+    return !t.still || tx < t.x + e || ty < t.y + e || tx >= t.x + t.n - e || ty >= t.y + t.n - e;
   }
 
   private each(x: number, y: number, w: number, h: number, f: (i: number) => void): void {
