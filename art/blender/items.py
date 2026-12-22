@@ -74,27 +74,6 @@ def ticket():
 
 
 @item
-def sheets():
-    """Reply All: a whole stack, coming apart."""
-    m = model('sheets')
-    with m.part('t', (0, 0, 0), SPINY):
-        for i, (x, y, z, r) in enumerate([(0, 0, 0, 0), (0.05, 0.03, -0.05, 24), (-0.06, 0.055, 0.03, -18), (0.02, 0.085, 0.05, 50)]):
-            m.box(0.19, 0.005, 0.25, at=(x, y, z), c=('chalk', 'pink', 'chalk', 'sky')[i], s='paper', b=0.002, r=(4 * i, r, 3))
-    return m
-
-
-@item
-def folder():
-    m = model('folder')
-    with m.part('t', (0, 0, 0), SPINY):
-        m.box(0.27, 0.014, 0.2, at=(0, 0, 0), c='mustard', s='paper', b=0.004)
-        m.box(0.24, 0.014, 0.18, at=(0, 0.013, 0.006), c='chalk', s='paper', b=0.003)
-        m.box(0.27, 0.012, 0.19, at=(0, 0.026, 0.012), c='mustard', s='paper', b=0.004, r=(3, 0, 0))
-        m.box(0.09, 0.012, 0.03, at=(-0.07, 0.01, -0.11), c='mustard_d', s='paper', b=0.004)
-    return m
-
-
-@item
 def tomato():
     m = model('tomato')
     with m.part('t', (0, 0, 0), SPINX):
@@ -138,6 +117,41 @@ def plug():
 
 
 @item
+def jack():
+    """The other end of the cord: a floor socket with the plug in it."""
+    m = model('jack')
+    m.lathe([(0, 0), (0.17, 0), (0.175, 0.02), (0.15, 0.05), (0, 0.055)], c='brass', s='metal', seg=22)
+    m.box(0.15, 0.05, 0.13, at=(0, 0.05, 0.0), c='chalk', b=0.02)
+    m.box(0.09, 0.06, 0.09, at=(0, 0.095, 0), c='leaf_l', b=0.02)
+    m.tube([(0, 0.13, 0), (0, 0.2, 0.02), (0, 0.16, 0.12), (0, 0.03, 0.2)], 0.026, 'ink', 'matte', seg=7, smooth=3)
+    return m
+
+
+@item
+def capsule():
+    """Internal Mail, with somebody in it."""
+    m = model('capsule')
+    with m.part('t', (0, 0, 0), SPINX):
+        m.cyl(0.2, 0.62, at=(0, -0.31, 0), c='chalk', seg=20)
+        for y in (-0.36, 0.26):
+            m.cyl(0.235, 0.1, at=(0, y, 0), c='tomato', s='fabric', seg=20)
+        m.cyl(0.1, 0.05, at=(0, 0.35, 0), c='brass', s='metal', seg=14)
+        m.pad(0.2, 0.16, 0.03, at=(0, -0.04, 0.19), c='paper', s='paper', b=0.01, n=2)
+    return m
+
+
+@item
+def note():
+    """A tune you cannot get rid of."""
+    m = model('note')
+    with m.part('t', (0, 0, 0), SPINY):
+        m.ball(0.07, 0.05, 0.05, at=(-0.04, -0.08, 0), c='mustard', s='gloss', seg=12, rings=8, r=(0, 0, 20))
+        m.box(0.022, 0.22, 0.022, at=(0.02, -0.07, 0), c='mustard', b=0.005)
+        m.slab([(0, 0), (0.1, -0.09), (0.09, -0.02), (0, 0.06)], 0.02, at=(0.02, 0.09, 0), c='mustard', r=(90, 0, 0), b=0.004)
+    return m
+
+
+@item
 def keyboard():
     """What Keyboard Smash leaves across the walkway. Lies along x."""
     m = model('keyboard')
@@ -157,18 +171,6 @@ def rack():
         for k in range(5):
             m.box(0.024, 0.024, 0.02, at=(-0.4 + k * 0.05, 0.075 + i * 0.1, 0.186), c=('g_screen', 'g_amber', 'g_screen', 'g_red', 'g_screen')[(i + k) % 5], s='glow', b=0.004)
         m.box(0.36, 0.03, 0.014, at=(0.22, 0.07 + i * 0.1, 0.186), c='ink', s='matte', b=0.004)
-    return m
-
-
-@item
-def coin():
-    """A cup of Coffee, paid out."""
-    m = model('coin')
-    with m.part('t', (0, 0, 0), SPINY):
-        m.lathe([(0, -0.07), (0.06, -0.07), (0.06, -0.07), (0.085, 0.06), (0.085, 0.06), (0.074, 0.06), (0.07, 0.04), (0, 0.04)], c='chalk', seg=14)
-        m.cyl(0.07, 0.004, at=(0, 0.036, 0), c='coffee', s='gloss', seg=14)
-        m.ring(0.034, 0.011, at=(0.1, -0.005, 0), c='chalk', seg=10, tseg=5, r=(90, 0, 0))
-        m.ring(0.079, 0.006, at=(0, 0.005, 0), c='tomato', seg=14, tseg=4)
     return m
 
 

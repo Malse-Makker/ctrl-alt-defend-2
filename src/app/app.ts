@@ -58,7 +58,7 @@ export class App {
     const fx = new Fx(stage);
     const app = new App(stage, pup, fx, new Portraits(stage, pup), document.querySelector('#ui')!);
     stage.resize(innerWidth, innerHeight);
-    stage.scene.add(pup.group, fx.mesh);
+    stage.scene.add(pup.group, fx.mesh, fx.lines.mesh);
     stage.casters.add(pup.shadows);
     return app;
   }

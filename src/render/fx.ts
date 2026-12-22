@@ -1,6 +1,7 @@
 // Sparks, puffs, rings on the floor, floating numbers. Everything is one atlas and one draw call.
 import * as THREE from 'three';
 import { COMMON } from './glsl';
+import { Lines, type LineOpt } from './lines';
 import type { Stage } from './stage';
 
 export const CELL = {
@@ -376,6 +377,7 @@ const MAX = 1400;
 
 export class Fx {
   readonly mesh: THREE.Mesh;
+  readonly lines: Lines;
   private readonly geo = new THREE.InstancedBufferGeometry();
   private readonly bits: Bit[] = [];
   private n = 0;
@@ -386,6 +388,7 @@ export class Fx {
   amount = 1;
 
   constructor(stage: Stage) {
+    this.lines = new Lines(stage);
     const q = new THREE.PlaneGeometry(1, 1);
     this.geo.index = q.index;
     this.geo.setAttribute('position', q.attributes.position);
@@ -442,6 +445,11 @@ export class Fx {
     this.c[i + 3] = a;
   }
 
+  /** A cord, a beam, a streak of wind, for this frame only. */
+  line(p: readonly number[], w: number, c: RGB, a: number, o?: LineOpt): void {
+    this.lines.line(p, w, c, a, o);
+  }
+
   bit(cell: Cell, x: number, y: number, z: number, o: BitOpt): void {
     if (this.bits.length > MAX * 0.75) return;
     this.bits.push({ cell: CELL[cell], x, y, z, vx: 0, vy: 0, vz: 0, g: 0, drag: 0, s0: 0.2, s1: 0.2, rot: 0, vr: 0, c: C.white, a: 1, add: 0, flat: false, t: 0, rise: 0, stretch: 1, floor: false, ...o });
@@ -487,6 +495,7 @@ export class Fx {
 
   /** Move the bits along and hand everything to the GPU. */
   end(dt: number): void {
+    this.lines.end();
     const l = this.bits;
     let w = 0;
     for (const p of l) {

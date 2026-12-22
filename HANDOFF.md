@@ -6,9 +6,9 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-22.
 
 - **Live**: zie `VERSION`. Op de server op poort 8092. `cad2.makkers.net` werkt zodra mick de stap in
   `docs/VOOR-MICK.md` heeft gedaan.
-- **Klaar**: alle 15 levels met mini-games en bazen, alle 14 torens, alle collega's, titel, lift, resultaat,
-  handboek, bewaren, geluid. Multiplayer (server, lobby, meespelen, terugkomen na een refresh).
-- **Bezig met**: Recognition uitgeven (perks) en promotie. Daarna Boss Rush, Endless en een balansronde.
+- **Klaar**: 15 levels met mini-games en bazen, 16 torens (opnieuw ontworpen in 0.19), alle collega's, titel, lift,
+  resultaat, handboek, bewaren, geluid, teams, perks, promotie, Endless, Boss Rush, Ctrl+Alt+Del.
+- **Bezig met**: de levels opnieuw ontwerpen. Plan en stand per vloer: `docs/LEVELPLAN.md`.
 
 ## Waar staat wat
 
@@ -20,10 +20,11 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-22.
 
 ## Volgende stappen
 
-1. Perks (Recognition uitgeven) en promotie na level 5, 10 en 15.
-2. Boss Rush en Endless in het menu.
-3. Balansronde met bots: level 10 en 11 iets makkelijker, minder Chasers per golf (level 14 heeft er 178 in één golf).
-4. Titelscherm met een eigen 3D-scene (reuzentoetsenbord), polish, fps per level op telefoon.
+1. Levels verbouwen volgens `docs/LEVELPLAN.md`, elk een release.
+2. Balansronde met bots: waarde per toren, golven opnieuw schrijven (`tools/waves.ts <ids> write` kent nu zwaardere
+   mensen, `chaser:42x1.5`, in plaats van steeds meer), kansen voor een beginner op verdieping 3 tot 11.
+3. Titelscherm met een eigen 3D-scene (reuzentoetsenbord).
+4. Polish: fps per level op telefoon, geluid, animatie.
 
 ## Hoe werk je hier
 

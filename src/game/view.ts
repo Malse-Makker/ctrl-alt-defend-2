@@ -1,11 +1,11 @@
 // Draws a round: follows the simulation, smooths what jumps, and turns events into paper and noise.
-import { DIRS, T } from '../sim/board';
+import { DIRS, T, type Line } from '../sim/board';
 import { COLLEAGUES } from '../sim/data/colleagues';
-import { TOWERS } from '../sim/data/towers';
 import { DT } from '../sim/economy';
 import type { Game } from '../sim/game';
 import { trackAt, type Spot } from '../sim/path';
 import type { Ev, Foe, Tower } from '../sim/state';
+import { TUBE_TIME, WIND_R } from '../sim/systems/towers';
 import type { Puppets } from '../render/puppets';
 import { C, type Fx, type RGB } from '../render/fx';
 import { PLAYER } from './colours';
@@ -50,6 +50,8 @@ interface Body {
   boxed: boolean;
   chill: number;
   tall: number;
+  /** On its way through the tube: from the mouth of tower `by`, `t` seconds under way. */
+  mail: { by: number; t: number; fx: number; fy: number; x: number; y: number } | null;
 }
 
 interface Look {
@@ -59,6 +61,8 @@ interface Look {
   pop: number;
   spin: number;
   open: number;
+  /** The wind, once it is up to speed. */
+  blow: number;
 }
 
 interface Flying {
@@ -178,6 +182,7 @@ export class RoundView {
       boxed: f.shield > 0,
       chill: 0,
       tall: gait(f.k).tall,
+      mail: null,
     };
     this.bodies.set(f.id, b);
     return b;
@@ -185,7 +190,7 @@ export class RoundView {
 
   private look(t: Tower): Look {
     let l = this.looks.get(t.id);
-    if (!l) this.looks.set(t.id, (l = { aim: 0, want: 0, kick: 0, pop: 1, spin: own(t.id) * 6, open: 0 }));
+    if (!l) this.looks.set(t.id, (l = { aim: 0, want: 0, kick: 0, pop: 1, spin: own(t.id) * 6, open: 0, blow: 0 }));
     return l;
   }
 
@@ -282,13 +287,55 @@ export class RoundView {
         sound.play('pulse', { pan: this.pan(t.x, t.y), vol: 0.7 });
         break;
       }
-      case 'ability': {
+      case 'burst': {
         const t = g.tower(e.by);
         if (!t) break;
-        fx.bit('wave', t.x, 0.05, t.y, { life: 0.6, s0: 0.5, s1: Math.min(e.r, 12) * 2.1, c: C.tomato, flat: true, a: 1 });
-        fx.bit('glow', t.x, 0.8, t.y, { life: 0.4, s0: 1.4, s1: 3, c: C.cream, add: 1, a: 0.9 });
+        // The bin is full: everything that went through comes back out.
+        this.look(t).pop = 0.5;
+        fx.bit('wave', t.x, 0.05, t.y, { life: 0.5, s0: 0.5, s1: e.r * 2.1, c: C.cream, flat: true, a: 1 });
+        const party = t.tiers[2] >= 4;
+        fx.burst(party ? 'confetti' : 'slip', 30, t.x, 0.7, t.y, { speed: e.r * 1.7, up: 3.6, g: 6, size: 0.17, to: 0.14, life: 1.5, c: party ? [C.tomato, C.mustard, C.petrol, C.cream, C.pink] : [C.white, C.cream, C.pink], floor: true, spin: 12 });
         this.stage.addShake(0.16);
-        sound.play('zap', { pan: this.pan(t.x, t.y), vol: 0.8 });
+        sound.play('crinkle', { pan: this.pan(t.x, t.y) });
+        break;
+      }
+      case 'bell': {
+        const t = g.tower(e.by);
+        if (!t) break;
+        this.look(t).pop = 0.3;
+        fx.bit('wave', t.x, 0.05, t.y, { life: 0.3, s0: 0.5, s1: e.r * 2.1, c: C.mustard, flat: true, a: 0.9 });
+        fx.bit('star', t.x + 0.3, 1.25, t.y, { life: 0.5, vy: 0.7, s0: 0.3, s1: 0.16, c: C.mustard, add: 0.4, vr: 4 });
+        sound.play('ding', { pan: this.pan(t.x, t.y), vol: 0.75 });
+        break;
+      }
+      case 'ticket': {
+        const t = g.tower(e.by);
+        const f = g.foe(e.id);
+        if (!t || !f) break;
+        this.look(t).kick = 0.7;
+        this.flying.push({ item: 'items/ticket', x: t.x, y: 0.6, z: t.y, fx: t.x, fy: 0.6, fz: t.y, to: e.id, tx: f.x, tz: f.y, t: 0, len: 0.28, arc: 0.6, spin: 9, land: () => undefined });
+        sound.play('ticket', { pan: this.pan(t.x, t.y), vol: 0.7 });
+        break;
+      }
+      case 'gust': {
+        const t = g.tower(e.by);
+        if (!t) break;
+        this.look(t).blow = 2.6;
+        this.look(t).kick = 1;
+        sound.play('wind', { pan: this.pan(t.x, t.y) });
+        break;
+      }
+      case 'mailed': {
+        const t = g.tower(e.by);
+        const f = g.foe(e.id);
+        const b = this.bodies.get(e.id);
+        if (!t || !b) break;
+        this.look(t).kick = 1;
+        this.look(t).pop = 0.4;
+        b.mail = { by: e.by, t: 0, fx: b.sx, fy: b.sy, x: e.x, y: e.y };
+        if (f) b.d = f.d;
+        fx.bit('wave', t.x, 0.05, t.y, { life: 0.3, s0: g.stats(t).range * 2, s1: 0.4, c: C.cream, flat: true, a: 0.7 });
+        sound.play('suck', { pan: this.pan(t.x, t.y) });
         break;
       }
       case 'tacks': {
@@ -406,8 +453,9 @@ export class RoundView {
   private shot(e: Extract<Ev, { t: 'shot' }>): void {
     const t = this.g.tower(e.by);
     const b = this.bodies.get(e.foe);
-    const k = t?.k ?? 'autoreply';
-    const look = SHOT[k];
+    // A copier sends what the original sends.
+    const src = t ? (this.g.original(t) ?? t) : undefined;
+    const look = SHOT[src?.k ?? 'autoreply'];
     const { fx, sound } = this;
     if (t) {
       const l = this.look(t);
@@ -415,6 +463,13 @@ export class RoundView {
         l.want = Math.atan2(e.x - t.x, e.y - t.y);
         if (l.kick < 0.5) sound.play(look.sound, { pan: this.pan(t.x, t.y), vol: 0.85 });
         l.kick = 1;
+      } else if (e.how === 'served') {
+        l.want = Math.atan2(e.x - t.x, e.y - t.y);
+        l.kick = 1;
+        sound.play('next', { pan: this.pan(t.x, t.y), vol: 0.6 });
+      } else if (e.how === 'trip') {
+        l.kick = 1;
+        sound.play('ring', { pan: this.pan(t.x, t.y), vol: 0.6 });
       }
     }
     const land = (): void => {
@@ -433,21 +488,29 @@ export class RoundView {
       const big = e.dmg >= 8;
       fx.burst(look.bits, big ? 6 : 2, x, 0.8, z, { speed: big ? 2.2 : 1.3, up: big ? 2.4 : 1.6, g: 5, size: 0.13, to: 0.1, life: 0.7, c: look.c, floor: true });
       fx.bit('spark', x, 0.8, z, { life: 0.14, s0: 0.22, s1: big ? 1 : 0.55, c: big ? C.cream : C.mustard, add: 1, rot: own(e.foe + this.time) * 6 });
+      if (e.how === 'trip' || e.how === 'land') {
+        // Flat on your face.
+        fx.burst('puff', 6, x, 0.08, z, { speed: 1.5, up: 0.4, size: 0.26, to: 0.55, life: 0.45, c: [C.cream], a: 0.75, drag: 4, spin: 2 });
+        if (b) b.squash = 0.32;
+        sound.play('knock', { pan: this.pan(x, z), vol: 0.7 });
+        if (e.how === 'land') this.stage.addShake(0.12);
+      }
       if (e.how === 'chair') sound.play('knock', { pan: this.pan(x, z) });
       else if (e.how === 'tack') sound.play('tack', { pan: this.pan(x, z), vol: 0.6 });
       else if (e.how === 'shot' || e.how === 'hop') sound.play('hit', { pan: this.pan(x, z), vol: big ? 1 : 0.6 });
       if (big && e.how === 'shot') this.stage.addShake(0.05);
     };
-    if (e.fly <= 0 || !look.item || !t) return land();
+    if (e.how === 'land') return this.wait(e.fly, land);
+    if (e.fly <= 0 || !look.item || !t || !src) return this.wait(Math.max(0, e.fly), land);
     const a = Math.atan2(e.x - e.fx, e.y - e.fy);
     const hop = e.how === 'hop';
     // A hop leaves when the letter before it has landed.
     const from = { x: hop ? e.fx : e.fx + Math.sin(a) * look.r, y: hop ? 0.8 : look.y, z: hop ? e.fy : e.fy + Math.cos(a) * look.r };
-    const own4 = Math.max(...t.tiers) >= 3 && look.item4 ? look.item4 : look.item;
+    const item = look.up && src.tiers[look.up[0]] >= look.up[1] ? look.up[2] : look.item;
     const dist = Math.hypot(e.x - e.fx, e.y - e.fy);
     const len = Math.max(0.05, hop ? Math.min(e.fly, dist / 16 + 0.03) : e.fly);
     this.wait(hop ? e.fly - len : 0, () => {
-      this.flying.push({ item: `items/${own4}`, ...from, fx: from.x, fy: from.y, fz: from.z, to: e.foe, tx: e.x, tz: e.y, t: 0, len, arc: (look.arc ?? 0) * Math.min(1, dist / 3), streak: look.streak, spin: look.arc ? 8 : 0, land });
+      this.flying.push({ item: `items/${item}`, ...from, fx: from.x, fy: from.y, fz: from.z, to: e.foe, tx: e.x, tz: e.y, t: 0, len, arc: (look.arc ?? 0) * Math.min(1, dist / 3), streak: look.streak, spin: look.arc ? 8 : 0, land });
       if (!hop) fx.bit('glow', from.x, from.y, from.z, { life: 0.1, s0: 0.45, s1: 0.75, c: C.cream, add: 1, a: 0.6 });
     });
   }
@@ -524,7 +587,8 @@ export class RoundView {
       b.d = f.d;
       b.track = f.track;
       const jump = moved > 1;
-      place(b, jump ? f.x : b.px + (f.x - b.px) * alpha, jump ? f.y : b.py + (f.y - b.py) * alpha, f.dx, f.dy, jump ? 0 : moved / DT);
+      if (b.mail) this.posted(b, dt);
+      else place(b, jump ? f.x : b.px + (f.x - b.px) * alpha, jump ? f.y : b.py + (f.y - b.py) * alpha, f.dx, f.dy, jump ? 0 : moved / DT);
       if (b.boxed && f.shield <= 0) {
         b.boxed = false;
         b.squash = 0.3;
@@ -547,15 +611,22 @@ export class RoundView {
           continue;
         }
         b.dieIn -= dt;
-        b.d += b.v * dt;
-        const p = trackAt(g.board.tracks[b.track], b.d, this.at);
-        place(b, p.x, p.y, p.dx, p.dy, b.v);
+        if (b.mail) this.posted(b, dt);
+        else {
+          b.d += b.v * dt;
+          const p = trackAt(g.board.tracks[b.track], b.d, this.at);
+          place(b, p.x, p.y, p.dx, p.dy, b.v);
+        }
         if (b.dieIn <= 0) this.down(b.id, b.k, b.sx, b.sy, 0);
       }
       const def = COLLEAGUES[b.k];
       const boss = def.boss !== undefined;
       const kind = `people/${b.k}/${b.boxed ? '100' : '000'}`;
       const size = gait(b.k).scale;
+      if (b.mail) {
+        this.inTube(b, kind, size);
+        continue;
+      }
       if (b.dying >= 0) {
         b.dying += dt * (boss ? 0.8 : 3);
         if (b.dying >= 1) {
@@ -577,12 +648,12 @@ export class RoundView {
         x: b.sx,
         y: 0,
         z: b.sy,
-        turn: b.turn + (stunned ? Math.sin(this.time * 3 + b.id) * 0.12 : 0),
+        turn: b.turn + (stunned && !f?.wait ? Math.sin(this.time * 3 + b.id) * 0.12 : 0),
         phase: b.phase,
         stride: Math.min(1, b.v * 0.9),
         flash: b.flash * 0.55,
         squash: b.squash * Math.cos(b.squash * 30) * 0.8,
-        lean: stunned ? -0.05 : gt.lean + nervous + (f && f.haste > 1.1 ? 0.08 : 0),
+        lean: f && f.wind < 0.75 && !stunned ? 0.26 : stunned ? -0.05 : gt.lean + nervous + (f && f.haste > 1.1 ? 0.08 : 0),
         chill: b.chill,
         fade: ghost ? 0.55 : 1 - enter,
         spin: this.time * 1.4,
@@ -603,7 +674,12 @@ export class RoundView {
       const h = boss ? 0.13 : 0.075;
       this.bar(b.sx, top, b.sy, w, h, f.hp / f.max, boss ? C.tomato : f.hp / f.max > 0.5 ? C.leaf : f.hp / f.max > 0.25 ? C.mustard : C.tomato, f.shieldMax > 0 ? f.shield / f.shieldMax : 0);
     }
-    if (stunned) fx.now(this.freeze > 0 || b.chill > 0.8 ? 'clock' : 'note', b.sx + 0.05 * Math.sin(this.time * 5 + b.id), top + 0.26, b.sy, 0.24, C.cream, 0.95);
+    if (f.wait) fx.now('slip', b.sx, top + 0.2, b.sy, 0.27, C.mustard, 1, { rot: 0.16 * Math.sin(this.time * 2 + b.id) });
+    else if (f.worm) {
+      // A tune that goes along with them.
+      const beat = this.time * 3.2 + b.id;
+      this.pup.add('items/note', { x: b.sx + 0.22 * Math.sin(beat * 0.5), y: top + 0.16 + 0.07 * Math.abs(Math.sin(beat)), z: b.sy, turn: 0, spin: Math.sin(beat) * 0.5, scale: 1.25 });
+    } else if (stunned) fx.now(this.freeze > 0 || b.chill > 0.8 ? 'clock' : 'note', b.sx + 0.05 * Math.sin(this.time * 5 + b.id), top + 0.26, b.sy, 0.24, C.cream, 0.95);
     if (ghost) fx.now('eye', b.sx, top + 0.2, b.sy, 0.27, C.white, 0.55 + 0.3 * Math.sin(this.time * 4 + b.id));
     const def = COLLEAGUES[b.k];
     if (def.silence && !stunned && this.g.onFloor(f)) {
@@ -640,15 +716,17 @@ export class RoundView {
     const { g, pup, fx } = this;
     for (const t of g.s.towers) {
       const l = this.look(t);
-      const def = TOWERS[t.k];
+      const role = g.role(t);
+      const from = g.original(t);
+      if (role === 'fan') l.want = Math.atan2(DIRS[g.facing(t)][0], DIRS[g.facing(t)][1]);
       l.aim += near(l.want, l.aim) * Math.min(1, dt * 14);
       l.kick = Math.max(0, l.kick - dt * 5);
       l.pop = Math.max(0, l.pop - dt * 1.6);
-      if (!t.quiet) l.spin += dt * (def.role === 'zone' ? 9 : 1.6);
+      if (!t.quiet) l.spin += dt * (role === 'zone' ? 9 : role === 'fan' ? 11 : 1.6);
       const top = g.board.tops[t.ty * g.board.w + t.tx];
       const bounce = l.pop > 0 ? Math.sin(l.pop * 14) * l.pop * 0.28 : 0;
       let { x, y } = t;
-      if (def.role === 'chair' && t.roll > 0) {
+      if (role === 'chair' && t.roll > 0) {
         x += DIRS[t.dir][0] * t.roll;
         y += DIRS[t.dir][1] * t.roll;
       }
@@ -657,8 +735,8 @@ export class RoundView {
         x,
         y: top,
         z: y,
-        turn: def.role === 'chair' ? Math.atan2(DIRS[t.dir][0], DIRS[t.dir][1]) : 0,
-        aim: l.aim,
+        turn: role === 'chair' || t.k === 'copier' ? Math.atan2(DIRS[t.dir][0], DIRS[t.dir][1]) : 0,
+        aim: t.k === 'copier' ? 0 : l.aim,
         kick: l.kick,
         squash: l.kick * -0.05 + bounce,
         spin: l.spin + (t.rolling ? t.roll * 4 : 0),
@@ -668,6 +746,12 @@ export class RoundView {
         scale: (top > 0 ? 0.92 : 1.08) * (1 - Math.max(0, l.pop - 0.75) * 2.4),
       });
       fx.now('blob', x, top + 0.012, y, 1.35, C.ink, 0.45, { flat: true });
+      if (from) {
+        // A small copy of the original, still warm.
+        const up = top + (Math.max(...t.tiers) >= 3 ? 1.62 : 1.02) + 0.03 * Math.sin(this.time * 2.4 + t.id);
+        pup.add(`towers/${from.k}/${from.tiers.join('')}`, { x, y: up, z: y, turn: from.k === 'copier' ? 0 : 0.35, aim: l.aim - 0.35, kick: l.kick, spin: l.spin, open: l.kick, chill: t.quiet ? 0.75 : 0.22, scale: 0.42 + 0.06 * l.kick });
+      }
+      if (!t.quiet) this.work(t, l, role, top, dt);
       const head = top + 1.35;
       if (t.quiet) {
         const icon = t.quiet === 'net' ? 'wifi' : t.quiet === 'cry' ? 'drop' : t.quiet === 'audit' ? 'eye' : t.quiet === 'phone' ? 'bang' : 'note';
@@ -684,6 +768,149 @@ export class RoundView {
     }
   }
 
+  /** Work that goes on all the time: a cord on the floor, wind, light. */
+  private work(t: Tower, l: Look, role: string, top: number, dt: number): void {
+    const { g, fx, pup } = this;
+    if (role === 'cord') {
+      const s = g.stats(t);
+      const hot = l.kick;
+      const src = g.original(t) ?? t;
+      const c: RGB = src.tiers[0] >= 3 ? C.tomato : src.tiers[2] >= 3 ? C.mustard : src.tiers[1] >= 3 ? C.petrol : [0.5, 0.7, 0.27];
+      g.cords(t).forEach((line, i) => {
+        this.cable(line, top, i > 0, src.tiers[1] >= 2, hot, c, t.id);
+        if (i === 0) pup.add('items/jack', { x: line[2], y: g.board.tops[Math.floor(line[3]) * g.board.w + Math.floor(line[2])] || 0, z: line[3], turn: Math.atan2(line[0] - line[2], line[1] - line[3]) });
+      });
+      if (s.party && hot > 0.5) for (const [x0, y0, x1, y1] of g.cords(t)) fx.now('glow', (x0 + x1) / 2, 0.1, (y0 + y1) / 2, 2, C.cream, hot * 0.3, { add: 1, flat: true });
+      return;
+    }
+    if (role === 'fan') {
+      const s = g.stats(t);
+      const src = g.original(t) ?? t;
+      l.blow += (1 - l.blow) * Math.min(1, dt * 2.2);
+      const dirs = s.allRound ? [0, 1, 2, 3] : [g.facing(t)];
+      for (const dir of dirs) this.wind(t, dir, g.laneOf(t, s.range, dir), l.blow, s.vulnerable > 0, src.tiers[1], dt);
+      return;
+    }
+    if (role === 'beam') {
+      const s = g.stats(t);
+      const y0 = top + (t.k === 'copier' ? 1.3 : 0.98);
+      t.who.forEach((id, i) => {
+        const b = this.bodies.get(id);
+        if (!b) return;
+        if (i === 0) l.want = Math.atan2(b.sx - t.x, b.sy - t.y);
+        const heat = Math.min(1, t.when[i] / Math.max(1, s.heatMax - 1));
+        const flick = 0.92 + 0.08 * Math.sin(this.time * 31 + i * 2);
+        const c: RGB = [1, 0.93 - 0.42 * heat, 0.74 - 0.6 * heat];
+        const [dx, dz] = [b.sx - t.x, b.sy - t.y];
+        const far = Math.hypot(dx, dz) || 1;
+        const p = [t.x + (dx / far) * 0.17, y0, t.y + (dz / far) * 0.17, b.sx, b.tall * 0.55, b.sy];
+        fx.line(p, 0.13, c, (0.34 + 0.3 * heat) * flick, { to: 0.75, add: 1, soft: 1 });
+        fx.line(p, 0.05, C.cream, (0.25 + 0.65 * heat) * flick, { to: 0.1 + 0.16 * heat, add: 1, soft: 1 });
+        fx.now('glow', p[0], p[1], p[2], 0.5, c, 0.8, { add: 1 });
+        fx.now('disc', b.sx, 0.03, b.sy, 0.85 + 0.25 * heat, c, 0.2 + 0.22 * heat, { add: 1, flat: true });
+        fx.now('glow', b.sx, b.tall * 0.55, b.sy, 0.8 + heat, c, 0.35 + 0.4 * heat, { add: 1 });
+        b.flash = Math.max(b.flash, 0.25 + 0.45 * heat);
+        if (Math.random() < dt * (2 + 16 * heat)) fx.bit(heat > 0.7 ? 'spark' : 'puff', b.sx + (Math.random() - 0.5) * 0.3, b.tall * 0.7, b.sy, { life: 0.6, vy: 1.1, vx: (Math.random() - 0.5) * 0.7, s0: heat > 0.7 ? 0.12 : 0.14, s1: heat > 0.7 ? 0.03 : 0.34, c: heat > 0.7 ? C.mustard : C.white, a: heat > 0.7 ? 1 : 0.35, add: heat > 0.7 ? 1 : 0 });
+        if (heat > 0.95 && l.open < 1) {
+          this.sound.play('sizzle', { pan: this.pan(b.sx, b.sy), vol: 0.6 });
+          l.open = 1;
+        }
+      });
+      if (!t.who.length || t.when.every((h) => h < 1)) l.open = 0;
+    }
+  }
+
+  /** A telephone cord over the floor, up to the phone at the start. */
+  private cable([x0, y0, x1, y1]: Line, top: number, both: boolean, curly: boolean, hot: number, c: RGB, seed: number): void {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.2) return;
+    const [ux, uy] = [dx / len, dy / len];
+    const n = Math.ceil(len * (curly ? 22 : 7));
+    const p: number[] = [];
+    const shade: number[] = [];
+    for (let i = 0; i <= n; i++) {
+      const d = (i / n) * len;
+      // Tight at both ends, a lazy bend in between, and a shiver when somebody trips.
+      const mid = Math.sin((i / n) * Math.PI);
+      const jolt = hot * mid * 0.12 * Math.sin(d * 9 - this.time * 60);
+      const side = mid * 0.1 * Math.sin(d * 2.1 + seed) + jolt + (curly ? 0.055 * Math.sin(d * 34) : 0);
+      const lift = Math.max(0, 1 - d / 0.5);
+      const drop = both ? Math.max(0, 1 - (len - d) / 0.5) : 0;
+      const y = 0.035 + (top + 0.3) * Math.max(lift, drop) ** 2 + (curly ? 0.02 * Math.cos(d * 34) : 0) + hot * mid * 0.07;
+      const x = x0 + ux * d - uy * side;
+      const z = y0 + uy * d + ux * side;
+      p.push(x, y, z);
+      shade.push(x + 0.03, 0.013, z + 0.03);
+    }
+    this.fx.line(shade, 0.13, C.ink, 0.35, { flat: true, soft: 1 });
+    this.fx.line(p, 0.105, C.ink, 1, { flat: true });
+    this.fx.line(p, 0.072, hot > 0.4 ? C.cream : c, 1, { flat: true });
+  }
+
+  private wind(t: Tower, dir: number, length: number, blow: number, cold: boolean, paper: number, dt: number): void {
+    const { fx } = this;
+    const [dx, dy] = DIRS[dir];
+    const c = cold ? C.sky : C.white;
+    const n = Math.round(5 + length * 1.6);
+    for (let i = 0; i < n; i++) {
+      const speed = 0.55 + own(i, 3) * 0.35;
+      const life = this.time * speed * (blow > 1.2 ? 1.6 : 1) + own(i, 5) + t.id * 0.37;
+      const k = life % 1;
+      const turn = Math.floor(life);
+      const side = (own(i * 7 + turn, 2) - 0.5) * 2 * WIND_R * (0.45 + 0.55 * Math.min(1, k * 2.5));
+      const y = 0.16 + own(i + turn * 3, 6) * 0.85;
+      const long = 0.7 + own(i, 8) * 0.8;
+      const p: number[] = [];
+      for (let j = 0; j <= 7; j++) {
+        const d = Math.min(length + 0.4, 0.35 + k * length + (j / 7 - 0.5) * long);
+        const w = side + 0.07 * Math.sin(d * 3.2 + i);
+        p.push(t.x + dx * d - dy * w, y, t.y + dy * d + dx * w);
+      }
+      fx.line(p, 0.035 + 0.02 * blow, c, Math.sin(k * Math.PI) * Math.min(0.9, 0.42 * blow), { soft: 1, ends: 0.35 });
+    }
+    const sheets = [0, 1.2, 2.4, 6, 11][paper] ?? 0;
+    if (Math.random() < dt * sheets * fx.amount) {
+      const side = (Math.random() - 0.5) * 1.5 * WIND_R;
+      const v = length * (0.8 + Math.random() * 0.5);
+      fx.bit('paper', t.x + dx * 0.4 - dy * side, 0.35 + Math.random() * 0.6, t.y + dy * 0.4 + dx * side, { vx: dx * v, vz: dy * v, vy: 0.3, life: 0.85, s0: 0.22, s1: 0.2, rot: Math.random() * TAU, vr: 9, c: paper >= 3 ? C.cream : C.white, rise: 0.1 });
+    }
+    if (cold && Math.random() < dt * 3 * fx.amount) fx.bit('flake', t.x + dx * Math.random() * length - dy * (Math.random() - 0.5) * 1.6, 0.9, t.y + dy * Math.random() * length + dx * (Math.random() - 0.5) * 1.6, { life: 1, vx: dx, vz: dy, vy: -0.5, s0: 0.14, s1: 0.08, c: C.sky, vr: 2, a: 0.8, rise: 0.2 });
+  }
+
+  /** Somebody in the post. Keeps them where they will land. */
+  private posted(b: Body, dt: number): void {
+    const m = b.mail!;
+    m.t += dt;
+    b.v = 0;
+    b.x = b.sx = m.x;
+    b.y = b.sy = m.y;
+    if (m.t >= TUBE_TIME) b.mail = null;
+  }
+
+  /** Into the mouth head first, over the ceiling in a capsule, and out. */
+  private inTube(b: Body, kind: string, size: number): void {
+    const { pup, fx } = this;
+    const m = b.mail!;
+    const t = this.g.tower(m.by);
+    const k = m.t / TUBE_TIME;
+    const hx = t ? t.x + 0.18 : m.fx;
+    const hz = t ? t.y : m.fy;
+    if (k < 0.26) {
+      const u = k / 0.26;
+      pup.add(kind, { x: m.fx + (hx - m.fx) * u, y: Math.sin(u * Math.PI * 0.72) * 1.7, z: m.fy + (hz - m.fy) * u, turn: b.turn + u * 5, phase: b.phase, scale: size * (1 - u * 0.75), squash: -0.25 * u });
+      return;
+    }
+    const u = (k - 0.26) / 0.74;
+    const x = hx + (m.x - hx) * u;
+    const z = hz + (m.y - hz) * u;
+    const y = 0.9 + (0.35 - 0.9) * u + Math.sin(u * Math.PI) * 3.2;
+    pup.add('items/capsule', { x, y, z, turn: Math.atan2(m.x - hx, m.y - hz), spin: m.t * 13, scale: 1.05 });
+    fx.now('blob', x, 0.014, z, 0.7, C.ink, 0.35, { flat: true });
+    fx.bit('puff', x, y, z, { life: 0.35, s0: 0.24, s1: 0.4, c: C.white, a: 0.35 });
+  }
+
   /** Tacks, the keyboard across the walkway, burning tomatoes, smoke. */
   private things(dt: number): void {
     const { g, pup, fx } = this;
@@ -692,7 +919,8 @@ export class RoundView {
       if (low > 0.2) pup.add('items/tacks', { x: p.x, y: 0.005, z: p.y, turn: own(p.id) * 6, scale: 0.6 + 0.5 * (p.left / p.of) });
     }
     for (const b of g.s.bars) {
-      pup.add('items/keyboard', { x: b.x, y: 0.02, z: b.y, turn: Math.atan2(b.dx, b.dy), scale: 1.25 });
+      const t = g.tower(b.by);
+      pup.add(t && t.tiers[1] >= 4 ? 'items/rack' : 'items/keyboard', { x: b.x, y: 0.02, z: b.y, turn: Math.atan2(b.dx, b.dy), scale: 1.25 });
       fx.now('blob', b.x, 0.01, b.y, 1.5, C.ink, 0.4, { flat: true });
       this.bar(b.x, 0.55, b.y, 0.7, 0.07, b.hp / b.max, C.sky);
     }

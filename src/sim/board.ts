@@ -244,10 +244,22 @@ export const DIRS: readonly (readonly [number, number])[] = [
   [0, -1],
 ];
 
-export function inLane(x: number, y: number, dir: number, length: number, p: { x: number; y: number }): boolean {
+/** From one place to another, in tiles. */
+export type Line = readonly [number, number, number, number];
+
+/** How far somebody is from a cord on the floor. */
+export function offCord([x1, y1, x2, y2]: Line, p: { x: number; y: number }): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const l = dx * dx + dy * dy;
+  const k = l > 0 ? Math.max(0, Math.min(1, ((p.x - x1) * dx + (p.y - y1) * dy) / l)) : 0;
+  return hyp(p.x - x1 - dx * k, p.y - y1 - dy * k);
+}
+
+export function inLane(x: number, y: number, dir: number, length: number, p: { x: number; y: number }, wide = 0.55): boolean {
   const [dx, dy] = DIRS[dir];
   const ax = p.x - x;
   const ay = p.y - y;
   const along = ax * dx + ay * dy;
-  return along > 0.3 && along <= length + 0.3 && Math.abs(ax * dy - ay * dx) <= 0.55;
+  return along > 0.3 && along <= length + 0.3 && Math.abs(ax * dy - ay * dx) <= wide;
 }

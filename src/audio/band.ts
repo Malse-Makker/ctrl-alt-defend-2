@@ -232,7 +232,7 @@ export class Band {
     for (const [r, l] of [[1, 1], [4, 0.16], [10.1, 0.04]]) {
       const o = this.ctx.createOscillator();
       const og = this.ctx.createGain();
-      o.frequency.value = f * r;
+      o.frequency.value = Math.min(20000, f * r);
       og.gain.setValueAtTime(l, at);
       og.gain.setTargetAtTime(0, at, r === 1 ? 1 : 0.12);
       o.connect(og).connect(g);

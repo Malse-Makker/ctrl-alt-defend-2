@@ -54,19 +54,6 @@ describe('Coffee', () => {
     const c = g.callWave();
     expect(c.cost).toBe(-4);
   });
-
-  it('a tip jar pays on top for whoever goes down next to it', () => {
-    const pay = (tiers: [number, number, number]): number => {
-      const g = game();
-      build(g, 'coffee', 5, 3, tiers);
-      build(g, 'autoreply', 6, 3);
-      const f = put(g, 'newhire', 5, 4);
-      const before = g.s.totals.fromKills;
-      while (!f.gone) g.step();
-      return g.s.totals.fromKills - before;
-    };
-    expect(pay([0, 0, 1]) / pay([0, 0, 0])).toBeCloseTo(1.25);
-  });
 });
 
 describe('building', () => {
@@ -82,7 +69,7 @@ describe('building', () => {
 
   it('refuses a tower that would never reach anyone', () => {
     const g = game();
-    expect(g.canPlace('selfservice', 5, 0).why).toMatch(/Too far/);
+    expect(g.canPlace('number', 5, 0).why).toMatch(/Too far/);
     expect(g.canPlace('coffee', 5, 0).ok).toBe(true);
     expect(g.canPlace('artillery', 5, 0).ok).toBe(true);
   });
@@ -159,8 +146,9 @@ describe('towers', () => {
     const g = game();
     const id = build(g, k, 8, 3, tiers);
     if (TOWERS[k].role === 'mortar') g.aimAt(id, 8, 4);
-    const f = put(g, who, TOWERS[k].role === 'trap' ? 2 : 8.5, 5000);
-    if (TOWERS[k].role !== 'trap') f.stunT = 99;
+    const role = TOWERS[k].role;
+    const f = put(g, who, role === 'trap' ? 2 : role === 'fan' || role === 'cord' ? 7 : 8.5, 5000);
+    if (role !== 'trap' && role !== 'cord') f.stunT = 99;
     wait(g, seconds);
     return 5000 - f.hp;
   };
@@ -168,7 +156,7 @@ describe('towers', () => {
   it('every fighting tower hurts somebody standing next to it', () => {
     for (const k of TOWER_ORDER) {
       const r = TOWERS[k].role;
-      if (r === 'economy' || r === 'support' || r === 'pulse') continue;
+      if (r === 'economy' || r === 'copy' || r === 'pulse') continue;
       expect(hurt(k), k).toBeGreaterThan(3);
     }
   });
@@ -209,13 +197,7 @@ describe('towers', () => {
     expect(a.hp).toBe(500);
   });
 
-  it('Self-Service slows, Thumbtacks run out, a keyboard blocks the way', () => {
-    const g = game();
-    build(g, 'selfservice', 8, 3);
-    const f = put(g, 'newhire', 7.5, 500);
-    wait(g, 0.5);
-    expect(f.aura).toBe(0.6);
-
+  it('Thumbtacks run out, a keyboard blocks the way', () => {
     const h = game();
     build(h, 'thumbtacks', 8, 3);
     wait(h, 5);
@@ -233,12 +215,178 @@ describe('towers', () => {
     expect(m.d).toBeLessThan(k.s.bars[0].d);
   });
 
-  it('a poster speeds up its neighbours', () => {
+  it('a round of coffee speeds up the neighbours', () => {
     const g = game();
     const a = build(g, 'autoreply', 8, 3);
-    build(g, 'poster', 7, 3);
+    build(g, 'coffee', 7, 3, [0, 0, 3]);
     wait(g, 0.1);
-    expect(g.tower(a)!.rate).toBe(0.9);
+    expect(g.tower(a)!.rate).toBe(0.8);
+    expect(g.stats(g.tower(a)!).damage).toBeCloseTo(1.4 * 1.2);
+  });
+
+  it('the typewriter speeds up, dings at the end of the line, and the carriage hits everyone close by', () => {
+    const g = game();
+    const id = build(g, 'typewriter', 8, 3);
+    const a = put(g, 'newhire', 8.5, 5000);
+    const b = put(g, 'newhire', 7.5, 5000);
+    a.stunT = b.stunT = 99;
+    const at: number[] = [];
+    let dings = 0;
+    g.run(6, () => {
+      for (const e of g.events) {
+        if (e.t === 'bell') dings++;
+        if (e.t === 'shot' && e.how === 'shot' && !dings) at.push(g.s.tick);
+      }
+      g.events.length = 0;
+    });
+    expect(at).toHaveLength(12);
+    expect(at[11] - at[10]).toBeLessThan((at[1] - at[0]) / 2);
+    expect(dings).toBeGreaterThan(0);
+    expect(Math.min(5000 - a.hp, 5000 - b.hp)).toBeGreaterThanOrEqual(7);
+    expect(g.tower(id)!.count).toBeLessThan(12);
+  });
+
+  it('Take a Number: three wait, the rest walks on, everybody once', () => {
+    const g = game();
+    const id = build(g, 'number', 8, 3);
+    const f = Array.from({ length: 5 }, (_, i) => put(g, 'newhire', 6.8 - i * 0.1, 500));
+    wait(g, 0.9);
+    expect(f.map((o) => o.wait === id)).toEqual([true, true, true, false, false]);
+    expect(f[4].x).toBeGreaterThan(f[2].x);
+    wait(g, 4);
+    expect(f.slice(0, 3).map((o) => o.hp)).toEqual([495, 495, 495]);
+    expect(f.every((o) => o.wait === 0)).toBe(true);
+    const boss = put(g, 'headofcomms', 8);
+    wait(g, 0.5);
+    expect(boss.wait).toBe(0);
+  });
+
+  it('the Landline trips whoever crosses the cord, and lets go again', () => {
+    const g = game();
+    const id = build(g, 'landline', 8, 3);
+    const t = g.tower(id)!;
+    expect(t.ay).toBeGreaterThan(4.5);
+    expect(g.aimAt(id, 20, 4).why).toMatch(/not that long/);
+    expect(g.aimAt(id, 8, 6).ok).toBe(true);
+    const f = put(g, 'newhire', 7, 500);
+    wait(g, 8);
+    expect(f.hp).toBe(496);
+    expect(f.x).toBeGreaterThan(10);
+    // Even with the longest fall and the quickest cord nobody is stuck there forever.
+    const h = game();
+    build(h, 'landline', 8, 3, [0, 2, 4]);
+    const p = put(h, 'newhire', 7, 5000);
+    wait(h, 20);
+    expect(p.x).toBeGreaterThan(9.5);
+  });
+
+  it('a Switchboard runs cords to your other phones', () => {
+    const g = game();
+    const a = build(g, 'landline', 6, 3);
+    build(g, 'landline', 10, 5);
+    expect(g.cords(g.tower(a)!)).toHaveLength(1);
+    for (let i = 0; i < 4; i++) g.upgrade(a, 1);
+    expect(g.cords(g.tower(a)!)).toHaveLength(2);
+  });
+
+  it('the Desk Fan slows whoever walks into the wind and clears smoke', () => {
+    const g = game();
+    const id = build(g, 'fan', 12, 3);
+    // It sees for itself that people come from the left.
+    expect(g.tower(id)!.dir).toBe(2);
+    const into = put(g, 'newhire', 10, 500);
+    wait(g, 0.5);
+    expect(into.wind).toBeCloseTo(0.45);
+    g.turn(id, 0);
+    const behind = put(g, 'newhire', 13.5, 500);
+    wait(g, 0.2);
+    expect(behind.wind).toBeGreaterThan(1);
+    expect(into.wind).toBe(1);
+    g.s.clouds.push({ x: 14, y: 4, r: 1, reach: 0.5, life: 30 });
+    wait(g, 8);
+    expect(g.s.clouds).toHaveLength(0);
+  });
+
+  it('the Overhead Projector heats up on one person and starts again on the next', () => {
+    const g = game();
+    const id = build(g, 'projector', 8, 3);
+    const a = put(g, 'newhire', 8.5, 5000);
+    a.stunT = 99;
+    wait(g, 1);
+    const first = 5000 - a.hp;
+    wait(g, 5);
+    const before = a.hp;
+    wait(g, 1);
+    expect((before - a.hp) / first).toBeGreaterThan(3);
+    expect(g.tower(id)!.when[0]).toBeCloseTo(4, 1);
+    a.d = a.x = 20;
+    put(g, 'newhire', 8, 5000).stunT = 99;
+    wait(g, 0.1);
+    expect(g.tower(id)!.when[0]).toBeLessThan(0.2);
+  });
+
+  it('the Copier does what its neighbour does, a bit weaker, and gets better when it does', () => {
+    const g = game();
+    expect(g.canPlace('copier', 8, 3).why).toMatch(/next to/);
+    const a = build(g, 'autoreply', 8, 3);
+    const c = g.tower(build(g, 'copier', 9, 3))!;
+    expect(g.role(c)).toBe('damage');
+    expect(g.stats(c).damage).toBeCloseTo(1.4 * 0.6);
+    g.upgrade(a, 0);
+    expect(g.stats(c).damage).toBeCloseTo(2.4 * 0.6);
+    const f = put(g, 'newhire', 9, 5000);
+    f.stunT = 99;
+    wait(g, 2);
+    expect(c.dmg).toBeGreaterThan(3);
+    g.sell(a);
+    wait(g, 0.5);
+    const was = c.dmg;
+    wait(g, 2);
+    expect(c.dmg).toBe(was);
+  });
+
+  it('Internal Mail sends people back, and a boss only a little', () => {
+    const g = game();
+    build(g, 'tube', 14, 3);
+    const f = put(g, 'newhire', 13, 500);
+    wait(g, 0.2);
+    expect(f.x).toBeLessThan(4);
+    expect(f.hp).toBe(492);
+    const h = game();
+    build(h, 'tube', 14, 3);
+    const b = put(h, 'headofcomms', 13);
+    wait(h, 0.2);
+    expect(b.x).toBeGreaterThan(10);
+  });
+
+  it('the bin of the Shredder bursts when it is full', () => {
+    const g = game();
+    const id = build(g, 'shredder', 8, 3);
+    for (let i = 0; i < 10; i++) put(g, 'intern', 8, 0.05);
+    const f = put(g, 'newhire', 8.4, 500);
+    let burst = 0;
+    g.run(1.5, () => {
+      burst += g.events.filter((e) => e.t === 'burst').length;
+      g.events.length = 0;
+    });
+    expect(burst).toBe(1);
+    expect(f.hp).toBeLessThan(488);
+    expect(g.tower(id)!.count).toBe(0);
+  });
+
+  it('a song jumps to whoever they walk next to, and dies out', () => {
+    const g = game();
+    build(g, 'headphones', 8, 3, [0, 0, 3]);
+    const a = put(g, 'newhire', 7, 500);
+    wait(g, 0.2);
+    const b = put(g, 'newhire', a.x - 0.4, 500);
+    b.stunT = 1;
+    wait(g, 1);
+    expect(b.worm).toBe(1);
+    g.s.towers = [];
+    wait(g, 7);
+    expect(a.worm + b.worm).toBe(0);
+    expect(500 - b.hp).toBeGreaterThan(5);
   });
 
   it('the chair rolls out, knocks people back and comes home', () => {

@@ -1,6 +1,6 @@
 // One round. All rules live here and in systems/. The same class runs in the browser, in the team
 // server, in the tests and under the bots; it never looks at a clock, the screen or Math.random.
-import { Board, DIRS, T, inLane } from './board';
+import { Board, DIRS, T, inLane, offCord, type Line } from './board';
 import { COLLEAGUES } from './data/colleagues';
 import type { HazardDef, LevelDef } from './data/level-types';
 import { TARGET_MODES, TOWERS, TOWER_ORDER, pathBlock, type TargetMode, type TowerDef } from './data/towers';
@@ -9,11 +9,11 @@ import { clamp, hyp, rollFrom } from './math';
 import { RUSH_COFFEE, RUSH_GAP, bossOf, waveSource, type WaveSource } from './modes';
 import { trackAt } from './path';
 import { newTotals, type Check, type EndReason, type Ev, type Foe, type Mode, type State, type Rules, type Tower } from './state';
-import { computeStats, needsSight, type Stats } from './stats';
+import { canCopy, computeStats, copied, needsSight, type Stats } from './stats';
 import { stepAuras, stepFoes, spawnFoe } from './systems/foes';
 import { stepBosses } from './systems/bosses';
 import { hazardOpen, stepHazard } from './systems/hazards';
-import { damage, killed, stepBars, stepCraters, stepPiles, stepTowers } from './systems/towers';
+import { CORD_R, WIND_R, damage, killed, stepBars, stepCraters, stepPiles, stepTowers } from './systems/towers';
 
 export interface Options {
   seed?: number;
@@ -203,44 +203,72 @@ export class Game {
     return s;
   }
 
-  /** What a tower would do on a tile, before you pay for it. */
-  preview(k: string, tx: number, ty: number): Stats {
-    return this.live({ id: 0, k, tiers: [0, 0, 0], tx, ty, x: tx + 0.5, y: ty + 0.5 });
+  /** What a copier is copying: the tower it faces, if that one can be copied. */
+  original(t: Pick<Tower, 'k' | 'tx' | 'ty' | 'dir'>): Tower | null {
+    if (TOWERS[t.k].role !== 'copy') return null;
+    const o = this.towerAt(t.tx + DIRS[t.dir][0], t.ty + DIRS[t.dir][1]);
+    return o && canCopy(TOWERS[o.k]) ? o : null;
   }
 
-  private live(t: Pick<Tower, 'id' | 'k' | 'tiers' | 'tx' | 'ty' | 'x' | 'y'>): Stats {
-    const def = TOWERS[t.k];
-    const s = computeStats(def, t.tiers);
+  /** What a tower does. A copier does what the tower it faces does. */
+  role(t: Tower): TowerDef['role'] {
+    return TOWERS[(this.original(t) ?? t).k].role;
+  }
+
+  /** DIGITAL, PHYSICAL or neither. */
+  sort(t: Tower): TowerDef['damageClass'] {
+    return TOWERS[(this.original(t) ?? t).k].damageClass;
+  }
+
+  /** Which way it blows. */
+  facing(t: Tower): number {
+    return (this.original(t) ?? t).dir;
+  }
+
+  /** Every stretch of cord a landline has on the floor. */
+  cords(t: Tower): Line[] {
+    const s = this.stats(t);
+    const out: Line[] = [[t.x, t.y, t.ax, t.ay]];
+    if (s.network) for (const o of this.s.towers) if (o !== t && o.owner === t.owner && this.role(o) === 'cord' && hyp(o.x - t.x, o.y - t.y) <= s.network) out.push([t.x, t.y, o.x, o.y]);
+    return out;
+  }
+
+  /** What a tower would do on a tile, before you pay for it. */
+  preview(k: string, tx: number, ty: number): Stats {
+    return this.live({ id: 0, k, tiers: [0, 0, 0], tx, ty, x: tx + 0.5, y: ty + 0.5, dir: TOWERS[k].role === 'copy' ? Math.max(0, this.neighbour(tx, ty)) : 0 });
+  }
+
+  private live(t: Pick<Tower, 'id' | 'k' | 'tiers' | 'tx' | 'ty' | 'x' | 'y' | 'dir'>): Stats {
+    const from = this.original(t);
+    const def = TOWERS[(from ?? t).k];
+    let s = computeStats(TOWERS[t.k], t.tiers);
+    if (from) s = copied(s, computeStats(def, from.tiers));
     const b = this.board;
     if (!s.global) {
-      s.range *= this.smokeAt(t.x, t.y) * (this.isDark(t.tx, t.ty) ? DARK_REACH : 1) * (b.has(t.tx, t.ty, T.raised) ? RAISED_REACH : 1);
+      s.range *= this.smokeAt(t.x, t.y) * (def.role !== 'beam' && this.isDark(t.tx, t.ty) ? DARK_REACH : 1) * (b.has(t.tx, t.ty, T.raised) ? RAISED_REACH : 1);
     }
     if (def.damageClass === 'digital' && b.has(t.tx, t.ty, T.badwifi)) s.interval /= WIFI_RATE;
     if (this.isCold(t.tx, t.ty)) s.interval /= COLD_RATE;
-    if (def.role !== 'support' && def.role !== 'economy') {
-      const p = this.poster(t);
-      s.damage = (s.damage + p.add) * p.damage;
-      s.dot *= p.damage;
-      if (!s.global) s.range *= p.range;
-      s.breaksBoxes ||= p.shield;
-      s.seesHidden ||= p.hidden;
+    if (def.role !== 'economy') {
+      const p = this.help(t).damage;
+      s.damage *= p;
+      s.dot *= p;
+      s.bell *= p;
+      s.burst *= p;
     }
     return s;
   }
 
-  /** What the posters around a tower give it. Of each kind the best one counts. */
-  poster(t: { id: number; x: number; y: number }): { damage: number; add: number; range: number; shield: boolean; hidden: boolean; discount: number } {
-    const a = { damage: 1, add: 0, range: 1, shield: false, hidden: false, discount: 0 };
+  /** What the machines around a tower give it. Of each kind the best one counts. */
+  help(t: { id: number; x: number; y: number }): { damage: number; discount: number } {
+    const a = { damage: 1, discount: 0 };
     for (const p of this.s.towers) {
-      if (p.id === t.id || p.quiet || TOWERS[p.k].role !== 'support') continue;
-      const s = computeStats(TOWERS[p.k], p.tiers);
+      const def = TOWERS[p.k];
+      if (p.id === t.id || p.quiet || (def.role !== 'economy' && def.role !== 'copy')) continue;
+      const s = computeStats(def, p.tiers);
       if (hyp(p.x - t.x, p.y - t.y) > s.range) continue;
       a.damage = Math.max(a.damage, s.auraDamage);
-      a.add = Math.max(a.add, s.auraAdd);
-      a.range = Math.max(a.range, s.auraRange);
       a.discount = Math.max(a.discount, s.discount);
-      a.shield ||= s.auraShield;
-      a.hidden ||= s.auraHidden;
     }
     return a;
   }
@@ -274,10 +302,10 @@ export class Game {
     return !this.level.zones?.some((z) => z.kind === 'mirror') || this.board.sight(f.x, f.y, t.x, t.y, false);
   }
 
-  laneOf(t: Tower, range = this.stats(t).range): number {
-    const key = `${t.tx},${t.ty},${t.dir},${range},${this.s.cleared.length}`;
+  laneOf(t: Tower, range = this.stats(t).range, dir = t.dir): number {
+    const key = `${t.tx},${t.ty},${dir},${range},${this.s.cleared.length}`;
     let l = this.lanes.get(key);
-    if (l === undefined) this.lanes.set(key, (l = this.board.lane(t.tx, t.ty, t.dir, range)));
+    if (l === undefined) this.lanes.set(key, (l = this.board.lane(t.tx, t.ty, dir, range)));
     return l;
   }
 
@@ -293,7 +321,7 @@ export class Game {
 
   upgradePrice(t: Tower, path: number): number | null {
     if (t.tiers[path] >= 4) return null;
-    return Math.round(E.tierPrice(TOWERS[t.k], path, t.tiers[path] + 1, this.s.costMult) * (1 - this.poster(t).discount));
+    return Math.round(E.tierPrice(TOWERS[t.k], path, t.tiers[path] + 1, this.s.costMult) * (1 - this.help(t).discount));
   }
 
   sellValue(t: Tower): number {
@@ -324,7 +352,7 @@ export class Game {
     if (f & T.digital && def.damageClass === 'physical') return 'This is the old company. DIGITAL towers only.';
     if (f & T.physical && def.damageClass === 'digital') return 'This is the startup. PHYSICAL towers only.';
     if (f & T.tacks && def.role !== 'trap') return 'That is the queue for the soup. Only Thumbtacks go there.';
-    if (def.role !== 'economy' && def.role !== 'support' && !def.base.global && b.walkDistance(tx + 0.5, ty + 0.5) > def.base.range - 0.2) return 'Too far from the walkway to reach anyone.';
+    if (def.role !== 'economy' && def.role !== 'copy' && !def.base.global && b.walkDistance(tx + 0.5, ty + 0.5) > def.base.range - 0.2) return 'Too far from the walkway to reach anyone.';
     return null;
   }
 
@@ -339,6 +367,7 @@ export class Game {
     if (this.s.booked.includes(i)) return no('Booked by someone else this wave.', cost);
     if (this.s.stuck && this.s.stuck.tx === tx && this.s.stuck.ty === ty) return no('Someone is on the phone at that desk.', cost);
     if (TOWERS[k].special && this.copies(k, player) >= this.s.rules.specials) return no(this.s.rules.specials > 1 ? `You only get ${this.s.rules.specials} of these.` : 'You only get one of these.', cost);
+    if (TOWERS[k].role === 'copy' && this.neighbour(tx, ty) < 0) return no('Put it right next to a tower it can copy.', cost);
     if (this.hazardOf('projector') && !this.s.hazard.solved.includes(player)) return no('The projector first. Nobody can concentrate.', cost);
     if (!this.mayBuildAt(player, tx, ty)) return no('That part of the office belongs to someone else.', cost);
     if (this.coffee(player) < cost) return no(NO_COFFEE, cost);
@@ -376,6 +405,10 @@ export class Game {
       rolling: 0,
       chair: 0,
       knocked: [],
+      who: [],
+      when: [],
+      count: 0,
+      aimed: false,
       ax: tx + 0.5,
       ay: ty + 0.5,
       dmg: 0,
@@ -386,6 +419,9 @@ export class Game {
     const def = TOWERS[k];
     if (def.role === 'chair') t.dir = this.bestLane(tx, ty, def.base.range).dir;
     if (def.role === 'mortar') this.aimAtRoute(t);
+    if (def.role === 'fan') t.dir = this.bestWind(tx, ty, def.base.range).dir;
+    if (def.role === 'copy') t.dir = this.neighbour(tx, ty);
+    if (def.role === 'cord') Object.assign(t, this.bestCord(tx, ty, def.base.range).end);
     this.spend(player, cost);
     this.s.towers.push(t);
     this.s.totals.built[k] = (this.s.totals.built[k] ?? 0) + 1;
@@ -406,6 +442,72 @@ export class Game {
       if (n > most) {
         most = n;
         best = { dir, length };
+      }
+    }
+    return best;
+  }
+
+  /** The direction with the most people walking into the wind. */
+  bestWind(tx: number, ty: number, range: number): { dir: number; tiles: number } {
+    let best = { dir: 0, tiles: -Infinity };
+    const p = { x: 0, y: 0, dx: 0, dy: 0 };
+    for (let dir = 0; dir < 4; dir++) {
+      const length = this.board.lane(tx, ty, dir, range);
+      let tiles = 0;
+      for (const t of this.board.tracks.slice(0, this.board.routes)) {
+        for (let d = 0; d <= t.len; d += 0.25) {
+          if (!inLane(tx + 0.5, ty + 0.5, dir, length, trackAt(t, d, p), WIND_R)) continue;
+          const into = -(p.dx * DIRS[dir][0] + p.dy * DIRS[dir][1]);
+          tiles += into > 0.3 ? into * 0.25 : into < -0.3 ? -0.1 : 0.05;
+        }
+      }
+      if (tiles > best.tiles) best = { dir, tiles };
+    }
+    return best;
+  }
+
+  /** The neighbour a copier would face: the one with the most Coffee in it. -1 when there is none. */
+  neighbour(tx: number, ty: number): number {
+    let best = -1;
+    let most = -1;
+    DIRS.forEach(([dx, dy], dir) => {
+      const o = this.towerAt(tx + dx, ty + dy);
+      if (!o || !canCopy(TOWERS[o.k]) || o.spent <= most) return;
+      most = o.spent;
+      best = dir;
+    });
+    return best;
+  }
+
+  /** Where the other end of the cord makes the most people trip, and how often one person would. */
+  bestCord(tx: number, ty: number, range: number): { end: { ax: number; ay: number }; trips: number } {
+    const x = tx + 0.5;
+    const y = ty + 0.5;
+    const near: { x: number; y: number; d: number; t: number }[] = [];
+    this.board.tracks.slice(0, this.board.routes).forEach((t, i) => {
+      for (let d = 0; d <= t.len; d += 0.25) {
+        const p = trackAt(t, d, { x: 0, y: 0, dx: 0, dy: 0 });
+        if (this.onFloor(p) && hyp(p.x - x, p.y - y) <= range + 0.5) near.push({ x: p.x, y: p.y, d, t: i });
+      }
+    });
+    let best = { end: { ax: x, ay: y }, trips: 0 };
+    const n = Math.ceil(range);
+    for (let j = -n; j <= n; j++) {
+      for (let i = -n; i <= n; i++) {
+        const long = hyp(i, j);
+        if (long > range || long < 1 || !this.board.inside(tx + i, ty + j) || this.board.has(tx + i, ty + j, T.walk)) continue;
+        const line: Line = [x, y, x + i, y + j];
+        let trips = 0;
+        let last = -9;
+        let track = -1;
+        for (const p of near) {
+          if (offCord(line, p) > CORD_R || (p.t === track && p.d - last < 1.6)) continue;
+          trips++;
+          last = p.d;
+          track = p.t;
+        }
+        // Of two that trip as many, the shorter one: easier to see what it does.
+        if (trips - long * 0.01 > best.trips) best = { end: { ax: x + i, ay: y + j }, trips: trips - long * 0.01 };
       }
     }
     return best;
@@ -454,6 +556,8 @@ export class Game {
     const key = `${t.k}_${path}`;
     tot.tiers[key] = Math.max(tot.tiers[key] ?? 0, t.tiers[path]);
     this.stale();
+    // A longer cord finds a better place by itself, unless you laid it.
+    if (TOWERS[t.k].role === 'cord' && !t.aimed) Object.assign(t, this.bestCord(t.tx, t.ty, this.stats(t).range).end);
     this.emit({ t: 'upgraded', by: t.id, k: t.k, player, x: t.x, y: t.y });
     return c;
   }
@@ -521,22 +625,26 @@ export class Game {
 
   turn(id: number, dir: number, player = 0): Check {
     const t = this.tower(id);
-    if (!t || TOWERS[t.k].role !== 'chair' || !DIRS[dir]) return no('Only the chair can be turned.');
+    if (!t || !['chair', 'fan', 'copy'].includes(TOWERS[t.k].role) || !DIRS[dir]) return no('That one does not turn.');
     if (!this.mayTouch(t, player)) return no('That is not your tower.');
     t.dir = dir;
     t.roll = 0;
     t.rolling = 0;
     t.cd = Math.min(t.cd, 0.5);
+    this.stale();
     return { ok: true };
   }
 
   aimAt(id: number, tx: number, ty: number, player = 0): Check {
     const t = this.tower(id);
-    if (!t || TOWERS[t.k].role !== 'mortar') return no('That one does not lob anything.');
+    const role = t && TOWERS[t.k].role;
+    if (!t || (role !== 'mortar' && role !== 'cord')) return no('There is nothing to aim.');
     if (!this.mayTouch(t, player)) return no('That is not your tower.');
     if (!this.board.inside(tx, ty)) return no('That is outside the office.');
+    if (role === 'cord' && hyp(tx + 0.5 - t.x, ty + 0.5 - t.y) > this.stats(t).range + 0.01) return no('The cord is not that long.');
     t.ax = tx + 0.5;
     t.ay = ty + 0.5;
+    t.aimed = true;
     return { ok: true };
   }
 
@@ -758,8 +866,8 @@ export class Game {
     return TOWERS[t.k];
   }
 
-  aims(k: string): boolean {
-    return needsSight(TOWERS[k]);
+  aims(k: string, t?: Tower): boolean {
+    return needsSight({ role: t ? this.role(t) : TOWERS[k].role });
   }
 }
 

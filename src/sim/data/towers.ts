@@ -13,9 +13,11 @@ export type DamageClass = 'digital' | 'physical';
  * everyone standing in it. trap: drops piles on the walkway that hit whoever walks over them.
  * smash: slams the walkway and leaves a barrier. chair: rolls down a straight lane and back.
  * mortar: lobs at a tile the player picks, anywhere on the floor, over everything in between.
- * support: does nothing itself, makes the towers around it better (Motivational Poster).
+ * type: a line of keys that speeds up, then a bell that hits everyone around it. queue: people take
+ * a number and wait. cord: a line across the floor that trips people. fan: wind along a lane. beam:
+ * a light that heats up on one person. copy: does what the tower it faces does. tube: sends people back.
  */
-export type TowerRole = 'economy' | 'damage' | 'pulse' | 'zone' | 'trap' | 'smash' | 'chair' | 'mortar' | 'support';
+export type TowerRole = 'economy' | 'damage' | 'pulse' | 'zone' | 'trap' | 'smash' | 'chair' | 'mortar' | 'type' | 'queue' | 'cord' | 'fan' | 'beam' | 'copy' | 'tube';
 export type TargetMode = 'first' | 'last' | 'closest' | 'farthest' | 'strongest' | 'weakest';
 export type Tiers = [number, number, number];
 
@@ -80,18 +82,12 @@ export interface Effect {
   slowAura?: number;
   /** Pulse towers: each pulse pushes colleagues back this many tiles (bosses a fifth; highest counts). */
   knockback?: number;
-  /** Every few seconds: everyone in range loses a share of their current HP. */
-  ability?: { every: number; hpShare: number; bossShare: number };
   // Economy
   coffeeAdd?: number;
   coffeeMult?: number;
   /** Brewing goes into a pot with interest instead of straight to you. Click Claim to cash it. */
   /** claimBonus: claiming pays this share on top (Corporate Card). */
   bank?: { interest: number; cap: number; perWave: number; claimAll?: boolean; claimBonus?: number };
-  /** Colleagues dealt with in range pay this much extra (0.5 = +50%). */
-  tip?: number;
-  /** Every colleague dealt with anywhere pays this much extra. */
-  tipEverywhere?: number;
   /** Damage towers: each hit stops the target for this long (bosses resist). */
   stunOnHit?: number;
   // Pulse towers (Headphones)
@@ -108,8 +104,6 @@ export interface Effect {
   buffRate?: number;
   /** The Chatterbox cannot silence this tower. */
   silenceProof?: boolean;
-  // Ramping towers (Quick Reply)
-  /** Extra damage per hit on the same target (0.06 = +6% each time). */
   /** Each hit slows the target a little for a moment. */
   slowOnHit?: { mult: number; time: number };
   // Zone towers (The Shredder)
@@ -119,9 +113,10 @@ export interface Effect {
   bleed?: number;
   /** Everyone in the zone takes the full damage instead of a share. */
   unshared?: boolean;
-  /** Every few seconds everyone in the zone stops for a moment. */
-  /** Every few seconds everyone in range loses a share of their current HP (not bosses' full share). */
-  hpPulse?: { every: number; share: number; bossShare: number };
+  /** The Shredder's bin: full after this many colleagues (lowest counts), and how the burst grows. */
+  binSize?: number;
+  burstMult?: number;
+  burstReach?: number;
   /** Coffee for every colleague this tower deals with. */
   killCoffee?: number;
   /** Coffee at the start of every wave, for the owner. */
@@ -137,11 +132,12 @@ export interface Effect {
   breaksBoxes?: boolean;
   /** Whoever it hits stays visible to every tower from then on. */
   exposes?: boolean;
-  /** Reply All: a wider circle around the target. */
+  /** Every reply lands on everyone within this distance of the target (highest counts), and a wider circle. */
+  aoe?: number;
   aoeMult?: number;
-  /** Delegation: each jump hits this much harder than the one before (highest counts). */
+  /** Each jump hits this much harder than the one before (highest counts). */
   bounceMult?: number;
-  /** Delegation: jumps reach further. */
+  /** Jumps reach further. */
   bounceRangeMult?: number;
   // Keyboard Smash
   /** Bigger slam. */
@@ -153,17 +149,9 @@ export interface Effect {
   barrierThorns?: number;
   /** Every smash comes twice. */
   doubleSmash?: boolean;
-  // Motivational Poster: what it does for the towers in its range (the best poster counts)
+  // What it does for the towers in its range (the best one around counts)
   /** Towers in range deal this much more damage (1.15 = +15%). */
   auraDamage?: number;
-  /** Towers in range deal this much extra damage per hit. */
-  auraDamageAdd?: number;
-  /** Towers in range reach this much further (1.1 = +10%). */
-  auraRange?: number;
-  /** Towers in range get through any shield. */
-  auraShield?: boolean;
-  /** Towers in range see hidden colleagues. */
-  auraHidden?: boolean;
   /** Upgrades for towers in range cost this share less (0.15 = 15% off). */
   discount?: number;
   // Pomodoro Timer
@@ -179,6 +167,42 @@ export interface Effect {
   speedMult?: number;
   /** It also hits colleagues on the way back. */
   rollBack?: boolean;
+  // Headphones
+  /** A song that sticks: damage a second for this long, and it jumps to whoever they walk next to. */
+  worm?: { dps: number; time: number; box?: boolean };
+  // Typewriter
+  /** Keys in a line (lowest counts). */
+  line?: number;
+  bellAdd?: number;
+  bellMult?: number;
+  /** The carriage reaches this much further. */
+  bellReach?: number;
+  /** The pause after a line. */
+  restMult?: number;
+  // Take a Number
+  seatsAdd?: number;
+  /** After this many seconds somebody has to take a new number. */
+  again?: number;
+  // Landline
+  rearmMult?: number;
+  /** When one trips, everyone this close to the cord is hit too. */
+  party?: number;
+  /** The cord also runs to the owner's other Landlines this close. */
+  network?: number;
+  // Desk Fan
+  /** Walking into the wind goes at this speed (lowest counts). */
+  headwind?: number;
+  gust?: { every: number; tiles: number };
+  allRound?: boolean;
+  // Overhead Projector
+  rampMult?: number;
+  heatMax?: number;
+  /** The share of the heat it keeps when it moves on to somebody else (highest counts). */
+  heatKept?: number;
+  // Copier
+  shareAdd?: number;
+  // Internal Mail
+  backAdd?: number;
 }
 
 export interface UpgradeDef {
@@ -205,15 +229,15 @@ export interface TowerBase {
   /** Office chair: how much it can plough through per run, and how fast it rolls (tiles/s). */
   chairHp?: number;
   rollSpeed?: number;
-  /** How many colleagues one shot hits (Self-Service answers everyone around it). */
+  /** How many colleagues one shot hits (Three Windows serves three). */
   targets?: number;
-  /** Everyone in range walks at this share of their speed (Self-Service: "Please hold"). */
+  /** Everyone in range walks at this share of their speed (Legal Hold). */
   slowAura?: number;
   /** Heavy enough to break boxes without an upgrade (Office Artillery, Keyboard Smash, the Pomodoro Timer). */
   breaksBoxes?: boolean;
   /** Reply All: everyone within this distance of the target is hit too, as many as there are. */
   aoe?: number;
-  /** Delegation: jumps after the first hit, each one hitting this much harder than the last. */
+  /** Jumps after the first hit, each one hitting this much harder than the last. */
   bounce?: number;
   bounceMult?: number;
   /** Trap: tacks per pile, and how long a pile stays on the floor. */
@@ -233,8 +257,28 @@ export interface TowerBase {
   stun?: number;
   /** Zone: damage per second, shared over everyone inside. */
   dot?: number;
-  /** Support: towers in range fire this much faster (0.9 = 10% shorter reload). */
-  buffRate?: number;
+  /** Typewriter: keys in a line, what the carriage does at the end, how far it reaches, the pause after. */
+  line?: number;
+  bell?: number;
+  bellReach?: number;
+  rest?: number;
+  /** Take a Number: how many can wait. */
+  seats?: number;
+  /** Landline: a trip stops people this long, and the cord leaves them alone for this long after. */
+  stunOnHit?: number;
+  rearm?: number;
+  /** Desk Fan: the speed of somebody walking into the wind. */
+  headwind?: number;
+  /** Overhead Projector: heat gained per second (1 = base damage again), and the most it gets. */
+  ramp?: number;
+  heatMax?: number;
+  /** Copier: how strong the copy is. */
+  share?: number;
+  /** Internal Mail: tiles back. */
+  back?: number;
+  /** The Shredder: colleagues in a full bin, and the damage when it bursts. */
+  binSize?: number;
+  burst?: number;
 }
 
 export interface TowerDef {
@@ -296,13 +340,13 @@ export const TOWERS: Record<string, TowerDef> = {
         ],
       },
       {
-        name: 'VENDING',
-        quote: 'Exact change only.',
+        name: 'COFFEE ROUND',
+        quote: 'Anyone else want one while I am up?',
         tiers: [
-          { name: 'Tip Jar', desc: 'Colleagues dealt with in range pay 25% more Coffee.', cost: 15, effect: { tip: 0.25 } },
-          { name: 'Loyalty Card', desc: 'They pay 50% more, and the range grows.', cost: 25, effect: { tip: 0.25, rangeMult: 1.2 } },
-          { name: 'Coffee Cart', desc: 'They pay double, and the machine brews +1.', cost: 60, effect: { tip: 0.5, coffeeAdd: 1 } },
-          { name: 'Franchise', desc: 'Everyone dealt with anywhere pays 50% more. In range they pay three times.', cost: 160, effect: { tip: 0.5, tipEverywhere: 0.5 } },
+          { name: 'Office Round', desc: 'Towers around it fire 10% faster.', cost: 18, effect: { buffRate: 0.9 } },
+          { name: 'Second Cup', desc: 'They fire 20% faster, and it reaches 20% further.', cost: 28, effect: { buffRate: 0.8, rangeMult: 1.2 } },
+          { name: 'Double Shot', desc: 'They also hit 20% harder, and the machine brews +1.', cost: 65, effect: { auraDamage: 1.2, coffeeAdd: 1 } },
+          { name: 'Bottomless Cup', desc: 'They fire two thirds faster, hit 40% harder, and it reaches further again.', cost: 170, effect: { buffRate: 0.6, auraDamage: 1.4, rangeMult: 1.2 } },
         ],
       },
     ],
@@ -319,28 +363,23 @@ export const TOWERS: Record<string, TowerDef> = {
     base: { cost: 14, range: 3.375, interval: 0.45, damage: 1.4 },
     paths: [
       {
-        name: 'TEMPLATES',
-        quote: 'As per my last email.',
+        name: 'FORWARD',
+        quote: 'Passing this on.',
         tiers: [
           { name: 'Canned Response', desc: '+1 damage per reply.', cost: 12, effect: { damageAdd: 1 } },
-          { name: 'Mail Merge', desc: '+1 damage, and each reply also hits one colleague standing next to the target.', cost: 18, effect: { damageAdd: 1, splash: 1 } },
-          { name: 'Out of Office', desc: '+2 damage, every reply bounces on to 2 more colleagues, and it breaks boxes: nobody argues with an out-of-office.', cost: 50, effect: { damageAdd: 2, bounce: 2, breaksBoxes: true } },
-          {
-            name: 'Inbox Zero',
-            desc: '+4 damage. Every 8 seconds, everyone in range loses half their HP (bosses 10%).',
-            cost: 110,
-            effect: { damageAdd: 4, ability: { every: 8, hpShare: 0.5, bossShare: 0.1 } },
-          },
+          { name: 'Forward', desc: '+1 damage, and every reply is passed on to one more colleague nearby.', cost: 18, effect: { damageAdd: 1, bounce: 1 } },
+          { name: 'Fwd: Fwd: Fwd:', desc: '+1 damage. Passed on 4 times, 20% harder every time, and it breaks boxes.', cost: 55, effect: { damageAdd: 1, bounce: 3, bounceMult: 1.2, breaksBoxes: true } },
+          { name: 'Chain Letter', desc: '+3 damage. Passed on 9 times, 30% harder every time, and it jumps further.', cost: 135, effect: { damageAdd: 3, bounce: 5, bounceMult: 1.3, bounceRangeMult: 1.4 } },
         ],
       },
       {
-        name: 'RULES',
-        quote: 'Just one more thing before I log off.',
+        name: 'REPLY ALL',
+        quote: 'Please take me off this thread.',
         tiers: [
           { name: 'Keyboard Shortcuts', desc: 'Replies 40% faster.', cost: 8, effect: { intervalMult: 0.7 } },
           { name: 'Inbox Rules', desc: 'Replies 40% faster again.', cost: 14, effect: { intervalMult: 0.7 } },
-          { name: 'Auto-Forward', desc: 'Replies to 2 colleagues at once, +1 damage, and faster again.', cost: 50, effect: { targetsAdd: 1, damageAdd: 1, intervalMult: 0.75 } },
-          { name: 'Filter Everything', desc: 'Replies to 4 colleagues at once, twice as fast.', cost: 130, effect: { targetsAdd: 2, intervalMult: 0.5 } },
+          { name: 'Reply All', desc: '+1 damage, and every reply lands on everyone around the target.', cost: 60, effect: { damageAdd: 1, aoe: 1.1 } },
+          { name: 'All Staff', desc: '+2 damage, the circle is half again as wide, and it sends faster.', cost: 150, effect: { damageAdd: 2, aoeMult: 1.5, intervalMult: 0.75 } },
         ],
       },
       {
@@ -391,13 +430,13 @@ export const TOWERS: Record<string, TowerDef> = {
         ],
       },
       {
-        name: 'FOCUS MUSIC',
-        quote: 'Lo-fi beats to defend your desk to.',
+        name: 'EARWORM',
+        quote: 'It has been in my head since Tuesday.',
         tiers: [
-          { name: 'Lo-fi Beats', desc: 'Colleagues it stops take +1 damage from every hit for a few seconds. The Chatterbox talks over it.', cost: 15, effect: { vulnerableAdd: 1 } },
-          { name: 'Brown Noise', desc: 'Every pulse shows hidden colleagues in range until the next one.', cost: 25, effect: { seesHidden: true } },
-          { name: 'Deep Focus', desc: 'Towers in range fire 25% faster.', cost: 60, effect: { buffRate: 0.8 } },
-          { name: 'Flow State', desc: 'Towers in range fire 50% faster, and stopped colleagues take +2 more damage per hit.', cost: 170, effect: { buffRate: 0.67, vulnerableAdd: 2 } },
+          { name: 'Lo-fi Beats', desc: 'Colleagues it stops take +1 damage from every hit for a few seconds.', cost: 12, effect: { vulnerableAdd: 1 } },
+          { name: 'Brown Noise', desc: 'Every pulse shows hidden colleagues in range until the next one.', cost: 20, effect: { seesHidden: true } },
+          { name: 'Earworm', desc: 'Whoever it stops gets the song stuck: 2.5 damage a second for 5 seconds. They pass it on to anyone they walk next to.', cost: 60, effect: { worm: { dps: 2.5, time: 5 } } },
+          { name: 'One-Hit Wonder', desc: 'The song sticks for 8 seconds, does 8 damage a second, and goes straight through boxes.', cost: 160, effect: { worm: { dps: 8, time: 8, box: true } } },
         ],
       },
     ],
@@ -449,12 +488,12 @@ export const TOWERS: Record<string, TowerDef> = {
     id: 'shredder',
     name: 'The Shredder',
     flavour: 'Round filing.',
-    verb: 'A zone that grinds down everyone in it and reveals hidden colleagues. Its damage is shared over everyone inside, so it shines against a few big ones. It does not slow anyone until you jam it. The Old Guard\'s box stops it, until something breaks the box.',
-    short: 'A zone that grinds down everyone in it and shows hidden colleagues.',
+    verb: 'A zone that grinds down everyone in it and reveals hidden colleagues. Its damage is shared over everyone inside, so it shines against a few big ones. Everyone it deals with ends up in the bin, and after ten the bin bursts and hits everyone around. The Old Guard\'s box stops it, until something breaks the box.',
+    short: 'Grinds down everyone around it. A full bin bursts.',
     role: 'zone',
     damageClass: 'physical',
     unlockLevel: 4,
-    base: { cost: 30, range: 2.375, dot: 3, slowTime: 0.25 },
+    base: { cost: 30, range: 2.375, dot: 3, slowTime: 0.25, binSize: 10, burst: 12 },
     paths: [
       {
         name: 'CROSS-CUT',
@@ -477,56 +516,13 @@ export const TOWERS: Record<string, TowerDef> = {
         ],
       },
       {
-        name: 'CONFIDENTIAL',
-        quote: 'For your eyes only. And the bin.',
+        name: 'THE BIN',
+        quote: 'Who was supposed to empty this?',
         tiers: [
-          { name: 'Recycling', desc: 'Every colleague dealt with by the zone pays 1 extra Coffee.', cost: 15, effect: { killCoffee: 1 } },
-          { name: 'Confidential Bin', desc: '+2 damage per second.', cost: 25, effect: { dotAdd: 2 } },
-          { name: 'Compactor', desc: '+3 damage per second, 2 more Coffee per colleague, and it crushes boxes: the Old Guard\'s archive and the Board Member\'s laptop no longer stop it.', cost: 60, effect: { dotAdd: 3, killCoffee: 2, breaksBoxes: true } },
-          { name: 'Document Destruction', desc: 'Every 10 seconds, everyone in the zone loses a quarter of their HP (bosses 5%).', cost: 170, effect: { hpPulse: { every: 10, share: 0.25, bossShare: 0.05 } } },
-        ],
-      },
-    ],
-  },
-  quickreply: {
-    id: 'quickreply',
-    name: 'Quick Reply',
-    flavour: 'Two words. Efficient.',
-    verb: 'Short, fast replies to three colleagues at once. Each one is light, so it shines against a crowd of small ones and does little to one big problem.',
-    short: 'Short replies to three colleagues at once. Made for a crowd.',
-    role: 'damage',
-    damageClass: 'digital',
-    unlockLevel: 3,
-    base: { cost: 16, range: 2.875, interval: 0.25, damage: 0.6, targets: 3 },
-    paths: [
-      {
-        name: 'KEEP TYPING',
-        quote: 'Typing...',
-        tiers: [
-          { name: '"OK"', desc: '+0.5 damage per reply.', cost: 16, effect: { damageAdd: 0.5 } },
-          { name: 'Thumbs-Up', desc: '+0.5 damage per reply.', cost: 35, effect: { damageAdd: 0.5 } },
-          { name: 'Seen', desc: '+1.6 damage, and the replies break boxes: nobody ignores "Seen".', cost: 80, effect: { damageAdd: 1.6, breaksBoxes: true } },
-          { name: 'Typing Forever', desc: '+4.5 damage per reply.', cost: 200, effect: { damageAdd: 4.5 } },
-        ],
-      },
-      {
-        name: 'SHORTCUTS',
-        quote: 'Ctrl+Enter. Sent.',
-        tiers: [
-          { name: 'Ctrl+Enter', desc: 'Replies 40% faster.', cost: 9, effect: { intervalMult: 0.7 } },
-          { name: 'Text Expander', desc: 'Replies 40% faster again.', cost: 20, effect: { intervalMult: 0.7 } },
-          { name: 'Reply in Thread', desc: '+0.3 damage, and it replies to five colleagues at once instead of three.', cost: 65, effect: { targetsAdd: 2, damageAdd: 0.3 } },
-          { name: 'Autocomplete', desc: 'Replies twice as fast.', cost: 180, effect: { intervalMult: 0.5 } },
-        ],
-      },
-      {
-        name: 'EMOJI',
-        quote: 'Reacted with a thumbs-up.',
-        tiers: [
-          { name: 'Reaction', desc: '+20% range.', cost: 12, effect: { rangeMult: 1.2 } },
-          { name: 'Eyes Emoji', desc: 'Can see hidden colleagues.', cost: 20, effect: { seesHidden: true } },
-          { name: 'Thumbs-Down', desc: 'Two and a half times the damage against bosses.', cost: 55, effect: { bossMult: 2.5 } },
-          { name: 'Party Parrot', desc: 'Every reply slows the target a little, and three and a half times the damage against bosses.', cost: 160, effect: { slowOnHit: { mult: 0.85, time: 0.6 }, bossMult: 3.5 } },
+          { name: 'Recycling', desc: 'Every colleague dealt with by the zone pays 1 extra Coffee.', cost: 20, effect: { killCoffee: 1 } },
+          { name: 'Small Bin', desc: 'The bin is full after 6 colleagues instead of 10.', cost: 25, effect: { binSize: 6 } },
+          { name: 'Compactor', desc: '+3 damage per second, it crushes boxes, and a full bin bursts three times as hard.', cost: 70, effect: { dotAdd: 3, breaksBoxes: true, burstMult: 3 } },
+          { name: 'Confetti', desc: 'Full after 4 colleagues. It bursts twice as hard again and twice as wide.', cost: 180, effect: { binSize: 4, burstMult: 2, burstReach: 2 } },
         ],
       },
     ],
@@ -570,49 +566,6 @@ export const TOWERS: Record<string, TowerDef> = {
           { name: 'Glue Dots', desc: 'Every tack also slows its colleague for a moment.', cost: 22, effect: { slowOnHit: { mult: 0.6, time: 0.8 } } },
           { name: 'Upturned Plug', desc: 'Every tack stops its colleague for a moment, and bosses take double.', cost: 60, effect: { stunOnHit: 0.3, bossMult: 2 } },
           { name: 'Risk Assessment', desc: '+3 damage, bosses take four times as much, and every tack stops its colleague longer.', cost: 180, effect: { damageAdd: 3, bossMult: 4, stunOnHit: 0.5 } },
-        ],
-      },
-    ],
-  },
-  selfservice: {
-    id: 'selfservice',
-    name: 'Self-Service',
-    flavour: 'Have you tried the portal?',
-    verb: 'Please hold. Everyone in a small circle around it walks slower, and gets a small answer now and then, as many as there are. It holds them up more than it hurts them.',
-    short: 'Please hold: everyone in its small circle walks slower.',
-    role: 'damage',
-    damageClass: 'digital',
-    unlockLevel: 3,
-    base: { cost: 25, range: 1.8, interval: 0.8, damage: 1.0, targets: 99, slowAura: 0.6 },
-    paths: [
-      {
-        name: 'KNOWLEDGE BASE',
-        quote: 'Have you checked the FAQ?',
-        tiers: [
-          { name: 'Send the FAQ', desc: '+1 damage.', cost: 14, effect: { damageAdd: 1 } },
-          { name: 'Send the Wiki', desc: '+1 damage and +15% range.', cost: 28, effect: { damageAdd: 1, rangeMult: 1.15 } },
-          { name: 'Send to Service Desk', desc: '+2 damage, and it finds hidden colleagues.', cost: 75, effect: { damageAdd: 2, seesHidden: true } },
-          { name: 'Knowledge Base', desc: '+6 damage, and everyone in the circle walks at half speed.', cost: 230, effect: { damageAdd: 6, slowAura: 0.5 } },
-        ],
-      },
-      {
-        name: 'CHATBOT',
-        quote: "Sorry, I didn't understand that.",
-        tiers: [
-          { name: 'Canned Response', desc: 'Answers 33% faster.', cost: 12, effect: { intervalMult: 0.75 } },
-          { name: 'Chatbot', desc: 'Answers 33% faster again.', cost: 26, effect: { intervalMult: 0.75 } },
-          { name: 'Ticket Queue', desc: 'Answers twice as fast, and whoever leaves the circle stays on hold for 2 more seconds.', cost: 70, effect: { intervalMult: 0.5, slowOnHit: { mult: 0.6, time: 2 } } },
-          { name: 'AI Assistant', desc: 'Answers twice as fast again, and +2 damage.', cost: 210, effect: { intervalMult: 0.5, damageAdd: 2 } },
-        ],
-      },
-      {
-        name: 'PORTAL',
-        quote: 'Please log in to continue.',
-        tiers: [
-          { name: 'Pinned Post', desc: '+20% range.', cost: 10, effect: { rangeMult: 1.2 } },
-          { name: 'Hold Music', desc: 'Everyone in the circle walks at 45% instead of 60%.', cost: 22, effect: { slowAura: 0.45 } },
-          { name: 'Search Bar', desc: 'Finds hidden colleagues, and +15% range.', cost: 55, effect: { seesHidden: true, rangeMult: 1.15 } },
-          { name: 'Closed as Resolved', desc: '+2 damage, and +1 Coffee for every colleague it deals with.', cost: 180, effect: { damageAdd: 2, killCoffee: 1 } },
         ],
       },
     ],
@@ -705,93 +658,7 @@ export const TOWERS: Record<string, TowerDef> = {
       },
     ],
   },
-  replyall: {
-    id: 'replyall',
-    name: 'Reply All',
-    flavour: 'Adding a few more people.',
-    verb: 'Slow, but every email lands on everyone standing near the colleague it was meant for, in a wide circle. Each copy is light: the bigger and tighter the crowd, the better.',
-    short: 'Slow mail that lands on everyone near the one it was meant for.',
-    role: 'damage',
-    damageClass: 'digital',
-    unlockLevel: 6,
-    base: { cost: 26, range: 3.0, interval: 1.4, damage: 2, aoe: 1.3 },
-    paths: [
-      {
-        name: 'URGENT',
-        quote: 'Marked as high importance.',
-        tiers: [
-          { name: 'High Priority', desc: '+2 damage.', cost: 15, effect: { damageAdd: 2 } },
-          { name: 'Read Receipt', desc: '+3 damage.', cost: 35, effect: { damageAdd: 3 } },
-          { name: 'URGENT', desc: '+7 damage, and it breaks boxes.', cost: 100, effect: { damageAdd: 7, breaksBoxes: true } },
-          { name: 'Escalated', desc: '+16 damage, and bosses take double.', cost: 260, effect: { damageAdd: 16, bossMult: 2 } },
-        ],
-      },
-      {
-        name: 'THREAD',
-        quote: 'Re: Re: Re: Fwd:',
-        tiers: [
-          { name: 'Reply', desc: 'Sends 33% more often.', cost: 12, effect: { intervalMult: 0.75 } },
-          { name: 'Reply Again', desc: 'Sends 33% more often again.', cost: 25, effect: { intervalMult: 0.75 } },
-          { name: 'Reply Storm', desc: 'Two emails at once, to two different colleagues, a bit faster and +2 damage.', cost: 90, effect: { targetsAdd: 1, intervalMult: 0.85, damageAdd: 2 } },
-          { name: 'Infinite Loop', desc: 'Sends twice as often.', cost: 230, effect: { intervalMult: 0.5 } },
-        ],
-      },
-      {
-        name: 'EVERYONE',
-        quote: 'Looping in the wider team.',
-        tiers: [
-          { name: 'CC the Team', desc: 'Lands 30% wider.', cost: 15, effect: { aoeMult: 1.3 } },
-          { name: 'Distribution List', desc: 'Lands 30% wider again.', cost: 30, effect: { aoeMult: 1.3 } },
-          { name: 'Company-Wide Email', desc: 'Everyone it hits slows down while they read it, and it lands a bit wider.', cost: 90, effect: { slowOnHit: { mult: 0.65, time: 1.2 }, aoeMult: 1.2 } },
-          { name: 'All Staff', desc: 'Lands twice as wide, and +6 damage.', cost: 240, effect: { aoeMult: 2, damageAdd: 6 } },
-        ],
-      },
-    ],
-  },
 
-  delegation: {
-    id: 'delegation',
-    name: 'Delegation',
-    flavour: 'Can you pick this up?',
-    verb: 'Passes the problem on: every email jumps to the next colleague, and every jump hits harder than the one before. Escalating only makes it worse.',
-    short: 'Mail that jumps from colleague to colleague, harder every jump.',
-    role: 'damage',
-    damageClass: 'digital',
-    unlockLevel: 7,
-    base: { cost: 28, range: 3.0, interval: 1.1, damage: 2, bounce: 3, bounceMult: 1.4 },
-    paths: [
-      {
-        name: 'ESCALATE',
-        quote: 'Looping in my manager.',
-        tiers: [
-          { name: 'Loop In', desc: '+1 jump, and +1 damage.', cost: 18, effect: { bounce: 1, damageAdd: 1 } },
-          { name: 'Escalate', desc: 'Every jump hits 60% harder than the last.', cost: 35, effect: { bounceMult: 1.6 } },
-          { name: 'Steering Group', desc: '+2 jumps and +1 damage, and everyone it reaches stops for a moment to read it.', cost: 95, effect: { bounce: 2, damageAdd: 1, stunOnHit: 0.25 } },
-          { name: 'Company Policy', desc: 'Every jump hits twice as hard as the last, +2 jumps and +2 damage.', cost: 260, effect: { bounceMult: 2, bounce: 2, damageAdd: 2 } },
-        ],
-      },
-      {
-        name: 'DELEGATE',
-        quote: 'Assigned to you.',
-        tiers: [
-          { name: 'Delegate', desc: 'Passes it on 33% more often.', cost: 12, effect: { intervalMult: 0.75 } },
-          { name: 'Assign', desc: 'Passes it on 33% more often again.', cost: 30, effect: { intervalMult: 0.75 } },
-          { name: 'Hand Off', desc: 'Starts two chains at once, and +1 damage.', cost: 90, effect: { targetsAdd: 1, damageAdd: 1 } },
-          { name: 'Outsource', desc: 'Passes it on twice as often.', cost: 240, effect: { intervalMult: 0.5 } },
-        ],
-      },
-      {
-        name: 'PROTOCOL',
-        quote: 'Per the process.',
-        tiers: [
-          { name: 'Wider Circle', desc: 'Jumps reach 40% further.', cost: 12, effect: { bounceRangeMult: 1.4 } },
-          { name: 'Paper Trail', desc: 'Sees hidden colleagues, and whoever it hits stays visible to every tower.', cost: 25, effect: { seesHidden: true, exposes: true } },
-          { name: 'Sign-Off', desc: 'Everyone in the chain slows down for a moment.', cost: 70, effect: { slowOnHit: { mult: 0.7, time: 0.8 } } },
-          { name: 'Compliance', desc: 'Breaks boxes, and bosses take double.', cost: 200, effect: { breaksBoxes: true, bossMult: 2 } },
-        ],
-      },
-    ],
-  },
   pomodoro: {
     id: 'pomodoro',
     name: 'Pomodoro Timer',
@@ -835,44 +702,303 @@ export const TOWERS: Record<string, TowerDef> = {
       },
     ],
   },
-  poster: {
-    id: 'poster',
-    name: 'Motivational Poster',
-    flavour: 'Hang in there.',
-    verb: 'Does nothing itself. Towers around it reload a bit faster, because someone believes in them. Not Coffee Machines, not The Shredder.',
-    short: 'Does nothing itself. Towers around it reload faster.',
-    role: 'support',
-    unlockLevel: 9,
-    base: { cost: 30, range: 2.5, buffRate: 0.9 },
+  typewriter: {
+    id: 'typewriter',
+    name: 'Typewriter',
+    flavour: 'Ding.',
+    verb: 'Types at one colleague, faster with every key. At the end of the line it goes ding, and the carriage hits everyone standing around it. Then it starts the next line.',
+    short: 'Types faster and faster. At the ding, the carriage hits everyone close by.',
+    role: 'type',
+    damageClass: 'physical',
+    unlockLevel: 3,
+    base: { cost: 18, range: 2.9, interval: 0.42, damage: 1.2, line: 12, bell: 7, bellReach: 1.9, rest: 0.9 },
     paths: [
       {
-        name: 'HANG IN THERE',
-        quote: 'Teamwork makes the dream work.',
+        name: 'HEAVY KEYS',
+        quote: 'You can hear it in the car park.',
         tiers: [
-          { name: 'Hang In There', desc: 'Towers around it fire 25% faster.', cost: 25, effect: { buffRate: 0.8 } },
-          { name: 'Team Spirit', desc: 'Towers around it fire almost 40% faster.', cost: 40, effect: { buffRate: 0.72 } },
-          { name: 'All Hands', desc: 'Towers around it see hidden colleagues.', cost: 90, effect: { auraHidden: true } },
-          { name: 'Employee of the Month', desc: 'Towers around it fire two thirds faster and hit 20% harder.', cost: 260, effect: { buffRate: 0.6, auraDamage: 1.2 } },
+          { name: 'Fresh Ribbon', desc: '+1 damage per key.', cost: 12, effect: { damageAdd: 1 } },
+          { name: 'Steel Type', desc: '+1.5 damage per key.', cost: 22, effect: { damageAdd: 1.5 } },
+          { name: 'Shift Lock', desc: '+4 damage per key, and capitals go straight through boxes.', cost: 65, effect: { damageAdd: 4, breaksBoxes: true } },
+          { name: 'Strongly Worded', desc: '+12 damage per key, twice as much to bosses.', cost: 170, effect: { damageAdd: 12, bossMult: 2 } },
         ],
       },
       {
-        name: 'FRAMED PRINT',
-        quote: 'Believe. Achieve. Repeat.',
+        name: 'DEADLINE',
+        quote: 'It was due yesterday.',
         tiers: [
-          { name: 'Framed Print', desc: 'Towers around it hit 10% harder.', cost: 28, effect: { auraDamage: 1.1 } },
-          { name: 'Quote of the Day', desc: 'Towers around it hit 20% harder.', cost: 45, effect: { auraDamage: 1.2 } },
-          { name: 'Inspirational Quote', desc: 'Towers around it get through any shield, and +1 damage.', cost: 110, effect: { auraShield: true, auraDamageAdd: 1 } },
-          { name: 'Mission Statement', desc: 'Towers around it hit 45% harder.', cost: 280, effect: { auraDamage: 1.45 } },
+          { name: 'Machine Oil', desc: 'Types 25% faster.', cost: 12, effect: { intervalMult: 0.8 } },
+          { name: 'Narrow Margins', desc: 'A line is 8 keys instead of 12, so it dings more often.', cost: 22, effect: { line: 8 } },
+          { name: 'Carbon Copy', desc: 'Every key also hits two more colleagues in range.', cost: 60, effect: { targetsAdd: 2 } },
+          { name: 'Typing Pool', desc: 'Hits five at once, types half again as fast, and never stops between lines.', cost: 160, effect: { targetsAdd: 2, intervalMult: 0.66, restMult: 0 } },
         ],
       },
       {
-        name: 'LED WALL',
-        quote: 'Our people are our greatest asset.',
+        name: 'CARRIAGE',
+        quote: 'Mind your coffee.',
         tiers: [
-          { name: 'Bigger Frame', desc: 'Reaches 25% more towers around it.', cost: 18, effect: { rangeMult: 1.25 } },
-          { name: 'Backlit', desc: 'Towers around it reach 10% further.', cost: 35, effect: { auraRange: 1.1 } },
-          { name: 'Sponsored Content', desc: 'Upgrades for towers around it cost 15% less.', cost: 80, effect: { discount: 0.15 } },
-          { name: 'LED Wall', desc: 'Towers around it reach 20% further, upgrades cost 25% less, and it reaches further itself.', cost: 240, effect: { auraRange: 1.2, discount: 0.25, rangeMult: 1.2 } },
+          { name: 'Brass Bell', desc: 'The carriage does +6 damage.', cost: 12, effect: { bellAdd: 6 } },
+          { name: 'Wide Carriage', desc: '+8 damage, and it reaches 25% further.', cost: 24, effect: { bellAdd: 8, bellReach: 1.25 } },
+          { name: 'Carriage Return', desc: '+12 damage, and it knocks everyone back a tile.', cost: 65, effect: { bellAdd: 12, knockback: 1 } },
+          { name: 'Hard Return', desc: 'The carriage hits three times as hard and stops everyone it hits for a second.', cost: 180, effect: { bellMult: 3, stunOnHit: 1 } },
+        ],
+      },
+    ],
+  },
+  number: {
+    id: 'number',
+    name: 'Take a Number',
+    flavour: 'Now serving 47.',
+    verb: 'Whoever walks in takes a number and waits for it. Three can wait at a time, everyone else walks on. It serves them one by one, and being served hurts. Everybody waits once. Bosses do not take numbers.',
+    short: 'People take a number and stand still until it comes up. Three can wait.',
+    role: 'queue',
+    damageClass: 'digital',
+    unlockLevel: 3,
+    base: { cost: 24, range: 1.9, interval: 1.1, damage: 5, seats: 3 },
+    paths: [
+      {
+        name: 'COUNTER 4',
+        quote: 'You need the other form.',
+        tiers: [
+          { name: 'Rubber Stamp', desc: '+4 damage when served.', cost: 14, effect: { damageAdd: 4 } },
+          { name: 'Missing Signature', desc: '+7 damage when served.', cost: 26, effect: { damageAdd: 7 } },
+          { name: 'Wrong Counter', desc: '+10 damage, it breaks boxes, and whoever has been served is sent back two tiles.', cost: 75, effect: { damageAdd: 10, breaksBoxes: true, knockback: 2 } },
+          { name: 'Form 27-B', desc: '+45 damage, and they are sent back five tiles.', cost: 200, effect: { damageAdd: 45, knockback: 5 } },
+        ],
+      },
+      {
+        name: 'WAITING ROOM',
+        quote: 'Please have a seat.',
+        tiers: [
+          { name: 'Extra Chair', desc: 'Four can wait.', cost: 12, effect: { seatsAdd: 1 } },
+          { name: 'Old Magazines', desc: 'Six can wait, and it reaches a bit further.', cost: 26, effect: { seatsAdd: 2, rangeMult: 1.15 } },
+          { name: 'Hold Music', desc: 'Eight can wait, and whoever waits takes half again the damage from everything.', cost: 70, effect: { seatsAdd: 2, stunnedTakes: 1.5 } },
+          { name: 'Lunch Break', desc: 'Fourteen can wait, they take double damage, and after a while they have to take a new number.', cost: 190, effect: { seatsAdd: 6, stunnedTakes: 2, again: 9 } },
+        ],
+      },
+      {
+        name: 'EXPRESS DESK',
+        quote: 'Ten questions or fewer.',
+        tiers: [
+          { name: 'Second Window', desc: 'Serves 25% faster.', cost: 12, effect: { intervalMult: 0.8 } },
+          { name: 'Identity Check', desc: 'Hidden colleagues take a number too, and everyone it serves stays visible.', cost: 22, effect: { seesHidden: true, exposes: true } },
+          { name: 'Three Windows', desc: 'Serves three at a time, and every colleague it deals with pays 1 extra Coffee.', cost: 70, effect: { targetsAdd: 2, killCoffee: 1 } },
+          { name: 'Doors Closing', desc: 'Serves everyone who is waiting at once, for +18 damage.', cost: 180, effect: { targetsAdd: 20, damageAdd: 18 } },
+        ],
+      },
+    ],
+  },
+  landline: {
+    id: 'landline',
+    name: 'Landline',
+    flavour: 'Mind the cord.',
+    verb: 'A phone with a long cord. You choose where the other end goes. Whoever crosses the cord trips over it: a hit, and a moment on the floor. The more often the walkway crosses the cord, the better.',
+    short: 'Lay its cord across the walkway. Everyone who crosses it trips.',
+    role: 'cord',
+    damageClass: 'digital',
+    unlockLevel: 6,
+    base: { cost: 24, range: 4.5, damage: 4, stunOnHit: 0.35, rearm: 1.4 },
+    paths: [
+      {
+        name: 'HOTLINE',
+        quote: 'It is ringing again.',
+        tiers: [
+          { name: 'Louder Ring', desc: '+3 damage per trip.', cost: 14, effect: { damageAdd: 3 } },
+          { name: 'Direct Dial', desc: '+5 damage per trip.', cost: 26, effect: { damageAdd: 5 } },
+          { name: 'Red Phone', desc: '+12 damage, it breaks boxes, and bosses take double.', cost: 75, effect: { damageAdd: 12, breaksBoxes: true, bossMult: 2 } },
+          { name: 'Emergency Call', desc: '+45 damage per trip, and bosses take three times as much.', cost: 200, effect: { damageAdd: 45, bossMult: 3 } },
+        ],
+      },
+      {
+        name: 'SWITCHBOARD',
+        quote: 'Connecting you now.',
+        tiers: [
+          { name: 'Longer Cord', desc: 'The cord is a tile and a half longer.', cost: 12, effect: { rangeAdd: 1.5 } },
+          { name: 'Curly Cord', desc: 'Somebody can trip over it again twice as soon.', cost: 24, effect: { rearmMult: 0.5 } },
+          { name: 'Party Line', desc: 'When one trips, everyone else close to the cord gets the same hit.', cost: 70, effect: { party: 1.3 } },
+          { name: 'Switchboard', desc: 'Its cord also runs to every other Landline of yours within 8 tiles, and those trip people too.', cost: 170, effect: { network: 8, damageAdd: 6 } },
+        ],
+      },
+      {
+        name: 'PLEASE HOLD',
+        quote: 'Your call is important to us.',
+        tiers: [
+          { name: 'Please Hold', desc: 'Whoever trips stays down for 0.6 seconds.', cost: 14, effect: { stunOnHit: 0.6 } },
+          { name: 'Caller ID', desc: 'Whoever trips stays visible to every tower.', cost: 18, effect: { exposes: true } },
+          { name: 'Dial Tone', desc: 'Down for a full second, and they limp for three seconds after.', cost: 65, effect: { stunOnHit: 1, slowOnHit: { mult: 0.55, time: 3 } } },
+          { name: 'Conference Call', desc: 'Down for two seconds, and until they are up they take double damage from everything.', cost: 180, effect: { stunOnHit: 2, stunnedTakes: 2 } },
+        ],
+      },
+    ],
+  },
+  fan: {
+    id: 'fan',
+    name: 'Desk Fan',
+    flavour: 'Speed three, all day.',
+    verb: 'Blows in the direction you turn it. People walking into the wind hardly get anywhere, people with the wind behind them go a little faster, and loose paper cuts everyone in between. It also clears smoke.',
+    short: 'Turn it against the crowd: walking into the wind is slow.',
+    role: 'fan',
+    damageClass: 'physical',
+    unlockLevel: 7,
+    base: { cost: 26, range: 4, headwind: 0.45, dot: 1 },
+    paths: [
+      {
+        name: 'SPEED THREE',
+        quote: 'Hold on to your papers.',
+        tiers: [
+          { name: 'Speed Two', desc: 'People walking into the wind go at 35%.', cost: 14, effect: { headwind: 0.35 } },
+          { name: 'Speed Three', desc: 'They go at 27%, and it blows a tile further.', cost: 28, effect: { headwind: 0.27, rangeAdd: 1 } },
+          { name: 'Gust', desc: 'Every 4 seconds a gust blows them back a tile and a half.', cost: 75, effect: { gust: { every: 4, tiles: 1.5 } } },
+          { name: 'Wind Tunnel', desc: 'A gust every 2.5 seconds, three tiles back.', cost: 200, effect: { gust: { every: 2.5, tiles: 3 }, headwind: 0.2 } },
+        ],
+      },
+      {
+        name: 'LOOSE PAPER',
+        quote: 'That was the only copy.',
+        tiers: [
+          { name: 'Streamers', desc: '+1.5 damage a second for everyone in the wind.', cost: 14, effect: { dotAdd: 1.5 } },
+          { name: 'Sharp Edges', desc: '+2.5 damage a second.', cost: 28, effect: { dotAdd: 2.5 } },
+          { name: 'Paper Storm', desc: '+5 damage a second, and it blows the lids off boxes.', cost: 80, effect: { dotAdd: 5, breaksBoxes: true } },
+          { name: 'Annual Report', desc: 'Three times the damage. It is a thick report.', cost: 210, effect: { dotMult: 3 } },
+        ],
+      },
+      {
+        name: 'AIR CONDITIONING',
+        quote: 'Who touched the thermostat?',
+        tiers: [
+          { name: 'Long Lead', desc: 'Blows a tile and a half further.', cost: 12, effect: { rangeAdd: 1.5 } },
+          { name: 'Open Window', desc: 'Nobody stays hidden in the wind.', cost: 20, effect: { seesHidden: true } },
+          { name: 'Air Conditioning', desc: 'Everyone in the wind is cold and takes +2 damage from every hit.', cost: 70, effect: { vulnerableAdd: 2 } },
+          { name: 'Swivel Head', desc: 'Blows in all four directions at once, and the cold does +2 more.', cost: 190, effect: { allRound: true, vulnerableAdd: 2 } },
+        ],
+      },
+    ],
+  },
+  projector: {
+    id: 'projector',
+    name: 'Overhead Projector',
+    flavour: 'Can everyone see this?',
+    verb: 'Shines on one colleague and stays on them. The longer the light is on somebody, the more it burns, up to five times as much. A new face starts from zero. It brings its own light, so the dark does not bother it.',
+    short: 'A beam that burns hotter the longer it stays on somebody.',
+    role: 'beam',
+    damageClass: 'digital',
+    unlockLevel: 9,
+    base: { cost: 32, range: 3.6, dot: 2.4, ramp: 0.7, heatMax: 5 },
+    paths: [
+      {
+        name: 'BULB',
+        quote: 'Do not look straight into it.',
+        tiers: [
+          { name: 'New Bulb', desc: '+1 damage a second, before the heat.', cost: 16, effect: { dotAdd: 1 } },
+          { name: 'Halogen', desc: 'Heats up half again as fast.', cost: 30, effect: { rampMult: 1.5 } },
+          { name: 'Fan Broken', desc: '+4 damage a second, and it melts through boxes.', cost: 85, effect: { dotAdd: 4, breaksBoxes: true } },
+          { name: 'Fire Hazard', desc: 'Twice the damage, and it gets up to nine times as hot.', cost: 220, effect: { dotMult: 2, heatMax: 9 } },
+        ],
+      },
+      {
+        name: 'TRANSPARENCIES',
+        quote: 'I only have 84 slides.',
+        tiers: [
+          { name: 'Focus Ring', desc: 'Reaches 20% further.', cost: 12, effect: { rangeMult: 1.2 } },
+          { name: 'Pointer', desc: 'Sees hidden colleagues, and whoever it shines on stays visible.', cost: 22, effect: { seesHidden: true, exposes: true } },
+          { name: 'Split Screen', desc: 'Shines on three colleagues at once.', cost: 85, effect: { targetsAdd: 2 } },
+          { name: 'Slide Show', desc: 'Shines on six, and reaches further again.', cost: 210, effect: { targetsAdd: 3, rangeMult: 1.15 } },
+        ],
+      },
+      {
+        name: 'NEXT SLIDE',
+        quote: 'As you can see here.',
+        tiers: [
+          { name: 'Next, Please', desc: 'Keeps a third of its heat when it moves on.', cost: 14, effect: { heatKept: 0.34 } },
+          { name: 'Remote Clicker', desc: 'Keeps two thirds of its heat.', cost: 28, effect: { heatKept: 0.67 } },
+          { name: 'Spotlight', desc: 'Whoever stands in the light walks at half speed. Bosses take double.', cost: 80, effect: { slowOnHit: { mult: 0.5, time: 0.3 }, bossMult: 2 } },
+          { name: 'Any Questions?', desc: 'Never cools down, and bosses take four times as much.', cost: 210, effect: { heatKept: 1, bossMult: 4 } },
+        ],
+      },
+    ],
+  },
+  copier: {
+    id: 'copier',
+    name: 'Copier',
+    flavour: 'PC LOAD LETTER.',
+    verb: 'Copies the tower it faces and does exactly what that one does, at 60% strength. Upgrade the original and the copy gets better too. It does not copy coffee, specials or another copier.',
+    short: 'Copies the tower next to it, at 60% strength.',
+    role: 'copy',
+    unlockLevel: 10,
+    base: { cost: 34, range: 1.5, share: 0.6 },
+    paths: [
+      {
+        name: 'TONER',
+        quote: 'It says cyan. It is black and white.',
+        tiers: [
+          { name: 'Fresh Toner', desc: 'Copies at 75% strength.', cost: 20, effect: { shareAdd: 0.15 } },
+          { name: 'Best Quality', desc: 'Copies at 95% strength.', cost: 40, effect: { shareAdd: 0.2 } },
+          { name: 'Enlarge', desc: 'Copies at 130% strength.', cost: 100, effect: { shareAdd: 0.35 } },
+          { name: 'Better Than the Original', desc: 'Copies at 220% strength.', cost: 260, effect: { shareAdd: 0.9 } },
+        ],
+      },
+      {
+        name: 'PAPER TRAY',
+        quote: 'Tray 2 is empty. It is always tray 2.',
+        tiers: [
+          { name: 'Full Tray', desc: 'The copy works 15% faster than the original.', cost: 18, effect: { intervalMult: 0.87 } },
+          { name: 'A3 Paper', desc: 'The copy reaches 15% further than the original.', cost: 30, effect: { rangeMult: 1.15 } },
+          { name: 'Fast Draft', desc: 'The copy works half again as fast.', cost: 90, effect: { intervalMult: 0.7 } },
+          { name: 'Double-Sided', desc: 'The copy works twice as fast again.', cost: 240, effect: { intervalMult: 0.5 } },
+        ],
+      },
+      {
+        name: 'SERVICE CONTRACT',
+        quote: 'The engineer comes on Thursday. Some Thursday.',
+        tiers: [
+          { name: 'Bulk Paper', desc: 'Upgrades for towers around it cost 10% less.', cost: 20, effect: { discount: 0.1 } },
+          { name: 'Reading Glass', desc: 'The copy sees hidden colleagues.', cost: 30, effect: { seesHidden: true } },
+          { name: 'Service Contract', desc: 'Upgrades around it cost 20% less, and the copy breaks boxes.', cost: 80, effect: { discount: 0.2, breaksBoxes: true } },
+          { name: 'House Style', desc: 'Towers around it hit 35% harder, the original included.', cost: 200, effect: { auraDamage: 1.35 } },
+        ],
+      },
+    ],
+  },
+  tube: {
+    id: 'tube',
+    name: 'Internal Mail',
+    flavour: 'Return to sender.',
+    verb: 'A pneumatic tube. Every few seconds it sucks in whoever is furthest along and blows them out ten tiles back. They hit the floor when they land. Bosses are too heavy: they only slide back a little.',
+    short: 'Sucks people up and drops them ten tiles back.',
+    role: 'tube',
+    damageClass: 'physical',
+    unlockLevel: 11,
+    special: true,
+    base: { cost: 75, range: 2.2, interval: 5, damage: 8, back: 10, breaksBoxes: true },
+    paths: [
+      {
+        name: 'VACUUM',
+        quote: 'Keep your tie away from it.',
+        tiers: [
+          { name: 'Stronger Pump', desc: 'Takes two people at a time.', cost: 30, effect: { targetsAdd: 1 } },
+          { name: 'Wide Mouth', desc: 'Reaches 25% further.', cost: 40, effect: { rangeMult: 1.25 } },
+          { name: 'Group Booking', desc: 'Takes five people at a time.', cost: 110, effect: { targetsAdd: 3 } },
+          { name: 'Everybody Out', desc: 'Takes twelve people at a time.', cost: 260, effect: { targetsAdd: 7 } },
+        ],
+      },
+      {
+        name: 'CAPSULE',
+        quote: 'Fragile. This side up. Neither, then.',
+        tiers: [
+          { name: 'Hard Landing', desc: '+12 damage on landing.', cost: 25, effect: { damageAdd: 12 } },
+          { name: 'Steel Capsule', desc: '+25 damage on landing.', cost: 45, effect: { damageAdd: 25 } },
+          { name: 'Sharp Bends', desc: '+60 damage, and they lie still for a second.', cost: 120, effect: { damageAdd: 60, stunOnHit: 1 } },
+          { name: 'Wrong Building', desc: '+250 damage on landing.', cost: 280, effect: { damageAdd: 250 } },
+        ],
+      },
+      {
+        name: 'EXPRESS',
+        quote: 'Second-class post is faster than this meeting.',
+        tiers: [
+          { name: 'Express', desc: 'Fires 25% more often.', cost: 25, effect: { intervalMult: 0.8 } },
+          { name: 'Long Tube', desc: 'Drops them five tiles further back.', cost: 45, effect: { backAdd: 5 } },
+          { name: 'Double Track', desc: 'Fires half again as often.', cost: 120, effect: { intervalMult: 0.66 } },
+          { name: 'Return to Sender', desc: 'Drops them all the way back at the door.', cost: 260, effect: { backAdd: 99 } },
         ],
       },
     ],
@@ -900,4 +1026,7 @@ export function boughtEffects(def: TowerDef, tiers: Tiers): Effect[] {
 
 
 /** Unlock order, which is also the order of the keys. */
-export const TOWER_ORDER = ['coffee', 'autoreply', 'headphones', 'artillery', 'quickreply', 'selfservice', 'shredder', 'thumbtacks', 'keyboardsmash', 'chair', 'replyall', 'delegation', 'pomodoro', 'poster'] as const;
+export const TOWER_ORDER: readonly string[] = [
+  'coffee', 'autoreply', 'headphones', 'artillery', 'typewriter', 'number', 'shredder', 'thumbtacks',
+  'landline', 'fan', 'pomodoro', 'projector', 'copier', 'keyboardsmash', 'chair', 'tube',
+];

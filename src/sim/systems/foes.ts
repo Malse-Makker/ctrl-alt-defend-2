@@ -1,18 +1,19 @@
 // Colleagues: walking, what they do to the towers around them, and reaching your desk.
 import { COLLEAGUES } from '../data/colleagues';
-import { TOWERS } from '../data/towers';
 import { DT } from '../economy';
 import type { Game } from '../game';
 import { hyp } from '../math';
 import { trackAt } from '../path';
 import type { Foe, Tower } from '../state';
 import { hazardPace } from './hazards';
-import { damage, killed } from './towers';
+import { damage, killed, sing } from './towers';
 
 /** Seconds it takes to find your pass at a gate. */
 export const GATE_HOLD = 0.4;
 /** How far in front of a barrier people stop. */
 const BAR_GAP = 0.3;
+/** Close enough to catch somebody's song. */
+const HUM_R = 0.8;
 const at = { x: 0, y: 0, dx: 1, dy: 0 };
 
 export function spawnFoe(g: Game, k: string, track: number, d: number, extra: boolean, hpMult = 1): Foe {
@@ -52,6 +53,9 @@ export function spawnFoe(g: Game, k: string, track: number, d: number, extra: bo
     bleed: 0,
     bleedT: 0,
     bleedBy: 0,
+    worm: 0,
+    wait: 0,
+    wind: 1,
     exposed: false,
     shownUntil: 0,
     shown: false,
@@ -93,12 +97,12 @@ export function pushBack(g: Game, f: Foe, tiles: number): void {
 }
 
 function pace(f: Foe, floor: number): number {
-  if (f.stunT > 0) return 0;
+  if (f.stunT > 0 || f.wait) return 0;
   const def = COLLEAGUES[f.k];
   let v = def.speed;
   if (!def.onlyFears) v *= f.aura * (f.slowT > 0 ? f.slow : 1);
   if (def.boss && f.phase >= 3) v *= def.boss.hurry;
-  return v * f.haste * floor;
+  return v * f.haste * f.wind * floor;
 }
 
 function leak(g: Game, f: Foe): void {
@@ -128,11 +132,15 @@ export function stepFoes(g: Game): void {
     if (f.bleedT > 0) {
       f.bleedT -= DT;
       const by = g.tower(f.bleedBy);
-      damage(g, f, f.bleed * DT, { by, hit: false });
+      damage(g, f, f.bleed * DT, { by, hit: false, box: f.worm === 2 });
       if (f.gone) {
         killed(g, f, 0, by);
         continue;
       }
+      if (f.worm && g.s.tick % 10 === f.id % 10) {
+        for (const o of g.s.foes) if (!o.gone && o.bleedT <= 0 && !COLLEAGUES[o.k].onlyFears && hyp(o.x - f.x, o.y - f.y) <= HUM_R) sing(o, f.bleed, f.bleedT, f.bleedBy, f.worm);
+      }
+      if (f.bleedT <= 0) f.bleed = f.worm = 0;
     }
     if (def.heal && g.onFloor(f) && f.stunT <= 0 && (f.actT -= DT) <= 0) {
       f.actT = def.heal.every;
@@ -201,7 +209,6 @@ export function stepAuras(g: Game): void {
   const buffs: Ring[] = [];
   const quietZones: Ring[] = [];
   for (const t of s.towers) {
-    if (TOWERS[t.k].role === 'economy') continue;
     const st = g.stats(t);
     if (st.silenceProof) quietZones.push({ x: t.x, y: t.y, r: st.range, f: 1, id: t.id });
     // A quiet tower does nothing, and that includes helping.
@@ -251,9 +258,8 @@ export function stepAuras(g: Game): void {
   }
 
   const offline = g.hazardOf('nointernet') !== null;
-  let posters = false;
+  let givers = false;
   for (const t of s.towers) {
-    const def = TOWERS[t.k];
     let rate = 1;
     for (const b of buffs) if (b.id !== t.id && b.f < rate && hyp(t.x - b.x, t.y - b.y) <= b.r) rate = b.f;
     for (const n of nags) {
@@ -267,7 +273,7 @@ export function stepAuras(g: Game): void {
     t.quiet = null;
     if (s.stuck && s.stuck.tx === t.tx && s.stuck.ty === t.ty) t.quiet = 'phone';
     else if (s.audit && s.audit.k === t.k && g.time < s.audit.until) t.quiet = 'audit';
-    else if (def.role !== 'economy') {
+    else if (g.role(t) !== 'economy') {
       const proof = quietZones.some((q) => q.id === t.id);
       if (
         talkers.length &&
@@ -276,9 +282,9 @@ export function stepAuras(g: Game): void {
       )
         t.quiet = 'chat';
       else if (t.hush > 0 && !proof) t.quiet = 'cry';
-      else if (offline && def.damageClass === 'digital' && !s.hazard.solved.includes(t.owner)) t.quiet = 'net';
+      else if (offline && g.sort(t) === 'digital' && !s.hazard.solved.includes(t.owner)) t.quiet = 'net';
     }
-    if (def.role === 'support' && !was !== !t.quiet) posters = true;
+    if (!was !== !t.quiet && (g.role(t) === 'economy' || t.k === 'copier')) givers = true;
   }
-  if (posters) g.stale();
+  if (givers) g.stale();
 }

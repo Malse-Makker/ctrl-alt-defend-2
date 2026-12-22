@@ -2,6 +2,22 @@
 
 What changed for players, newest first.
 
+## [0.19.0] - 2026-12-22
+
+The towers are redesigned. There are sixteen now, and no two do the same job.
+
+- Typewriter: types faster and faster until the ding, then the carriage hits everyone around it.
+- Take a Number: three people wait, everybody else walks on, and being served hurts.
+- Landline: lay its cord across the walkway yourself. Everyone who crosses it trips.
+- Desk Fan: turn it against the crowd. It clears smoke too.
+- Overhead Projector: burns hotter the longer it shines on somebody, also in the dark.
+- Copier: does what the tower next to it does.
+- Internal Mail: sucks people up and drops them ten tiles back.
+- The Auto-Reply took over the work of the other mail towers: forward, reply all, read receipts.
+- The Coffee Machine can pour for the towers around it, the Headphones leave a song that spreads, and the Shredder has a bin that bursts.
+- Quick Reply, Self-Service, Reply All, Delegation and the Motivational Poster have left the company.
+- On a phone the prices are readable again and the menu key fits.
+
 ## [0.18.0] - 2026-12-22
 
 Perks, promotions, Endless and Boss Rush.

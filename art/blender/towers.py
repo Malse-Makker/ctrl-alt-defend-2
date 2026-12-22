@@ -130,16 +130,17 @@ def coffee():
         m.cyl(0.035, 0.015, at=(0.13, 0.865, 0.12), c='brass', s='metal', seg=12, r=(90, 0, 0))
     # --- VENDING
     with m.part('c1', (0, 0, 0), STILL, 'c>=1'):
-        m.lathe([(0, 0.0), (0.075, 0.0), (0.085, 0.02), (0.085, 0.13), (0.065, 0.16), (0.065, 0.16), (0.072, 0.18), (0.06, 0.18), (0, 0.15)], at=(-0.2, 0.73, 0.06), c='mint', s='gloss', seg=16)
-        for i, (x, z, a) in enumerate([(0, 0, 0), (0.03, 0.01, 50), (-0.03, 0.015, -40)]):
-            m.cyl(0.026, 0.008, at=(-0.2 + x, 0.9 + i * 0.012, 0.06 + z), c='brass', s='metal', seg=10, r=(60, a, 0))
-        m.box(0.09, 0.045, 0.006, at=(-0.2, 0.775, 0.146), c='chalk', s='paper', b=0.002)
+        # for the desk next door
+        m.box(0.28, 0.016, 0.2, at=(-0.36, 0.36, 0.05), c='mustard', b=0.006)
+        for x, z, c in ((-0.43, 0.1, 'chalk'), (-0.31, 0.08, 'mint'), (-0.38, -0.01, 'pink')):
+            cup(m, (x, 0.376, z), 0.042, c)
+        m.box(0.03, 0.12, 0.05, at=(-0.27, 0.25, -0.02), c='chrome', s='metal', b=0.006)
     with m.part('c2', (0, 0, 0), STILL, 'c>=2'):
-        m.box(0.05, 0.5, 0.22, at=(0.32, 0.1, -0.1), c='walnut', s='wood', b=0.012)
-        for i in range(3):
-            for j in range(2):
-                m.box(0.014, 0.11, 0.075, at=(0.35, 0.14 + i * 0.15, -0.15 + j * 0.1), c=('mustard', 'pink', 'chalk')[(i + j) % 3], s='paper', b=0.003)
-                m.cyl(0.016, 0.006, at=(0.357, 0.2 + i * 0.15, -0.15 + j * 0.1), c='tomato', s='matte', seg=8, r=(0, 0, -90))
+        with m.at(0.37, 0.0, 0.1):
+            m.cyl(0.085, 0.3, c='mustard', seg=20)
+            m.cyl(0.07, 0.07, at=(0, 0.3, 0), c='chalk', seg=18)
+            m.ring(0.086, 0.01, at=(0, 0.06, 0), c='chrome', s='metal', seg=20, tseg=5)
+            m.tube([(0.08, 0.24, 0), (0.14, 0.2, 0), (0.14, 0.1, 0), (0.08, 0.06, 0)], 0.014, 'soot', seg=7, smooth=3)
     for show, big in (('c==3', False), ('c==4', True)):
         with m.part('parasol' + ('4' if big else '3'), (0, 0.72, 0), SPINY if not big else STILL, show):
             m.cyl(0.018, 0.62, at=(0.02, 0.72, -0.05), c='chrome', s='metal', seg=8)
@@ -217,18 +218,18 @@ def autoreply():
             m.cyl(0.012, 0.1, at=(x, 0.9, -0.05), c='chrome', s='metal', seg=6)
         m.pad(0.5, 0.21, 0.07, at=(0.03, 0.98, -0.05), c='@trim:tomato', b=0.03, n=2)
         m.pad(0.44, 0.15, 0.03, at=(0.03, 1.01, -0.02), c='g_warm', s='lamp', b=0.014, n=2)
-        m.text('OUT', 0.15, at=(0.03, 1.035, 0.0), c='ink', depth=0.012)
+        m.text('FWD', 0.15, at=(0.03, 1.035, 0.0), c='ink', depth=0.012)
     with m.part('a3g', piv, KICK, 'a==3'):
         for sx in (-1, 1):
             m.pad(0.19, 0.13, 0.03, at=(sx * 0.115, 0.68, 0.262), c='ink', s='gloss', b=0.05, n=3, r=(0, 0, sx * -4))
         m.box(0.46, 0.022, 0.025, at=(0, 0.785, 0.262), c='ink', b=0.008)
     with m.part('a4', (0, 0.92, -0.03), A_SPINY, 'a==4'):
         m.lathe([(0, 0.91), (0.15, 0.91), (0.15, 0.94), (0.05, 0.965), (0.035, 1.0), (0, 1.0)], at=(0, 0, -0.03), c='@trim:walnut', s='wood', seg=20)
-        m.ring(0.125, 0.042, at=(0, 1.19, -0.03), c='brass', s='metal', seg=28, tseg=10, r=(90, 0, 0), sq=(0.82, 1.35))
-        for sx in (-1, 1):
-            for i in range(5):
-                a = math.radians(-50 + i * 30)
-                m.ball(0.02, 0.05, 0.012, at=(sx * 0.2 * math.cos(a), 1.16 + 0.19 * math.sin(a), -0.03), c='brass', s='metal', seg=6, rings=5, r=(0, 0, sx * (-28 + i * 26)))
+        m.cyl(0.018, 0.3, at=(0, 0.98, -0.03), c='brass', s='metal', seg=8)
+        m.ring(0.27, 0.014, at=(0, 1.2, -0.03), c='brass', s='metal', seg=32, tseg=6)
+        for i in range(8):
+            a = math.radians(i * 45)
+            envelope(m, 0.16, 0.11, ('chalk', '@trim:tomato')[i % 2], at=(0.27 * math.sin(a), 1.15 + 0.03 * (i % 2), -0.03 + 0.27 * math.cos(a)), r=(0, i * 45, 0))
     # --- RULES
     with m.part('b1', piv, KICK, 'b>=1'):
         m.box(0.52, 0.045, 0.2, at=(0, 0.395, 0.33), c='@hull:putty', b=0.015, r=(10, 0, 0))
@@ -289,5 +290,6 @@ def autoreply():
 
 from towers2 import MORE as _second  # noqa: E402  (they borrow the helpers above)
 from towers3 import MORE as _third  # noqa: E402
+from towers4 import MORE as _last  # noqa: E402
 
-TOWERS = {'coffee': coffee, 'autoreply': autoreply, **_second, **_third}
+TOWERS = {'coffee': coffee, 'autoreply': autoreply, **_second, **_third, **_last}

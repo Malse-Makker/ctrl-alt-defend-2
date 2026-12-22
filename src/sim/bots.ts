@@ -1,13 +1,13 @@
 // Players made of arithmetic. tools/balance.ts lets them play every level a few times; the tests use
 // them to keep the difficulty where it should be, and the title screen lets one play in the background.
-import { T } from './board';
+import { DIRS, T } from './board';
 import { COLLEAGUES, weight } from './data/colleagues';
 import type { LevelDef } from './data/level-types';
 import { TOWERS, pathBlock, type TowerDef } from './data/towers';
 import { DT, TICK_RATE } from './economy';
 import { Game, type Options } from './game';
 import type { State, Tower } from './state';
-import { computeStats, needsSight, type Stats } from './stats';
+import { canCopy, computeStats, needsSight, type Stats } from './stats';
 import { answerPhone, hazardOpen, solve, takePizza } from './systems/hazards';
 
 export interface Bot {
@@ -45,12 +45,34 @@ export function spotsFor(g: Game, k: string, range = TOWERS[k].base.range): Spot
   const out: Spot[] = [];
   const def = TOWERS[k];
   const sight = needsSight(def);
+  if (def.role === 'copy') {
+    for (let ty = 0; ty < g.board.h; ty++) {
+      for (let tx = 0; tx < g.board.w; tx++) {
+        if (g.tileWhy(k, tx, ty) || g.towerAt(tx, ty)) continue;
+        const dir = g.neighbour(tx, ty);
+        const o = dir < 0 ? undefined : g.towerAt(tx + DIRS[dir][0], ty + DIRS[dir][1]);
+        if (!o || o.k === 'headphones') continue;
+        const st = g.stats(o);
+        out.push({ tx, ty, cover: o.spent * Math.min(1, g.board.cover(tx, ty, st.range, { sight: g.aims(o.k, o), anywhere: st.global }).tiles / 4) });
+      }
+    }
+    return out.sort((a, b) => b.cover - a.cover || a.ty - b.ty || a.tx - b.tx);
+  }
   for (let ty = 0; ty < g.board.h; ty++) {
     for (let tx = 0; tx < g.board.w; tx++) {
       if (g.tileWhy(k, tx, ty) || g.towerAt(tx, ty)) continue;
       const reach = def.base.global ? 99 : range * (g.isDark(tx, ty) ? 0.6 : 1) * (g.board.has(tx, ty, T.raised) ? 1.25 : 1);
       const c = g.board.cover(tx, ty, reach, { sight, anywhere: def.base.global });
       let less = 1;
+      if (def.role === 'cord') {
+        if (c.tiles > 0) out.push({ tx, ty, cover: g.bestCord(tx, ty, reach).trips * 2.2, per: c.per });
+        continue;
+      }
+      if (def.role === 'fan') {
+        const w = g.bestWind(tx, ty, reach).tiles;
+        if (w > 0) out.push({ tx, ty, cover: w, per: c.per });
+        continue;
+      }
       if (g.board.has(tx, ty, T.cold)) less *= 0.5;
       if (def.damageClass === 'digital' && g.board.has(tx, ty, T.badwifi)) less *= 0.6;
       out.push({ tx, ty, cover: c.tiles * less, per: c.per.map((n) => n * less) });
@@ -116,7 +138,7 @@ function ahead(g: Game): Need {
   return { crowd: Math.min(5, 0.9 + (n / Math.max(1, time)) * 0.9), box: Math.max(box / hp, peakBox * 0.7), hidden: Math.max(hidden / hp, peakHidden * 0.8), boss: boss / hp, hp: hp / n };
 }
 
-const EYES = new Set(['zone', 'trap', 'mortar', 'chair', 'smash']);
+const EYES = new Set(['zone', 'trap', 'mortar', 'chair', 'smash', 'cord', 'fan', 'tube']);
 
 /** `blind`: nothing nearby shows the hidden ones yet, so a tower that does is worth a lot more here. */
 function worth(def: TowerDef, s: Stats, cover: number, need: Need, blind = false): number {
@@ -133,12 +155,11 @@ function worth(def: TowerDef, s: Stats, cover: number, need: Need, blind = false
       let mult = 1;
       for (let i = 0; i < Math.min(s.bounce, Math.ceil(crowd)); i++) hits += (mult *= s.bounceMult) * 0.7;
       perHit = (dmg * hits) / s.interval;
-      if (s.ability) perHit += (need.hp * s.ability.hpShare * crowd * 2) / s.ability.every;
       break;
     }
     case 'zone':
       perHit = s.dot * (s.unshared ? crowd * 1.5 : 1) * (1 + s.bleed * 0.3);
-      if (s.hpPulse) perHit += (need.hp * s.hpPulse.share * crowd) / s.hpPulse.every;
+      perHit += (Math.min(s.burst, need.hp) * crowd * s.burstR * s.burstR * 0.5) / s.binSize;
       break;
     case 'trap':
       perHit = (dmg * s.pierce * s.piles * 0.55) / s.interval;
@@ -156,7 +177,31 @@ function worth(def: TowerDef, s: Stats, cover: number, need: Need, blind = false
       cover = 4;
       break;
     case 'pulse':
-      perHit = ((s.stun * 3 + s.vulnerable * 3) * (1 + (s.stunnedTakes - 1) * 0.6)) / s.interval + (1 - s.buffRate) * 6;
+      perHit = ((s.stun * 3 + s.vulnerable * 3) * (1 + (s.stunnedTakes - 1) * 0.6)) / s.interval;
+      if (s.worm) perHit += Math.min(need.hp, s.worm.dps * s.worm.time) * crowd * 0.25;
+      break;
+    case 'type': {
+      const line = s.line * s.interval * 0.65 + s.rest;
+      perHit = (dmg * s.line * Math.min(s.targets, crowd * 1.3) + Math.min(need.hp, s.bell) * crowd * s.bellR * 0.55 * (1 + s.knockback * 0.3)) / line;
+      break;
+    }
+    case 'queue':
+      // One hit each, but they stand still for it.
+      perHit = (dmg * Math.min(s.targets, crowd * 1.5)) / s.interval + s.seats * 0.5 * s.stunnedTakes + s.knockback * 0.5;
+      perHit *= 1 - need.boss;
+      cover = Math.min(cover, 3);
+      break;
+    case 'cord':
+      perHit = (dmg * crowd * (s.party ? 1.5 : 1) * (s.rearm < 1 ? 1.2 : 1)) / 1.6 + s.stunOnHit * 1.2;
+      break;
+    case 'fan':
+      perHit = (1 - s.headwind) * 4 + s.dot * crowd * 1.3 + s.vulnerable * 1.5 + (s.gust ? (s.gust.tiles * 3) / s.gust.every : 0);
+      break;
+    case 'beam':
+      perHit = s.dot * Math.min(s.targets, crowd * 1.2) * (1 + (Math.min(s.heatMax - 1, s.ramp * 3) * (0.5 + s.heatKept * 0.5 + need.boss)) ) * (1 + (s.bossMult - 1) * need.boss) + (s.slowOnHit ? 2 : 0);
+      break;
+    case 'tube':
+      perHit = ((Math.min(need.hp, dmg) + Math.min(20, s.back) * 0.6) * Math.min(s.targets, crowd * 2)) / s.interval;
       break;
     default:
       return 0;
@@ -227,7 +272,8 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
         }
         for (const k of g.shop) {
           const def = TOWERS[k];
-          if (def.role === 'economy' || def.role === 'support') continue;
+          if (def.role === 'economy') continue;
+          if (def.role === 'copy' && !mine.some((t) => canCopy(TOWERS[t.k]) && t.spent > 90)) continue;
           if (def.special && g.copies(k, 0) > 0) continue;
           if (g.copies(k, 0) >= 4) continue;
           let list = spots.get(k);
@@ -244,6 +290,11 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
           if (!s || s.cover <= 0) continue;
           const cost = g.price(k);
           const same = g.copies(k, 0);
+          if (def.role === 'copy') {
+            const o = g.towerAt(s.tx + DIRS[g.neighbour(s.tx, s.ty)][0], s.ty + DIRS[g.neighbour(s.tx, s.ty)][1])!;
+            plans.push({ cost, gain: worth(TOWERS[o.k], g.stats(o), cover(g, o, coverOf), need) * 0.55, buy: () => g.place(k, s.tx, s.ty).ok });
+            continue;
+          }
           plans.push({ cost, gain: worth(def, computeStats(def, [0, 0, 0]), useful(s), need, eyes && dark(s.tx, s.ty)) * (def.base.global ? 0.4 : 1) * (same ? 0.9 : 1.15), buy: () => g.place(k, s.tx, s.ty).ok });
         }
         for (const t of mine) {
@@ -252,6 +303,13 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
             const p = t.tiers[0] < 2 ? 0 : -1;
             if (p < 0 || wavesLeft < 10 || fighting < 4) continue;
             plans.push({ cost: g.upgradePrice(t, p)!, gain: 4 * wavesLeft * 0.1, buy: () => g.upgrade(t.id, p).ok });
+            continue;
+          }
+          if (def.role === 'copy') {
+            const o = g.original(t);
+            const base = o ? worth(TOWERS[o.k], g.stats(o), cover(g, o, coverOf), need) : 0;
+            const step = t.tiers[0] < 4 ? 0 : -1;
+            if (base && step === 0) plans.push({ cost: g.upgradePrice(t, 0)!, gain: base * [0.15, 0.2, 0.35, 0.9][t.tiers[0]], buy: () => g.upgrade(t.id, 0).ok });
             continue;
           }
           const now = worth(def, g.stats(t), cover(g, t, coverOf), need) * (def.base.global ? 0.4 : 1);
@@ -284,6 +342,10 @@ function coverPer(g: Game, t: Tower, memo: Map<string, number[]>): number[] {
   const s = g.stats(t);
   const key = `${t.k},${t.tx},${t.ty},${Math.round(s.range * 10)},${g.s.cleared.length}`;
   let c = memo.get(key);
+  if (c === undefined && (def.role === 'cord' || def.role === 'fan')) {
+    const n = def.role === 'cord' ? g.bestCord(t.tx, t.ty, s.range).trips * 2.2 : Math.max(0, g.bestWind(t.tx, t.ty, s.range).tiles) * (s.allRound ? 1.8 : 1);
+    memo.set(key, (c = g.board.tracks.map((_, i) => (i ? 0 : n))));
+  }
   if (c === undefined) memo.set(key, (c = g.board.cover(t.tx, t.ty, s.range, { sight: needsSight(def), anywhere: s.global }).per));
   return c;
 }
@@ -317,7 +379,7 @@ export const beginner: Bot = {
   act(g, first) {
     // Looks up from the phone every four seconds.
     if (!first && Math.floor(g.time) % 4 !== 0) return;
-    const fighters = g.shop.filter((k) => TOWERS[k].role !== 'economy' && TOWERS[k].role !== 'support');
+    const fighters = g.shop.filter((k) => TOWERS[k].role !== 'economy' && TOWERS[k].role !== 'copy');
     const turn = g.s.towers.length + g.s.totals.upgrades;
     if (g.s.towers.length < 7 && (turn % 3 !== 2 || g.s.towers.length < 2)) {
       const k = fighters[(turn * 3 + (turn >> 1)) % fighters.length];

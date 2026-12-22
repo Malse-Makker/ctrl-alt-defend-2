@@ -39,6 +39,12 @@ export interface Foe {
   bleed: number;
   bleedT: number;
   bleedBy: number;
+  /** The bleeding is a song: it jumps to whoever they walk next to, and may go through boxes. */
+  worm: 0 | 1 | 2;
+  /** The tower whose number they are waiting for. */
+  wait: number;
+  /** How the wind changes their pace. */
+  wind: number;
   /** Visible to every tower: for good, or until this tick. */
   exposed: boolean;
   shownUntil: number;
@@ -80,9 +86,16 @@ export interface Tower {
   rolling: number;
   chair: number;
   knocked: number[];
-  /** The tomato timer: where it lobs. */
+  /** Whom this tower is busy with (waiting, in the light, on the cord), and a number for each: heat, or the tick it is over. */
+  who: number[];
+  when: number[];
+  /** Keys in this line, colleagues in the bin. */
+  count: number;
+  /** The tomato timer: where it lobs. The landline: where the cord ends. */
   ax: number;
   ay: number;
+  /** Somebody chose that place. */
+  aimed: boolean;
   dmg: number;
   kills: number;
   shots: number;
@@ -242,7 +255,7 @@ export type Ev =
   | { t: 'wave'; n: number; of: number; boss: boolean; early: number }
   | { t: 'salary'; n: number }
   | { t: 'spawn'; id: number; k: string }
-  | { t: 'shot'; by: number; foe: number; fx: number; fy: number; x: number; y: number; fly: number; dmg: number; blocked: boolean; dead: boolean; how: 'shot' | 'hop' | 'tack' | 'slam' | 'chair' | 'splat' }
+  | { t: 'shot'; by: number; foe: number; fx: number; fy: number; x: number; y: number; fly: number; dmg: number; blocked: boolean; dead: boolean; how: 'shot' | 'hop' | 'tack' | 'slam' | 'chair' | 'splat' | 'bell' | 'served' | 'trip' | 'land' }
   | { t: 'kill'; id: number; k: string; x: number; y: number; pay: number; after: number }
   | { t: 'leak'; id: number; k: string; focus: number }
   | { t: 'split'; id: number; into: string; n: number }
@@ -253,7 +266,11 @@ export type Ev =
   | { t: 'boxes'; tx: number; ty: number; player: number }
   | { t: 'gift'; from: number; to: number; n: number }
   | { t: 'pulse'; by: number; r: number; stun: boolean }
-  | { t: 'ability'; by: number; r: number; hits: number }
+  | { t: 'burst'; by: number; r: number; hits: number }
+  | { t: 'bell'; by: number; r: number }
+  | { t: 'ticket'; by: number; id: number; n: number }
+  | { t: 'gust'; by: number; hits: number }
+  | { t: 'mailed'; by: number; id: number; fx: number; fy: number; x: number; y: number }
   | { t: 'tacks'; by: number; pile: number }
   | { t: 'smash'; by: number; x: number; y: number; r: number }
   | { t: 'roll'; by: number }

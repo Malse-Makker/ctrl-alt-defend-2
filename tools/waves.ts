@@ -23,6 +23,9 @@ const GAP: Record<string, [number, number]> = {
   birthday: [2.2, 1.6],
 };
 
+/** More people than this in one group is a blur: the rest of the weight makes them heavier. */
+const MOST: Record<string, number> = { chaser: 42, intern: 40, newhire: 32, requester: 24, coldcaller: 24, impersonator: 22, phonecaller: 16 };
+
 /** "intern 3, newhire 2, =oldguard 1": shares of the wave's weight, and people who always come. */
 export function compose(t: Theme, scale: number): string[] {
   const n = t.waves.length;
@@ -42,7 +45,10 @@ export function compose(t: Theme, scale: number): string[] {
       .map((p) => {
         const count = p.fixed ? p.v : Math.max(1, Math.round((Math.max(0, budget) * p.v) / shares / weight(p.who)));
         const g = GAP[p.who] ?? [2, 2];
-        return `${p.who}:${count}@${(g[0] + (g[1] - g[0]) * at).toFixed(2)}`;
+        const most = MOST[p.who] ?? 99;
+        const heavy = count > most ? (count / most).toFixed(1) : '1.0';
+        const n2 = heavy === '1.0' ? count : most;
+        return `${p.who}:${n2}@${((g[0] + (g[1] - g[0]) * at) * (heavy === '1.0' ? 1 : Math.min(1.5, Number(heavy) ** 0.5))).toFixed(2)}${heavy === '1.0' ? '' : `x${heavy}`}`;
       })
       .join(' + ');
   });

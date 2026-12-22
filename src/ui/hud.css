@@ -46,7 +46,7 @@
 .telex img { width: 40px; height: 40px; margin: -7px -2px -3px -4px; }
 
 /* ---- the keyboard */
-.board { --k: clamp(42px, calc((100vw - 380px) / 14.6), 66px); position: absolute; left: 50%; bottom: calc(8px + var(--safe-b)); translate: -50% 0; display: flex; align-items: stretch; gap: 8px; padding: 8px 9px 11px; border-radius: 15px; background: linear-gradient(#e2d8c1, #c8bb9d); box-shadow: 0 2px 0 #ffffff99 inset, 0 -3px 0 #a5987a inset, 0 10px 26px #00000059; }
+.board { --k: clamp(42px, calc((100vw - 380px) / 16.6), 64px); position: absolute; left: 50%; bottom: calc(8px + var(--safe-b)); translate: -50% 0; display: flex; align-items: stretch; gap: 8px; padding: 8px 9px 11px; border-radius: 15px; background: linear-gradient(#e2d8c1, #c8bb9d); box-shadow: 0 2px 0 #ffffff99 inset, 0 -3px 0 #a5987a inset, 0 10px 26px #00000059; }
 .well { display: flex; gap: 3px; padding: 5px; background: #1a201e; border-radius: 9px; box-shadow: 0 2px 6px #000 inset; }
 .tk { width: var(--k); padding: 2px 4px 0; }
 .tk > .cap { position: relative; flex: none; height: calc(var(--k) - 8px); padding: 0; min-height: 0; overflow: visible; }
@@ -112,32 +112,40 @@
 .sell .num { font-size: 20px; }
 
 @media (max-width: 1080px) and (min-width: 700px) and (min-height: 521px) {
-  .board { --k: clamp(36px, calc((100vw - 290px) / 14.6), 60px); gap: 6px; padding-inline: 7px; }
+  .board { --k: clamp(36px, calc((100vw - 290px) / 16.6), 58px); gap: 6px; padding-inline: 7px; }
   .cad .key { width: 40px; } .cad .key > .cap { font-size: 13px; } .cad .key.red { width: 42px; }
   .go { width: 92px; } .go small { display: none; }
 }
 
-/* phone, upright: two rows of seven keys, the rest of the desk above it */
+/* phone, upright: two rows of eight keys, the rest of the desk above it */
 @media (max-width: 699px) and (orientation: portrait) {
   .top { grid-template-columns: auto 1fr auto; gap: 6px; left: 8px; right: 8px; top: calc(8px + var(--safe-t)); }
-  .gauge { width: 78px; height: 42px; } .gauge .name { display: none; } .gauge .val { font-size: 13px; line-height: 11px; }
+  .gauge { width: 62px; height: 42px; } .gauge .name { display: none; } .gauge .val { font-size: 13px; line-height: 11px; }
   .meter { padding: 4px; gap: 2px; border-radius: 10px; }
-  .count { padding: 0 4px; gap: 3px; } .count > svg { width: 20px; height: 20px; }
-  .reel .d { width: 16px; height: 30px; } .reel .d > i { font-size: 23px; line-height: 30px; }
-  .flaps { justify-self: center; padding: 6px 6px; gap: 6px; border-radius: 10px; } .flaps .time, .flaps .word { display: none; }
-  .flap { width: 18px; height: 42px; font-size: 27px; }
+  .count { padding: 0 3px; gap: 2px; } .count > svg { width: 18px; height: 18px; }
+  .reel { gap: 1px; } .reel .d { width: 15px; height: 30px; } .reel .d > i { font-size: 22px; line-height: 30px; }
+  .flaps { justify-self: center; padding: 6px 5px; gap: 4px; border-radius: 10px; } .flaps .time, .flaps .word { display: none; }
+  .flap { width: 16px; height: 42px; font-size: 25px; } .flap.thin { width: 9px; }
   .top .right .key:not(.keep) { display: none; }
   .key.square > .cap { width: 34px; height: 42px; }
-  .board { --k: calc((100vw - 48px) / 7); left: 0; right: 0; bottom: 0; translate: none; border-radius: 15px 15px 0 0; padding: 8px 8px calc(10px + var(--safe-b)); display: grid; grid-template-columns: auto 1fr; gap: 7px; }
-  .well { grid-column: 1 / -1; order: 2; display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 1fr; padding: 4px; gap: 3px; }
-  .tk, .sw { width: auto; } .tk > .cap { height: calc(var(--k) - 14px); } .tk .hk { display: none; }
-  .tk .price { height: 19px; line-height: 19px; }
+  .board { --k: calc((100vw - 51px) / 8); left: 0; right: 0; bottom: 0; translate: none; border-radius: 15px 15px 0 0; padding: 8px 8px calc(10px + var(--safe-b)); display: grid; grid-template-columns: auto 1fr; gap: 7px; }
+  .well { grid-column: 1 / -1; order: 2; display: grid; grid-template-columns: repeat(8, 1fr); grid-auto-rows: 1fr; padding: 4px; gap: 3px; }
+  .tk, .sw { width: auto; min-width: 0; } .tk { padding-inline: 3px; } .tk > .cap { height: calc(var(--k) - 7px); } .tk .hk { display: none; }
+  .tk img { width: calc(var(--k) + 1px); height: calc(var(--k) + 1px); margin: -9px -5px -1px; } .tk .price { height: 19px; font-size: 17px; line-height: 19px; }
   .cad .key { width: 44px; } .cad .key > .cap { min-height: 30px; font-size: 14px; }
   .go { width: auto; } .go > .cap { flex-direction: row; gap: 8px; } .go small { display: none; }
   .flaps { position: static; } .telex { left: 50%; translate: -50% 0; top: 60px; border-radius: 3px; background: var(--paper); }
   .sheet, .sheet.left { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 62%; border-radius: 12px 12px 0 0; padding-bottom: calc(12px + var(--safe-b)); z-index: 5; }
   .path { min-height: 66px; padding: 7px 0; }
   .tip { display: none; }
+}
+
+@media (max-width: 379px) and (orientation: portrait) {
+  .top { gap: 4px; left: 6px; right: 6px; } .gauge { width: 52px; } .count > svg { display: none; } .reel .d { width: 14px; } .key.square > .cap { width: 30px; }
+}
+
+@media (max-width: 760px) and (max-height: 520px) and (orientation: landscape) {
+  .top .right .key:not(.keep) { display: none; }
 }
 
 /* phone, sideways: the keyboard stands on the right */
@@ -150,9 +158,9 @@
   .key.square > .cap { width: 32px; height: 32px; min-height: 0; }
   .telex { left: 50%; translate: -50% 0; top: calc(100% + 3px); height: 34px; font-size: 16px; padding: 2px 9px; background: var(--paper); border-radius: 0 0 3px 3px; } .telex img { width: 32px; height: 32px; margin: -4px -2px -2px -3px; } .telex .who { font-size: 16px; }
   .board { --k: 49px; left: auto; right: 0; top: 0; bottom: 0; translate: none; border-radius: 12px 0 0 12px; padding: 5px calc(5px + var(--safe-r)) 5px 6px; display: block; width: calc(114px + var(--safe-r)); }
-  .well { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; height: 100%; padding: 3px; gap: 2px; }
+  .well { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); height: 100%; padding: 3px; gap: 2px; }
   .tk, .sw { width: auto; } .tk > .cap { height: auto; flex: 1; min-height: 0; } .tk .hk { display: none; }
-  .tk img { height: 44px; width: 44px; margin: -8px -4px; } .tk .price { height: 14px; font-size: 14px; line-height: 14px; }
+  .tk { padding-inline: 3px; } .tk { min-height: 0; } .tk img { height: min(44px, 9.8vh); width: min(44px, 9.8vh); margin: -5px -4px -2px; } .tk .price { height: 14px; font-size: 14px; line-height: 14px; }
   .cad { position: fixed; left: calc(8px + var(--safe-l)); bottom: calc(8px + var(--safe-b)); } .cad .key { width: 40px; } .cad .key > .cap { font-size: 13px; min-height: 30px; } .cad .key.red { width: 42px; }
   .go { position: fixed; right: calc(122px + var(--safe-r)); bottom: calc(8px + var(--safe-b)); width: 104px; } .go > .cap { font-size: 16px; min-height: 40px; } .go small { display: none; }
   .sheet, .sheet.left { left: auto; right: 0; top: 0; bottom: 0; max-height: none; width: 330px; border-radius: 8px 0 0 8px; padding: 9px calc(12px + var(--safe-r)) 9px 12px; z-index: 5; }

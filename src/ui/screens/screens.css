@@ -126,11 +126,12 @@ dl.num2 { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 4px 0; } dl.num
 @media (max-width: 860px) {
   .panel { grid-template-columns: minmax(0, 540px); } .plate2 { border-radius: 10px 10px 0 0; padding: 20px 18px 14px; gap: 14px; } .floors { grid-template-columns: repeat(5, 1fr); gap: 13px 12px; } .flo b { font-size: 22px; } .flo .dots i { width: 5px; height: 5px; } .sign { border-radius: 0 0 10px 10px; min-height: 0; padding: 16px 18px; gap: 11px; } .sign .nr { font-size: 48px; } .sign h2 { font-size: 24px; } .sign header { gap: 12px; padding-bottom: 10px; } .stars i { width: 24px; height: 24px; }
   .spread { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .index { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 62px; overflow: auto hidden; padding: 8px; } .page { padding: 14px 16px; } .top2 { grid-template-columns: 84px 1fr; } .top2 img { width: 84px; height: 84px; }
-  .panel-screen, .paper-screen { place-items: start center; } .book { height: 100%; } .book > header { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+  .panel-screen, .paper-screen { place-items: start center; } .book { height: 100%; } .book > header { gap: 6px; padding: 10px 12px; } .book h1 { font-size: 19px; } .book .tabs button { padding-inline: 8px; }
 }
 @media (max-width: 760px) {
   .meeting { padding: 18px 18px 14px; } .meeting > header { flex-direction: column; align-items: stretch; gap: 12px; padding-bottom: 14px; } .meeting h2 { font-size: 26px; } .door2 { justify-content: space-between; flex-wrap: wrap; } .codekeys .key > .cap { width: 34px; min-height: 40px; font-size: 26px; } .halves { grid-template-columns: 1fr; gap: 16px; } .door2 > .key { flex: 1; }
 }
 @media (max-width: 520px) {
+  .book header .key > .cap { font-size: 0; gap: 0; padding-inline: 11px; }
   .card { padding: 36px 18px 16px; margin-top: 14px; } .card .stars i { width: 32px; height: 32px; } .card h2 { font-size: 25px; } .sums, .who2 { grid-template-columns: 1fr; } .stamp { font-size: 24px; border-width: 3px; padding: 3px 9px 4px; } .nums { grid-template-columns: repeat(6, 1fr); }
 }

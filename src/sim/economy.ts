@@ -21,7 +21,6 @@ export const DAMP_FROM = 5;
 export const DAMP_STEP = 0.04;
 export const DAMP_FLOOR = 0.4;
 /** Tips and franchises together never pay more than this on top. */
-export const TIP_MAX = 3;
 
 /** Closer than this to the middle of the walkway you cannot build. */
 export const WALK_CLEAR = 0.75;

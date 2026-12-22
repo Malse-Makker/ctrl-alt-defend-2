@@ -4,6 +4,13 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
+| 2026-12-22 | De torens opnieuw ontworpen: 16 in plaats van 14, en elke toren doet iets wat geen andere doet. Vijf mailtorens zijn samen één Auto-Reply geworden. Nieuw: Typewriter, Take a Number, Landline, Desk Fan, Overhead Projector, Copier en Internal Mail | mick: "je mag echt ook die dingen reworken". Vijf van de veertien torens deden hetzelfde: een mailtje sturen |
+| 2026-12-22 | Kantoordingen als bediening: het snoer van de Landline leg je zelf over het pad, de Desk Fan en de Copier draai je | Plaatsen is dan een keuze over de vorm van het pad, en niet alleen "zo dicht mogelijk bij" |
+| 2026-12-22 | Hulp aan andere torens zit nu bij de Coffee Machine (koffieronde) en de Copier. De Motivational Poster is weg | Een toren die alleen maar getallen van buren verhoogt, is saai om neer te zetten |
+| 2026-12-22 | De levels worden ook opnieuw ontworpen, elk met een eigen vorm en een eigen ding dat beweegt. Plan staat in `docs/LEVELPLAN.md` | Alle 15 plattegronden bleken bijna dezelfde lussen als in versie 1, de Boardroom zelfs drie keer |
+| 2026-12-22 | Recognition geef je uit in de snoepautomaat: acht dingen in rij A, vier in rij B na de eerste promotie. Ze gelden alleen als je alleen speelt | In een team zou de speler met de meeste perks het voor iedereen makkelijk maken |
+| 2026-12-22 | Promotie: Colleague na verdieping 5 (Endless en rij B), Senior Colleague na 10 (Boss Rush), Specialist na 15. Elke keer 25 Recognition | Er is steeds iets nieuws in zicht, ook na het laatste level |
+| 2026-12-22 | Endless en Boss Rush betalen alleen voor een nieuw record: 1 Recognition per 3 nieuwe golven, 2 per nieuwe baas | Steeds hetzelfde stukje overspelen levert dan niets op |
 | 2026-12-22 | Multiplayer: de server stuurt een logboek ("12 stappen, dan zet speler 2 een toren neer") en elke browser speelt dat na. Elke 3 seconden een controlegetal; klopt het niet, dan komt er een verse kopie | Weinig data, vloeiend beeld, en valsspelen kan niet: de server beslist |
 | 2026-12-22 | In een team praat je met vaste zinnen en een aanwijzer op de vloer, geen vrije tekst | Snel op een telefoon, en vreemden kunnen elkaar niet uitschelden |
 | 2026-12-22 | Verlaat iemand het team, dan gaat zijn Coffee naar de rest en zijn zijn torens van iedereen | Het team kan door zonder dat er dode torens staan |

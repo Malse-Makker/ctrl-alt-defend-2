@@ -31,7 +31,7 @@ def _run(k):
 def puppets(name, table, reach, detail=1.0):
     kit.Model.detail = detail
     p = Pack()
-    # Every model on its own processor core: fourteen towers in the time of the slowest two or three.
+    # Every model on its own processor core: sixteen towers in the time of the slowest two or three.
     global _job
     _job = lambda k: (lambda m: (k, m, ambient(m, rays=40, reach=reach)))(table[k]())
     with multiprocessing.get_context('fork').Pool(min(8, len(table))) as pool:
