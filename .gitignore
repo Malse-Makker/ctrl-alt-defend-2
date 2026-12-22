@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-server/
+shots/
+.env
+*.blend
+*.blend1
+__pycache__/
+.pytest_cache/
+*.log
+.DS_Store
+.claude/settings.local.json
