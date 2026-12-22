@@ -10,3 +10,6 @@ __pycache__/
 *.log
 .DS_Store
 .claude/settings.local.json
+art/blender/levels.json
+deploy/target
+data/

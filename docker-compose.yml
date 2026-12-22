@@ -1,0 +1,28 @@
+# CTRL-ALT-DEFEND 2. A reverse proxy with TLS and WebSockets points at WEB_PORT.
+# The relay's SQLite file lives outside the repo, in DATA_PATH.
+name: ctrl-alt-defend-2
+services:
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+    container_name: cad2-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8092}:80"
+    depends_on:
+      - relay
+
+  relay:
+    build: ./server/relay
+    container_name: cad2-relay
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      RELAY_DB: /data/relay.sqlite3
+    volumes:
+      - ${DATA_PATH:-./data}:/data
