@@ -16,7 +16,7 @@ import { L14 } from './l14';
 import { L15 } from './l15';
 
 /** Floors up to this one are finished. Later ones only show up while developing. */
-export const READY = 11;
+export const READY = 12;
 const dev = (import.meta as { env?: { DEV?: boolean } }).env?.DEV ?? true;
 
 export const LEVELS: Record<number, LevelDef> = Object.fromEntries([L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15].filter((l) => dev || l.id <= READY).map((l) => [l.id, l]));

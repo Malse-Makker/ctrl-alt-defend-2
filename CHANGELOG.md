@@ -2,6 +2,14 @@
 
 What changed for players, newest first.
 
+## [0.13.0] - 2026-12-22
+
+Level 12, HR Room: past the archive, round the interview room, in at your door.
+
+- Towers behind the one-way mirror see out, and nobody sees in.
+- A form from HR: until you sign it, you cannot upgrade.
+- The HR Manager audits the kind of tower you spent the most on.
+
 ## [0.12.0] - 2026-12-22
 
 Level 11, The Merger: two companies on one floor, and nobody has unpacked.
