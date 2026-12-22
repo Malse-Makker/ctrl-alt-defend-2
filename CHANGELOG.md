@@ -2,6 +2,14 @@
 
 What changed for players, newest first.
 
+## [0.15.0] - 2026-12-22
+
+Level 14, Release Night: the lights are off except where somebody is still working.
+
+- Towers in the dark reach less far, so build where a lamp is on.
+- A pizza is worth Coffee and lights its spot for a while.
+- The Project Manager is last. The longer he stays, the faster everyone walks. If you make it, the sun comes up.
+
 ## [0.14.0] - 2026-12-22
 
 Level 13, Server Room: warm at the desks, very cold where the racks are.
