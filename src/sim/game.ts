@@ -304,8 +304,8 @@ export class Game {
   }
 
   /** Is there a car in the way, or is the door closed? */
-  shut(c: Crossing): boolean {
-    const t = this.time - c.first;
+  shut(c: Crossing, now = this.time): boolean {
+    const t = now - c.first;
     return t >= 0 && t % c.every < c.time;
   }
 
@@ -413,6 +413,17 @@ export class Game {
     }
   }
 
+  private stepCrossings(): void {
+    this.level.crossings?.forEach((c, i) => {
+      const on = this.shut(c);
+      if (on !== this.shut(c, this.time - E.DT)) this.emit({ t: 'cross', i, on });
+      // What the car leaves behind.
+      if (!c.fumes || this.shut(c, this.time - c.time / 2) === this.shut(c, this.time - c.time / 2 - E.DT) || !this.shut(c, this.time - c.time / 2)) return;
+      for (const [x, y] of c.at) this.s.clouds.push({ x, y, r: c.fumes.r, reach: c.fumes.reach, life: c.fumes.life });
+      this.stale();
+    });
+  }
+
   /** Lamps that go on when somebody walks under them. */
   private stepLamps(): void {
     const { s, board } = this;
@@ -500,8 +511,6 @@ export class Game {
     const why = this.tileWhy(k, tx, ty);
     if (why) return no(why, cost);
     if (this.towerAt(tx, ty)) return no('You already put something there.', cost);
-    const i = ty * this.board.w + tx;
-    if (this.s.booked.includes(i)) return no('Booked by someone else this wave.', cost);
     if (this.s.stuck && this.s.stuck.tx === tx && this.s.stuck.ty === ty) return no('Someone is on the phone at that desk.', cost);
     if (TOWERS[k].special && this.copies(k, player) >= this.s.rules.specials) return no(this.s.rules.specials > 1 ? `You only get ${this.s.rules.specials} of these.` : 'You only get one of these.', cost);
     if (TOWERS[k].role === 'copy' && this.neighbour(tx, ty) < 0) return no('Put it right next to a tower it can copy.', cost);
@@ -902,7 +911,6 @@ export class Game {
     }
     const groups = this.waves.wave(s.wave);
     s.wave++;
-    this.book();
     const b = this.board;
     const track = this.route(s.wave);
     const { shift, turn } = this.level;
@@ -936,23 +944,13 @@ export class Game {
     }
   }
 
-  /** Hot Desks: a few empty desks are booked for this wave. */
-  private book(): void {
-    const n = this.level.booked ?? 0;
-    if (!n) return;
-    const w = this.board.w;
-    const free = this.board.flex.filter((i) => !this.towerAt(i % w, Math.floor(i / w)));
-    this.s.booked = [];
-    for (let i = 0; i < n && free.length; i++) this.s.booked.push(free.splice(Math.floor(this.random() * free.length) % free.length, 1)[0]);
-    this.emit({ t: 'booked', tiles: [...this.s.booked] });
-  }
-
   step(): void {
     const s = this.s;
     if (s.phase !== 'running') return;
     s.tick++;
     stepHazard(this);
     this.stepRides();
+    this.stepCrossings();
     this.stepLamps();
     if (s.stuck && this.time >= s.stuck.until) s.stuck = null;
     if (s.glow && this.time >= s.glow.until) {
@@ -1058,7 +1056,6 @@ export function freshState(level: LevelDef, o: Options): State {
     spin: 0,
     lamps: [],
     cleared: [],
-    booked: [],
     audit: null,
     cadAt: E.CAD_FIRST,
     zones: null,

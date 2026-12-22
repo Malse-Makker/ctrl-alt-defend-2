@@ -3,7 +3,7 @@ import math
 import random
 from kit import Model, mix
 from towers import cup
-from props import prop, rnd
+from props import PROPS, prop, rnd
 from props2 import plate, exec_chair, fruit, on_counter
 
 
@@ -230,4 +230,128 @@ def turntable():
     return m
 
 
-MOVERS = {'slat': slat, 'dish0': dish(0), 'dish1': dish(1), 'dish2': dish(2), 'turntable': turntable}
+# ------------------------------------------------------------------ the hall with the steps
+@prop
+def terrace(m, w, h, o):
+    """A step round the stage. Centre at (0, cz) of its tiles, from r0 to r1; without r1 it runs to the walls."""
+    cz, r0, r1, y = float(o['cz']), float(o['r0']), float(o['r1']), float(o['h'])
+    c, side = o.get('c', 'tomato_d'), 'walnut'
+    a0 = math.radians(float(o.get('a0', 8)))
+    n = 64
+
+    def edge(a):
+        if r1:
+            return r1
+        # until the wall
+        dx, dz = math.cos(a), math.sin(a)
+        ts = [(w / 2 / abs(dx)) if abs(dx) > 1e-6 else 99, ((h / 2 - cz) / dz) if dz > 1e-6 else 99]
+        return min(ts)
+
+    def p(r, a, yy):
+        return (r * math.cos(a), yy, cz + r * math.sin(a))
+    rows = 3 if r1 else 5
+    for i in range(n):
+        a, b = a0 + (math.pi - 2 * a0) * i / n, a0 + (math.pi - 2 * a0) * (i + 1) / n
+        ra, rb = edge(a), edge(b)
+        for j in range(rows):
+            u, v = j / rows, (j + 1) / rows
+            ia, ib, oa, ob = r0 + (ra - r0) * u, r0 + (rb - r0) * u, r0 + (ra - r0) * v, r0 + (rb - r0) * v
+            m.quad(p(ob, b, y), p(oa, a, y), p(ia, a, y), p(ib, b, y), mix(c, 'ink', 0.05 if (i // 2 + j) % 2 else 0.0), 'fabric')
+        m.quad(p(r0, a, 0), p(r0, b, 0), p(r0, b, y), p(r0, a, y), side, 'wood')
+        if r1:
+            m.quad(p(r1, b, 0), p(r1, a, 0), p(r1, a, y), p(r1, b, y), side, 'wood')
+    for a in (a0, math.pi - a0):
+        r = edge(a)
+        m.quad(p(r0, a, 0), p(r, a, 0), p(r, a, y), p(r0, a, y), side, 'wood', two=True)
+    for r in ([r0, r1] if r1 else [r0]):
+        pts = [p(r, a0 + (math.pi - 2 * a0) * i / 72, y) for i in range(73)]
+        m.tube(pts, 0.03, 'brass', 'metal', seg=6)
+        # little lamps in the riser, so nobody trips on the way out
+        k = int(r * 1.3)
+        for i in range(k):
+            a = a0 + (math.pi - 2 * a0) * (i + 0.5) / k
+            s = -0.02 if r == r0 else 0.02
+            q = p(r + s, a, y * 0.42)
+            m.box(0.12, 0.05, 0.03, at=q, c='g_warm', s='glow', b=0.008, r=(0, 90 - math.degrees(a), 0))
+
+
+@prop
+def fold_seat(m, w, h, o):
+    """One folding seat of the hall, looking along `a`."""
+    c = o.get('c', 'tomato')
+    with m.at(0, 0, 0, r=(0, float(o.get('a', 0)), 0)):
+        for sx in (-0.34, 0.34):
+            m.box(0.07, 0.4, 0.42, at=(sx, 0, 0), c='walnut', s='wood', b=0.02)
+            m.box(0.09, 0.04, 0.46, at=(sx, 0.4, 0), c='brass', s='metal', b=0.012)
+        m.pad(0.56, 0.12, 0.42, at=(0, 0.22, 0.04), c=c, s='fabric', b=0.045, n=2, puff=0.015)
+        m.pad(0.58, 0.54, 0.13, at=(0, 0.26, -0.22), c=c, s='fabric', b=0.05, n=2, puff=0.02, r=(-9, 0, 0))
+        m.box(0.12, 0.05, 0.012, at=(0, 0.66, -0.36), c='brass', s='metal', b=0.004, r=(-9, 0, 0))
+
+
+@prop
+def camera_stand(m, w, h, o):
+    with m.at(0, 0, 0):
+        for a in (30, 150, 270):
+            x, z = math.cos(math.radians(a)), math.sin(math.radians(a))
+            m.tube([(x * 0.3, 0, z * 0.3), (0, 0.82, 0)], 0.018, 'ink', 'metal', seg=6)
+        m.pad(0.24, 0.24, 0.46, at=(0, 0.84, 0), c='soot', b=0.03, n=2)
+        m.cyl(0.08, 0.16, at=(0, 0.96, -0.22), c='ink', s='metal', seg=16, r=(-90, 0, 0))
+        m.cyl(0.06, 0.02, at=(0, 0.96, -0.38), c='sky_d', s='gloss', seg=16, r=(-90, 0, 0))
+        m.ball(0.02, at=(0.09, 1.09, 0.2), c='g_red', s='glow', seg=8, rings=5)
+
+
+# ------------------------------------------------------------------ the car park
+@prop
+def roundabout(m, w, h, o):
+    """A kerb, gravel and a ring of arrows: the greenest place two floors down."""
+    m.lathe([(0, 0), (2.32, 0), (2.32, 0.1), (2.26, 0.16), (2.08, 0.16), (2.08, 0.15), (0, 0.15)], c='chalk', s='matte', seg=56)
+    for i in range(28):
+        a = i * 360 / 28
+        if i % 2:
+            with m.at(0, 0, 0, r=(0, a, 0)):
+                m.box(0.5, 0.115, 0.03, at=(0, 0.02, 2.31), c='tomato', s='matte', b=0.004)
+    m.cyl(2.06, 0.012, at=(0, 0.152, 0), c='pine', s='fabric', seg=48)
+    for i in range(3):
+        with m.at(0, 0.166, 0, r=(0, i * 120 + 20, 0)):
+            m.box(0.2, 0.006, 0.9, at=(1.72, 0, 0.1), c='leaf_l', s='fabric', b=0.002, r=(0, -8, 0))
+            m.slab([(1.56, -0.42), (2.0, -0.42), (1.8, -0.8)], 0.006, c='leaf_l', s='fabric')
+
+
+def signal():
+    """A traffic light for people. The game lights it."""
+    m = Model('signal')
+    m.cyl(0.13, 0.05, c='ink', s='metal', seg=16)
+    m.cyl(0.035, 1.0, c='mustard', s='gloss', seg=10)
+    m.pad(0.24, 0.5, 0.18, at=(0, 0.96, 0), c='ink', b=0.05, n=2)
+    for y, c in ((1.31, 'tomato_d'), (1.1, 'pine')):
+        m.cyl(0.08, 0.03, at=(0, y, 0.085), c=c, s='gloss', seg=16, r=(90, 0, 0))
+        m.box(0.2, 0.02, 0.12, at=(0, y + 0.08, 0.12), c='ink', b=0.006)
+    return m
+
+
+def drives(c, k):
+    def make():
+        m = Model('car')
+        PROPS['car'](m, 2, 3, dict(c=c, k=k))
+        return m
+    return make
+
+
+# ------------------------------------------------------------------ walls that come out of the floor
+def partition():
+    """Cork on one side, felt on the other, brass at the edges. Comes up through a slot."""
+    m = Model('partition')
+    m.box(0.98, 0.84, 0.09, at=(0, 0.02, 0), c='petrol', s='fabric', b=0.02)
+    m.box(0.86, 0.6, 0.1, at=(0, 0.16, 0), c='cork', s='paper', b=0.008)
+    m.box(1.02, 0.05, 0.12, at=(0, 0.85, 0), c='brass', s='metal', b=0.015)
+    for sx in (-1, 1):
+        m.box(0.05, 0.88, 0.12, at=(sx * 0.49, 0, 0), c='brass', s='metal', b=0.012)
+    for sz in (-1, 1):
+        for x, y, c, r in ((-0.26, 0.42, 'chalk', 4), (0.02, 0.5, 'mustard', -6), (0.28, 0.36, 'pink', 5), (0.05, 0.24, 'chalk', 2)):
+            m.box(0.18, 0.15, 0.004, at=(x, y, sz * 0.053), c=c, s='paper', b=0.001, r=(0, 0, r))
+            m.ball(0.014, at=(x, y + 0.13, sz * 0.058), c='tomato', seg=6, rings=4)
+    return m
+
+
+MOVERS = {'slat': slat, 'dish0': dish(0), 'dish1': dish(1), 'dish2': dish(2), 'turntable': turntable, 'signal': signal, 'partition': partition,
+          'car0': drives('tomato', 'saloon'), 'car1': drives('mustard', 'small'), 'car2': drives('sky', 'estate')}

@@ -1,39 +1,51 @@
 import type { Decor, LevelDef, Zone } from '../level-types';
-import { flat, put } from './put';
+import { arc, flat, put } from './put';
 
 const bay = (x: number, y: number): Zone => ({ kind: 'bay', x, y, w: 2, h: 3 });
 const car = (x: number, y: number, c: string, k = 'saloon', up = false): Decor => put('car', x, y, 2, 3, up ? 2 : 0, { c, k });
+/** The middle of the roundabout. */
+const [RX, RY] = [18.5, 7.5];
 
-/** The Car Park. Two floors down, three rows of cars, and everybody is late. */
+/** The Car Park. Across the lane, round the roundabout, and back across the lane. */
 export const L7: LevelDef = {
   id: 7,
   name: 'The Car Park',
   block: 'medior',
   tag: 'Two floors down and no signal',
-  rule: 'You can only build in an empty bay. Towers in exhaust fumes reach less far.',
+  rule: 'You can only build in an empty bay or on the roundabout. When the lights go red everybody waits, and the cars leave fumes in which towers reach less far.',
   w: 24,
   h: 15,
-  paths: [
-    [
-      [-1.4, 1.5],
-      [21.5, 1.5],
-      [21.5, 6.5],
-      [2.5, 6.5],
-      [2.5, 11.5],
-      [19.4, 11.5],
-    ],
-  ],
-  sideDoor: [
-    [-1.4, 11.5],
-    [19.4, 11.5],
-  ],
-  desk: [19, 11],
+  paths: [[[-1.4, 4.5], [RX, 4.5], ...arc(RX, RY, 3, -70, 70, 7), [RX, 10.5], [3.6, 10.5]]],
+  sideDoor: [[25.4, 7.5], [21.6, 7.5], ...arc(RX, RY, 3, 20, 70, 3), [RX, 10.5], [3.6, 10.5]],
+  desk: [2, 10],
+  deskTurn: 2,
   onlyIn: 'bay',
-  hazard: { kind: 'smoke', first: 40, every: 45, time: 14, clouds: 2, r: 2.4, reach: 0.55 },
+  crossings: [
+    {
+      kind: 'car',
+      at: [
+        [11, 4.5],
+        [11, 10.5],
+      ],
+      first: 16,
+      every: 18,
+      time: 5,
+      from: [11, -3],
+      to: [11, 18],
+      fumes: { r: 2.7, reach: 0.55, life: 8 },
+      lights: [
+        [9.6, 3.5],
+        [12.4, 3.5],
+        [9.6, 9.5],
+        [12.4, 9.5],
+      ],
+    },
+  ],
   zones: [
-    ...[0, 2, 4, 6, 8, 10, 12, 14, 16, 18].map((x) => bay(x, 3)),
-    ...[4, 6, 8, 10, 12, 14, 16, 18].map((x) => bay(x, 8)),
-    ...[0, 2, 4, 6, 8, 10, 12, 14, 16].map((x) => bay(x, 12)),
+    ...[2, 4, 6, 8, 12, 14, 16, 18, 20].map((x) => bay(x, 1)),
+    ...[2, 4, 6, 8, 12, 14].map((x) => bay(x, 6)),
+    ...[4, 6, 8, 12, 14, 16, 18, 20].map((x) => bay(x, 12)),
+    { kind: 'bay', x: 17, y: 6, w: 3, h: 3, top: 0.16 },
   ],
   look: {
     floor: { kind: 'concrete', a: '#8b8a80', b: '#6f7068', c: '#5b5d57', gloss: 0.45 },
@@ -41,54 +53,49 @@ export const L7: LevelDef = {
     wall: { a: '#a5a498', b: '#d1902a', trim: '#48534f' },
     windows: [],
     doors: [
-      { side: 'w', at: 1.5, w: 1.9, kind: 'open' },
-      { side: 'w', at: 11.5, w: 1.6, kind: 'boss' },
+      { side: 'w', at: 4.5, w: 1.9, kind: 'open' },
+      { side: 'n', at: 11, w: 2.4, kind: 'open' },
+      { side: 's', at: 11, w: 2.4, kind: 'open' },
+      { side: 'e', at: 7.5, w: 1.6, kind: 'boss' },
     ],
     day: [8, 18.5],
     lamps: 1,
     indoor: true,
   },
   decor: [
-    flat('tube_light', 2, 0, 20, 1),
-    flat('wall_word', 5, 0, 6, 1, { text: 'LEVEL -2', size: 0.62, y: 0.85, c: 'petrol' }),
-    flat('wall_word', 14, 0, 5, 1, { text: 'NO SIGNAL', size: 0.5, y: 0.9, c: 'tomato' }),
-    put('ticket_machine', 1, 2),
-    put('lamp_post', 7, 2),
-    put('lamp_post', 15, 2),
-    put('cone', 11, 2),
-    // First row.
-    car(0, 3, 'mustard'),
-    put('van', 4, 3, 2, 3, 0, { c: 'chalk', stripe: 'tomato', text: 'FIXIT' }),
-    car(8, 3, 'petrol', 'estate'),
-    car(10, 3, 'tomato', 'small', true),
-    car(14, 3, 'sky', 'saloon'),
-    car(18, 3, 'mint', 'small'),
-    put('pillar_park', 20, 3),
+    flat('tube_light', 1, 0, 9, 1),
+    flat('tube_light', 13, 0, 10, 1),
+    flat('wall_word', 3, 0, 6, 1, { text: 'LEVEL -2', size: 0.62, y: 0.85, c: 'petrol' }),
+    flat('wall_word', 14, 0, 6, 1, { text: 'NO SIGNAL', size: 0.5, y: 0.9, c: 'tomato' }),
+    flat('roundabout', 16, 5, 5, 5),
+    put('lamp_post', 18, 7),
+    // Against the back wall.
+    car(2, 1, 'mustard'),
+    put('van', 6, 1, 2, 3, 0, { c: 'chalk', stripe: 'tomato', text: 'FIXIT' }),
+    car(12, 1, 'petrol', 'estate'),
+    car(16, 1, 'tomato', 'small', true),
+    car(20, 1, 'mint', 'small'),
+    put('ticket_machine', 0, 2),
+    put('pillar_park', 0, 0),
+    put('pillar_park', 23, 0),
     put('stairwell', 22, 3, 2, 2),
-    put('bike_rack', 22, 0, 2, 1),
-    // Second row.
-    put('lamp_post', 9, 7),
-    put('lamp_post', 17, 7),
-    put('cone', 13, 7),
-    car(4, 8, 'tomato', 'sport', true),
-    car(8, 8, 'bone', 'saloon', true),
-    put('van', 12, 8, 2, 3, 2, { c: 'mustard', stripe: 'petrol', text: 'CLEAN' }),
-    car(16, 8, 'navy', 'estate', true),
-    put('pillar_park', 20, 8, 1, 1, 0, { t: 'B2' }),
-    put('scooter', 22, 8),
-    put('scooter', 23, 8, 1, 1, 0, { c: 'tomato' }),
-    put('pallet', 0, 7),
-    put('pallet', 0, 8),
-    put('pillar_park', 0, 10, 1, 1, 0, { t: 'B2' }),
-    // Third row, with your own car at the end.
-    car(2, 12, 'petrol', 'small'),
+    // Between the two walkways.
+    car(4, 6, 'tomato', 'sport', true),
+    car(12, 6, 'bone', 'saloon', true),
+    put('pillar_park', 0, 7, 1, 1, 0, { t: 'B2' }),
+    put('pallet', 1, 7),
+    put('scooter', 0, 5),
+    put('cone', 9, 9),
+    put('cone', 12, 9),
+    // Along the front, with your own car at the end.
     car(6, 12, 'chalk', 'estate'),
-    car(8, 12, 'orange', 'sport'),
-    car(12, 12, 'mustard', 'small', true),
-    put('pillar_park', 18, 12, 1, 1, 0, { t: 'B2' }),
-    car(22, 12, 'tomato', 'small'),
-    put('plant_snake', 21, 14),
-    put('pallet', 23, 10),
+    car(12, 12, 'orange', 'sport'),
+    put('van', 16, 12, 2, 3, 2, { c: 'mustard', stripe: 'petrol', text: 'CLEAN' }),
+    car(20, 12, 'navy', 'estate', true),
+    car(0, 12, 'petrol', 'small'),
+    put('pillar_park', 23, 14, 1, 1, 0, { t: 'B2' }),
+    put('bike_rack', 22, 10, 2, 1),
+    put('plant_snake', 0, 9),
   ],
   pay: 0.6,
   waves: [

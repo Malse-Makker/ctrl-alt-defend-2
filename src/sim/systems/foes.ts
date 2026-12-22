@@ -10,8 +10,8 @@ import { damage, killed, sing } from './towers';
 
 /** How far in front of a barrier people stop. */
 const BAR_GAP = 0.3;
-/** And in front of a car or a closed door. */
-const CROSS_GAP = 0.85;
+/** And in front of a lane with cars, or a closed door. */
+const CROSS_GAP = { car: 1.35, door: 0.7 };
 /** Close enough to catch somebody's song. */
 const HUM_R = 0.8;
 const at = { x: 0, y: 0, dx: 1, dy: 0 };
@@ -188,7 +188,7 @@ export function stepFoes(g: Game): void {
     }
     for (const c of g.board.crossings) {
       if (c.track !== f.track || !g.shut(c.def)) continue;
-      const stop = c.d - CROSS_GAP;
+      const stop = c.d - CROSS_GAP[c.def.kind];
       if (f.d <= stop + 1e-6 && next > stop) next = Math.max(f.d, stop);
     }
     for (const b of g.s.bars) {

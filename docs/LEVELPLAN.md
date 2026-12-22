@@ -7,12 +7,12 @@ plaatje zonder tekst herkent, en als je er anders bouwt dan op de vorige.
 |---|---|---|---|
 | 1 | Reception | Poortjes waar iedereen even stilstaat | blijft |
 | 2 | Coffee Corner | Rondje om een eiland. Bij de bar pakt iedereen koffie en loopt daarna sneller | klaar (0.20) |
-| 3 | Presentation Room | Collegezaal met treden: hoger staan is verder kijken. De projector blijft | te doen |
+| 3 | Presentation Room | Collegezaal met treden: hoger staan is verder kijken. De projector blijft | klaar (0.21) |
 | 4 | Canteen | Twee keukens met een lopende band eromheen: torens op de band gaan rond. Lunchdrukte blijft | klaar (0.20) |
 | 5 | Boardroom | De tafel in het midden is bouwgrond en draait na elke golf een kwartslag | klaar (0.20) |
 | 6 | Work From Home | Slechte wifi en muren | blijft |
-| 7 | The Car Park | Hellingbaan, en auto's die het pad oversteken zodat mensen zich ophopen | te doen |
-| 8 | Hot Desks | De wanden verhuizen: om de paar golven loopt de route anders | te doen |
+| 7 | The Car Park | Rotonde als bouwgrond, en auto's die het pad oversteken zodat mensen zich ophopen | klaar (0.21) |
+| 8 | Hot Desks | De wanden verhuizen: om de drie golven loopt de route anders | klaar (0.21) |
 | 9 | The Paternoster | Mensen stappen in de lift en komen ergens anders weer uit (was Town Hall) | te doen |
 | 10 | The Mail Room | Banden met de loop mee en ertegenin (was Boardroom II) | te doen |
 | 11 | The Merger | Tapijt en hout blijven, nieuwe plattegrond | te doen |

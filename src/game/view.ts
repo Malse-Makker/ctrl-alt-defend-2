@@ -104,6 +104,7 @@ export class RoundView {
   private gate = 0;
   private doors: number[] = [];
   private closed = 0;
+  private readonly risen: number[] = [];
   private blinds: { x: number; z: number; turn: number }[] = [];
   private boxes: number[] = [];
   private door = 0;
@@ -242,6 +243,12 @@ export class RoundView {
         this.gate = 1;
         sound.play('gate', { pan: this.pan(e.x, e.y), vary: 0.02 });
         fx.bit('glow', e.x, 0.75, e.y + 0.4, { life: 0.4, s0: 0.5, s1: 0.8, c: C.screen, add: 1, a: 0.8 });
+        break;
+      case 'moved':
+        sound.play('rumble');
+        break;
+      case 'cross':
+        if (g.level.crossings![e.i].kind === 'car') sound.play(e.on ? 'horn' : 'gate', { pan: this.pan(...(g.level.crossings![e.i].at[0].slice(0, 2) as [number, number])), vol: 0.6 });
         break;
       case 'turned':
         this.stage.addShake(0.1);
@@ -971,11 +978,6 @@ export class RoundView {
       }
     }
     if (g.s.glow) fx.now('glow', g.s.glow.x, 0.4, g.s.glow.y, g.s.glow.r * 2, C.mustard, 0.35, { add: 1 });
-    for (const i of g.s.booked) {
-      const x = (i % g.board.w) + 0.5;
-      const z = Math.floor(i / g.board.w) + 0.5;
-      fx.now('cross', x, g.board.tops[i] + 0.03, z, 0.5, C.tomato, 0.75, { flat: true });
-    }
   }
 
   /** How far behind the table still is, in quarter turns. */
@@ -985,8 +987,70 @@ export class RoundView {
     return Math.atan2(-(p.y - t.y - t.n / 2), p.x - t.x - t.n / 2) / (Math.PI / 2);
   }
 
+  /** Cars that cross the walkway, and the lights that hold people back. */
+  private traffic(dt: number): void {
+    const { g, pup, fx } = this;
+    for (const c of g.level.crossings ?? []) {
+      const t = (g.time - c.first) % c.every;
+      const shut = g.shut(c);
+      for (const [x, y] of c.lights ?? []) {
+        pup.add('movers/signal', { x, y: 0, z: y, turn: 0 });
+        // Amber does not exist here: the last second of green blinks.
+        const soon = !shut && g.s.phase === 'running' && ((c.first - g.time + 1e4 * c.every) % c.every) < 1.5;
+        if (shut) fx.now('glow', x, 1.35, y + 0.12, 0.62, C.tomato, 1, { add: 1, near: 0.15 });
+        else if (!soon || Math.sin(this.time * 20) > 0) fx.now('glow', x, 1.14, y + 0.12, 0.5, C.leaf, 0.95, { add: 1, near: 0.15 });
+      }
+      if (!shut || !c.from || !c.to) continue;
+      const [[ax, ay], [bx, by]] = [c.from, c.to];
+      const long = Math.hypot(bx - ax, by - ay);
+      const [ux, uy] = [(bx - ax) / long, (by - ay) / long];
+      const run = Math.floor((g.time - c.first) / c.every);
+      const n = Math.max(1, Math.floor(c.time / 2.2));
+      const speed = long / (c.time - 0.8 - (n - 1) * 1.7);
+      for (let i = 0; i < n; i++) {
+        const d = (t - 0.7 - i * 1.7) * speed;
+        if (d < 0 || d > long) continue;
+        const [x, z] = [ax + ux * d, ay + uy * d];
+        const hop = 0.012 * Math.sin(this.time * 31 + i);
+        pup.add(`movers/car${(run * 2 + i) % 3}`, { x, y: hop, z, turn: Math.atan2(ux, uy) });
+        fx.now('blob', x, 0.014, z, 2.9, C.ink, 0.5, { flat: true });
+        for (const s of [-0.44, 0.44]) {
+          fx.now('glow', x + ux * 1.35 - uy * s, 0.42, z + uy * 1.35 + ux * s, 0.5, C.cream, 0.9, { add: 1 });
+          fx.now('glow', x + ux * 2.6 - uy * s, 0.03, z + uy * 2.6 + ux * s, 2.2, C.mustard, 0.3, { flat: true, add: 1 });
+        }
+        if (Math.random() < dt * 26) fx.bit('puff', x - ux * 1.4, 0.2, z - uy * 1.4, { life: 1.5, s0: 0.25, s1: 1.1, vy: 0.35, vx: (Math.random() - 0.5) * 0.6, c: C.grey, a: 0.45, drag: 1 });
+      }
+    }
+  }
+
+  /** Walls that come out of the floor, and arrows along the way people take now. */
+  private walls(dt: number): void {
+    const { g, pup, fx } = this;
+    const { shift } = g.level;
+    if (!shift) return;
+    const now = g.route(Math.max(1, g.s.wave));
+    shift.walls.forEach((w, i) => {
+      // Not while somebody still walks there.
+      const busy = g.s.foes.some((f) => !w.up.includes(f.track) && Math.hypot(f.x - w.x, f.y - w.y) < 1.1);
+      const want = w.up.includes(now) && !busy ? 1 : 0;
+      const k = (this.risen[i] ??= want);
+      this.risen[i] = Math.max(0, Math.min(1, k + Math.sign(want - k) * Math.min(Math.abs(want - k), dt * 1.8)));
+      const up = this.risen[i] * this.risen[i] * (3 - 2 * this.risen[i]);
+      const t = w.t ?? 0;
+      if (up > 0.01) pup.add('movers/partition', { x: w.x, y: (up - 1) * 0.92, z: w.y, turn: (-t * Math.PI) / 2 });
+      if (k > 0 && k < 1 && Math.random() < dt * 12) fx.bit('puff', w.x + (Math.random() - 0.5) * (t ? 0.2 : 1), 0.06, w.y + (Math.random() - 0.5) * (t ? 1 : 0.2), { life: 0.5, s0: 0.14, s1: 0.4, vy: 0.3, c: C.cream, a: 0.5 });
+    });
+    // Before the walls move the arrows already show the new way.
+    const soon = g.s.wave > 0 && g.s.timer < 5 ? g.route(g.s.wave + 1) : now;
+    const track = g.board.tracks[soon];
+    for (let d = 1.5 + ((this.time * 1.2) % 1.6); d < track.len - 0.6; d += 1.6) {
+      const p = trackAt(track, d, this.at);
+      if (g.onFloor(p)) fx.now('arrow', p.x, 0.028, p.y, 0.4, soon === now ? C.white : C.tomato, 0.75, { flat: true, rot: Math.atan2(p.dy, p.dx) });
+    }
+  }
+
   /** The parts of the floor that move: belts, the table, trays going round. */
-  private moving(): void {
+  private moving(dt: number): void {
     const { g, pup, fx } = this;
     const { turn, belts } = g.level;
     const { w } = g.board;
@@ -1019,6 +1083,8 @@ export class RoundView {
         if (j % 2 === 0 && own(j, 5) < 0.55 && !g.towerAt(near % w, Math.floor(near / w))) pup.add(`movers/dish${Math.floor(own(j, 6) * 3)}`, { x, y: top - 0.03, z, turn: turn + own(j, 7) - 0.5 });
       }
     }
+    this.traffic(dt);
+    this.walls(dt);
     for (const b of belts ?? []) {
       const [dx, dy] = DIRS[b.to];
       const long = dx ? b.w : b.h;
@@ -1036,7 +1102,7 @@ export class RoundView {
 
   private floor(dt: number): void {
     const { g, pup } = this;
-    this.moving();
+    this.moving(dt);
     this.gate = Math.max(0, this.gate - dt * 2.2);
     this.door += dt * 0.7;
     for (const m of g.level.movers ?? []) pup.add(`movers/${m.m}`, { x: m.x, y: 0, z: m.y, turn: ((m.t ?? 0) * -Math.PI) / 2, spin: this.door, open: Math.min(1, this.gate * 1.6) });

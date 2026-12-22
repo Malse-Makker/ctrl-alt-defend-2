@@ -644,6 +644,9 @@ export class Round {
         case 'hazard':
           this.hazard(e.kind, e.on);
           break;
+        case 'moved':
+          this.notes.announce('Facilities moved the walls', 'Follow the arrows: everybody takes the other way round.', { sec: 3.2 });
+          break;
         case 'solved':
           if (e.player === this.me) this.endChore();
           break;

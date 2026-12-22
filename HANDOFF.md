@@ -8,7 +8,12 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-22.
   `docs/VOOR-MICK.md` heeft gedaan.
 - **Klaar**: 15 levels met mini-games en bazen, 16 torens (opnieuw ontworpen in 0.19), alle collega's, titel, lift,
   resultaat, handboek, bewaren, geluid, teams, perks, promotie, Endless, Boss Rush, Ctrl+Alt+Del.
-- **Bezig met**: de levels opnieuw ontwerpen. Plan en stand per vloer: `docs/LEVELPLAN.md`.
+- **Bezig met**: de levels opnieuw ontwerpen. Plan en stand per vloer: `docs/LEVELPLAN.md`. Vloer 2, 3, 4, 5, 7 en 8 zijn
+  klaar. Nu aan de beurt: 9, 10 en 11, daarna 12, 14 en 15.
+- **Nog zonder beeld**: mensen in de lift (`legs()` staat al in `floor.ts`, nog niet in `path_tiles` van
+  `art/blender/levels.py`), deuren (`crossings` met `kind: 'door'`), lampen met een bewegingsmelder, een gebakken band.
+- **Balans**: de nieuwe vloeren hebben nog de oude golven. De bot `beginner` verliest op 3, 4, 5, 7 en 8; `solid` haalt
+  vloer 7 maar 1 van de 3 keer.
 
 ## Waar staat wat
 

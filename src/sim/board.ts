@@ -103,7 +103,10 @@ export class Board {
       this.mark(d.x, d.y, d.w, d.h, f);
       if (d.top !== undefined) this.each(d.x, d.y, d.w, d.h, (i) => (this.tops[i] = d.top!));
     }
-    for (const z of level.zones ?? []) this.mark(z.x, z.y, z.w, z.h, T[z.kind]);
+    for (const z of level.zones ?? []) {
+      this.mark(z.x, z.y, z.w, z.h, T[z.kind]);
+      if (z.top) this.each(z.x, z.y, z.w, z.h, (i) => (this.tops[i] = z.top!));
+    }
     // Your desk, and the chair behind it.
     this.mark(level.desk[0], level.desk[1], 1, 1, T.block);
     const [cx, cy] = [[1, 0], [0, 1], [-1, 0], [0, -1]][level.deskTurn ?? 0];
@@ -136,10 +139,12 @@ export class Board {
       );
     }
     for (const def of level.crossings ?? []) {
-      this.tracks.forEach((t, track) => {
-        const near = this.nearest(t, def.at[0], def.at[1]);
-        if (near.gap < 0.4) this.crossings.push({ track, d: near.d, def });
-      });
+      for (const [x, y] of def.at) {
+        this.tracks.forEach((t, track) => {
+          const near = this.nearest(t, x, y);
+          if (near.gap < 0.4) this.crossings.push({ track, d: near.d, def });
+        });
+      }
     }
     for (const c of level.carousels ?? []) {
       const ring: number[] = [];

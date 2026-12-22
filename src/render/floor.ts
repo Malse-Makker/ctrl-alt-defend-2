@@ -2,6 +2,7 @@
 // polished each spot is, so a carpet never mirrors the windows.
 import * as THREE from 'three';
 import type { FloorLook, LevelDef, Pt } from '../sim/data/level-types';
+import { legs } from '../sim/path';
 
 function rng(seed: number): () => number {
   let s = seed >>> 0;
@@ -189,7 +190,7 @@ export function drawFloor(L: LevelDef, px: number): THREE.CanvasTexture {
 
   // The walkway. Same line three times: shadow, edge, runner.
   const walk = L.look.path;
-  const all = [...L.paths, ...(L.sideDoor ? [L.sideDoor] : [])];
+  const all = [...L.paths, ...(L.sideDoor ? [L.sideDoor] : [])].flatMap(legs);
   c.lineCap = 'butt';
   c.lineJoin = 'round';
   const stroke = (w: number, style: string, r = 0.5): void => {
@@ -259,6 +260,31 @@ export function drawFloor(L: LevelDef, px: number): THREE.CanvasTexture {
     });
   }
   c.globalAlpha = 1;
+
+  // Where cars cross: their lane, and stripes to walk on.
+  for (const x of L.crossings ?? []) {
+    if (x.kind !== 'car') continue;
+    const [[ax, ay], [bx, by]] = [x.from!, x.to!];
+    const n = Math.hypot(bx - ax, by - ay);
+    const [ux, uy] = [(bx - ax) / n, (by - ay) / n];
+    c.strokeStyle = 'rgba(246,240,225,0.7)';
+    c.lineWidth = px * 0.06;
+    c.setLineDash([px * 0.5, px * 0.4]);
+    for (const s of [-1, 1]) line(c, (ax - uy * s) * px, (ay + ux * s) * px, (bx - uy * s) * px, (by + ux * s) * px);
+    c.setLineDash([]);
+    for (const [cx, cy] of x.at) {
+      c.save();
+      c.translate(cx * px, cy * px);
+      c.rotate(Math.atan2(uy, ux));
+      c.fillStyle = walk.a;
+      c.fillRect(-px * 0.5, -px * 1.05, px, px * 2.1);
+      c.fillStyle = '#f3ecda';
+      for (let k = 0; k < 5; k++) c.fillRect(-px * 0.46, (-0.98 + k * 0.42) * px, px * 0.92, px * 0.24);
+      // stop lines for the cars
+      c.fillRect(-px * 0.95, -px * 0.95, px * 0.13, px * 1.9);
+      c.restore();
+    }
+  }
 
   // Polish goes into alpha: the walkway is matte, the rest as the look says.
   const img = c.getImageData(0, 0, W, H);

@@ -130,7 +130,7 @@ def build_room(L):
         pw, ph = (d['h'], d['w']) if t % 2 else (d['w'], d['h'])
         if d['p'] in ('glass_wall',):
             pw, ph = d['w'], d['h']
-        with m.at(d['x'] + d['w'] / 2, 0, d['y'] + d['h'] / 2, r=(0, -90 * t, 0)):
+        with m.at(d['x'] + d['w'] / 2, float(o.get('up', 0)), d['y'] + d['h'] / 2, r=(0, -90 * t, 0)):
             f(m, pw, ph, o)
     out['room'] = m
     # the plinth the room stands on, like an architect's model, with its brass plate

@@ -246,7 +246,7 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
       if (g.s.focus < focus) calm = g.time + 20;
       focus = g.s.focus;
       const saves = o.saves && g.time > calm && g.s.towers.length > 1;
-      const layout = `${g.s.towers.length},${g.s.cleared.length},${g.s.booked.join()}`;
+      const layout = `${g.s.towers.length},${g.s.cleared.length},${g.route(Math.max(1, g.s.wave))}`;
       if (layout !== seen) {
         spots = new Map();
         seen = layout;

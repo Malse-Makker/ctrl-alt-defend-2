@@ -249,7 +249,6 @@ export interface State {
   /** Per motion lamp: the second it goes out. */
   lamps: number[];
   cleared: number[];
-  booked: number[];
   audit: { k: string; until: number } | null;
   /** Ctrl+Alt+Del works again at this second. */
   cadAt: number;
@@ -272,6 +271,7 @@ export type Ev =
   | { t: 'gate'; id: number; x: number; y: number; cup: boolean }
   | { t: 'turned'; n: number }
   | { t: 'moved'; route: number }
+  | { t: 'cross'; i: number; on: boolean }
   | { t: 'lamp'; i: number; on: boolean }
   | { t: 'coffee'; by: number; n: number; pot: boolean }
   | { t: 'claim'; by: number; n: number }
@@ -298,7 +298,6 @@ export type Ev =
   | { t: 'audit'; k: string }
   | { t: 'collapse'; id: number }
   | { t: 'heal'; id: number; r: number; n: number }
-  | { t: 'booked'; tiles: number[] }
   | { t: 'warn'; kind: HazardDef['kind']; at: number }
   | { t: 'hazard'; kind: HazardDef['kind']; on: boolean; until: number }
   | { t: 'solved'; player: number; n: number }

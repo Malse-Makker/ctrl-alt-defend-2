@@ -2,6 +2,14 @@
 
 What changed for players, newest first.
 
+## [0.21.0] - 2026-12-22
+
+Three more floors are redrawn from scratch.
+
+- Presentation Room: a lecture hall round the stage. Towers on the steps see further.
+- The Car Park: cars cross the walkway. People wait for the red light, and the cars leave fumes in which towers reach less far. You can build on the roundabout.
+- Hot Desks: every third wave the walls move and everybody takes the other way round. Desks are no longer booked.
+
 ## [0.20.0] - 2026-12-22
 
 The first three floors are redrawn from scratch, and each of them does something.

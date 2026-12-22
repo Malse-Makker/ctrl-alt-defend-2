@@ -116,10 +116,10 @@ describe('the belt that goes round', () => {
 
 describe('things in the way', () => {
   it('people wait for a car', () => {
-    const g = game({ crossings: [{ at: [10, 4.5], first: 0, every: 100, time: 6, kind: 'car' }] });
+    const g = game({ crossings: [{ at: [[10, 4.5]], first: 0, every: 100, time: 6, kind: 'car' }] });
     const f = put(g, 'chaser', 7);
     wait(g, 5);
-    expect(f.x).toBeCloseTo(9.15, 1);
+    expect(f.x).toBeCloseTo(8.65, 1);
     wait(g, 3);
     expect(f.x).toBeGreaterThan(10);
   });

@@ -111,6 +111,8 @@ export type HazardDef =
 
 export interface Zone extends Rect {
   kind: ZoneKind;
+  /** This much higher than the rest of the floor. */
+  top?: number;
 }
 
 /** Moving floor. It carries whoever stands on it, `v` tiles a second towards `to` (0 east, 1 south, 2 west, 3 north). */
@@ -147,21 +149,24 @@ export interface Carousel extends Rect {
 
 /** Something that closes the walkway now and then: a car that crosses it, a door that is shut. */
 export interface Crossing {
-  at: Pt;
+  at: readonly Pt[];
   first: number;
   every: number;
   time: number;
   kind: 'car' | 'door';
-  /** A car drives from here to there. */
+  /** Cars drive from here to there, and leave a cloud at every place they cross. */
   from?: Pt;
   to?: Pt;
+  fumes?: { r: number; reach: number; life: number };
+  /** Traffic lights. */
+  lights?: readonly Pt[];
 }
 
 /** The waves take one route for a while, then the walls move and they take the next. */
 export interface Shift {
   every: number;
-  /** Walls on rails: where each one stands, per route. t is a quarter turn. */
-  walls: { m: string; at: { x: number; y: number; t?: 0 | 1 | 2 | 3 }[] }[];
+  /** Walls that come out of the floor, and the routes for which they do. t is a quarter turn. */
+  walls: { x: number; y: number; t?: 0 | 1 | 2 | 3; up: readonly number[] }[];
 }
 
 export interface LevelDef {
@@ -192,8 +197,6 @@ export interface LevelDef {
   hazard?: HazardDef;
   /** Every wave uses all the doors at once. */
   allDoors?: boolean;
-  /** This many empty flex desks are booked at the start of every wave. */
-  booked?: number;
   belts?: readonly Belt[];
   stops?: readonly Stop[];
   turn?: Turntable;
