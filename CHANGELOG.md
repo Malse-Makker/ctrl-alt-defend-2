@@ -2,6 +2,14 @@
 
 What changed for players, newest first.
 
+## [0.8.0] - 2026-12-22
+
+Level 7, The Car Park: two floors down, three rows of cars, no signal.
+
+- You can only build in an empty bay, and towers in exhaust fumes reach less far.
+- Delegation sends mail that jumps from colleague to colleague, harder every jump.
+- The Speakerphone Caller draws every tower near him. The Smoking Colleague closes the day.
+
 ## [0.7.0] - 2026-12-22
 
 Level 6, Work From Home: they found your address. Through the living room and the kitchen to the one quiet room.
