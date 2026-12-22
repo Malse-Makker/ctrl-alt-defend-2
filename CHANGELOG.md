@@ -2,6 +2,14 @@
 
 What changed for players, newest first.
 
+## [0.12.0] - 2026-12-22
+
+Level 11, The Merger: two companies on one floor, and nobody has unpacked.
+
+- The carpet takes DIGITAL towers only, the wooden floor PHYSICAL only.
+- Clear a stack of moving boxes for 40 Coffee and anything goes there, with both walkways in reach.
+- The Consultant covers for everyone else. Deal with him first.
+
 ## [0.11.0] - 2026-12-22
 
 Level 10, Boardroom II: the same table, now in a glass room.
