@@ -2,6 +2,13 @@
 
 What changed for players, newest first.
 
+## [0.16.0] - 2026-12-22
+
+Level 15, Boardroom III: your annual review, at night, with both doors open.
+
+- The blinds come down every twenty seconds.
+- Your Line Manager is back, and earlier bosses drop in to give feedback.
+
 ## [0.15.0] - 2026-12-22
 
 Level 14, Release Night: the lights are off except where somebody is still working.
