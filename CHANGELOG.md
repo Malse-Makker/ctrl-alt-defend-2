@@ -2,6 +2,13 @@
 
 What changed for players, newest first.
 
+## [0.14.0] - 2026-12-22
+
+Level 13, Server Room: warm at the desks, very cold where the racks are.
+
+- The cold room is closed: towers work on people on their own side of the wall only, and in the cold they are slow.
+- When the cooling fails it gets warm, and smoky.
+
 ## [0.13.0] - 2026-12-22
 
 Level 12, HR Room: past the archive, round the interview room, in at your door.
