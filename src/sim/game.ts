@@ -8,7 +8,7 @@ import * as E from './economy';
 import { clamp, hyp, rollFrom } from './math';
 import { RUSH_COFFEE, RUSH_GAP, bossOf, waveSource, type WaveSource } from './modes';
 import { trackAt } from './path';
-import { newTotals, type Check, type EndReason, type Ev, type Foe, type Mode, type State, type Tower } from './state';
+import { newTotals, type Check, type EndReason, type Ev, type Foe, type Mode, type State, type Rules, type Tower } from './state';
 import { computeStats, needsSight, type Stats } from './stats';
 import { stepAuras, stepFoes, spawnFoe } from './systems/foes';
 import { stepBosses } from './systems/bosses';
@@ -22,6 +22,7 @@ export interface Options {
   costMult?: number;
   extraCoffee?: number;
   extraFocus?: number;
+  rules?: Partial<Rules>;
   players?: number;
   /** One wallet for the whole team instead of one each. */
   shared?: boolean;
@@ -70,8 +71,9 @@ export class Game {
 
   /** Continue from a state that came over the network or out of a save. */
   static from(level: LevelDef, s: State): Game {
-    // Days saved before teams could lose somebody.
+    // Days saved by an older version of the rules.
     s.gone ??= [];
+    s.rules ??= newRules();
     return new Game(level, {}, s);
   }
 
@@ -295,7 +297,7 @@ export class Game {
   }
 
   sellValue(t: Tower): number {
-    return E.sellPrice(t.spent) + Math.floor(t.pot);
+    return E.sellPrice(t.spent, this.s.rules.sell) + Math.floor(t.pot);
   }
 
   mayTouch(t: Tower, player: number): boolean {
@@ -336,7 +338,7 @@ export class Game {
     const i = ty * this.board.w + tx;
     if (this.s.booked.includes(i)) return no('Booked by someone else this wave.', cost);
     if (this.s.stuck && this.s.stuck.tx === tx && this.s.stuck.ty === ty) return no('Someone is on the phone at that desk.', cost);
-    if (TOWERS[k].special && this.copies(k, player) > 0) return no('You only get one of these.', cost);
+    if (TOWERS[k].special && this.copies(k, player) >= this.s.rules.specials) return no(this.s.rules.specials > 1 ? `You only get ${this.s.rules.specials} of these.` : 'You only get one of these.', cost);
     if (this.hazardOf('projector') && !this.s.hazard.solved.includes(player)) return no('The projector first. Nobody can concentrate.', cost);
     if (!this.mayBuildAt(player, tx, ty)) return no('That part of the office belongs to someone else.', cost);
     if (this.coffee(player) < cost) return no(NO_COFFEE, cost);
@@ -466,7 +468,7 @@ export class Game {
     let left = value;
     t.paid.forEach((n, p) => {
       if (!n || p === t.owner) return;
-      const part = Math.floor(n * E.SELL_SHARE);
+      const part = Math.floor(n * this.s.rules.sell);
       this.payTo(p, part);
       left -= part;
     });
@@ -604,7 +606,7 @@ export class Game {
       killed(this, worst, 0.35);
     }
     for (const f of here) if (f.gone && f !== worst) killed(this, f, 0.35);
-    this.s.cadAt = this.time + E.CAD_COOLDOWN;
+    this.s.cadAt = this.time + this.s.rules.cad;
     this.s.totals.cad++;
     this.emit({ t: 'cad', player, hits: here.length, gone: worst?.id ?? null });
     return { ok: true };
@@ -626,7 +628,7 @@ export class Game {
     }
     if (this.s.phase !== 'running' || this.s.wave >= this.waves.total) return no('No more waves to call.');
     if (this.s.mode === 'bossrush' && this.s.foes.some((f) => COLLEAGUES[f.k].boss)) return no('One boss at a time.');
-    const n = Math.ceil(Math.max(0, this.s.timer) / E.EARLY_PER_COFFEE);
+    const n = Math.ceil(Math.max(0, this.s.timer) / E.EARLY_PER_COFFEE) * this.s.rules.early;
     this.s.totals.early++;
     this.nextWave(n);
     return { ok: true, cost: -n };
@@ -761,6 +763,8 @@ export class Game {
   }
 }
 
+const newRules = (): Rules => ({ cad: E.CAD_COOLDOWN, early: 1, sell: E.SELL_SHARE, specials: 1 });
+
 export function freshState(level: LevelDef, o: Options): State {
   const players = clamp(Math.floor(o.players ?? 1), 1, 8);
   const shared = players === 1 || (o.shared ?? false);
@@ -783,6 +787,7 @@ export function freshState(level: LevelDef, o: Options): State {
     shared,
     own: players > 1 && (o.own ?? true),
     costMult: o.costMult ?? 1,
+    rules: { ...newRules(), ...o.rules },
     // Everybody starts with the full amount, so nobody begins unable to build. Only income is split.
     wallets: Array.from({ length: shared ? 1 : players }, () => coffee),
     wave: 0,

@@ -1,6 +1,9 @@
 // Which screen comes after which.
 import { Game, type Options } from '../sim/game';
-import { recognitionFor } from '../sim/economy';
+import { recognitionFor, recordPay } from '../sim/economy';
+import { machineScreen } from '../ui/screens/machine';
+import { promotionScreen } from '../ui/screens/promotion';
+import { PROMOTION_RECOGNITION, SMOKE_FOCUS, owned, perkOptions, perkWaiting } from './perks';
 import { LEVELS } from '../sim/data/levels';
 import { LocalDriver } from '../game/driver';
 import { Round } from '../game/round';
@@ -118,10 +121,16 @@ export class Flow {
           this.click();
           this.options();
         },
-        extras: [{ label: 'Work as a team', go: () => {
-          this.click();
-          this.door('');
-        } }],
+        extras: [
+          { label: 'Work as a team', go: () => {
+            this.click();
+            this.door('');
+          } },
+          { label: 'Perks', dot: perkWaiting(p), go: () => {
+            this.click();
+            this.machine();
+          } },
+        ],
       }),
     );
   }
@@ -135,15 +144,38 @@ export class Flow {
         at,
         face: (k) => app.face(k),
         towerPic: (k) => app.towerPic(k),
-        go: (level) => {
+        go: (level, mode) => {
           this.click();
-          void this.play(level);
+          void this.play(level, { mode });
         },
         back: () => {
           this.click();
           this.title();
         },
         click: this.click,
+      }),
+    );
+  }
+
+  /** The vending machine by the lift. */
+  private machine(): void {
+    const { app } = this;
+    const { p } = app.store;
+    this.put(
+      machineScreen({
+        profile: p,
+        pic: (id) => app.perkPic(id),
+        sound: app.sound,
+        buy: (k) => {
+          const n = owned(p, k.id);
+          p.recognition -= k.prices[n];
+          p.perks[k.id] = n + 1;
+          app.store.keep();
+        },
+        back: () => {
+          this.click();
+          this.title();
+        },
       }),
     );
   }
@@ -324,7 +356,7 @@ export class Flow {
 
   async play(id: number, o: Options = {}, save?: Saved): Promise<void> {
     await this.once(async () => {
-      const g = save ? Game.from(LEVELS[id], save.state) : new Game(LEVELS[id], { seed: (Math.random() * 2 ** 31) | 0, ...o });
+      const g = save ? Game.from(LEVELS[id], save.state) : new Game(LEVELS[id], { seed: (Math.random() * 2 ** 31) | 0, ...perkOptions(this.app.store.p), ...o });
       await this.work(new LocalDriver(g));
     });
   }
@@ -349,11 +381,22 @@ export class Flow {
           },
         });
         this.round = round;
+        if (!driver.crew) round.breather(owned(app.store.p, 'smoke'), app.perkPic('smoke'), () => this.smoke(round));
         app.show({ frame: (dt) => round.frame(dt), fit: () => round.fit(), dispose: () => round.dispose() });
         app.sound.music({ scene: 'plan', heat: 0, tune: id - 1 });
       },
       () => app.sound.play('lift'),
     );
+  }
+
+  /** A Smoke Break: out of your pocket, into your lungs. Says how many are left. */
+  private smoke(round: Round): number {
+    const { store } = this.app;
+    const n = owned(store.p, 'smoke');
+    if (n < 1 || !round.g.breather(SMOKE_FOCUS).ok) return -1;
+    store.p.perks.smoke = n - 1;
+    store.keep();
+    return n - 1;
   }
 
   private menu(): void {
@@ -427,43 +470,60 @@ export class Flow {
       // The first time counts in full, doing better counts for the difference, and showing up again for a little.
       gain = Math.max(before ? 2 : 0, recognitionFor(g.stars, flawless) - had);
       p.stars[id] = Math.max(before, g.stars);
-      p.best[id] = Math.max(wasBest ?? 0, Math.min(100, Math.ceil(g.s.focus)));
-      p.recognition += gain;
+      p.best[id] = Math.max(wasBest ?? 0, flawless ? 100 : Math.min(99, Math.ceil((g.s.focus / g.s.focusMax) * 100)));
     }
+    let record = wasBest !== undefined && (p.best[id] ?? 0) > wasBest;
+    if (g.s.mode !== 'career') {
+      // Waves you got through. The one that sent you home does not count.
+      const key = `${g.s.mode}:${id}`;
+      const got = g.s.phase === 'won' ? g.s.wave : Math.max(0, g.s.wave - 1);
+      const had = p.records[key] ?? 0;
+      gain = recordPay(g.s.mode, had, got);
+      record = got > had;
+      p.records[key] = Math.max(had, got);
+    }
+    // The first time you finish floor 5, 10 or 15 somebody upstairs notices.
+    const promoted = g.s.phase === 'won' && g.s.mode === 'career' && id % 5 === 0 && p.promoted < id;
+    if (promoted) {
+      p.promoted = id;
+      p.recognition += PROMOTION_RECOGNITION;
+    }
+    p.recognition += gain;
     app.store.keep();
     const report = roundReport(g, p, real);
     // One report per day: the host sends it.
     if (!team || team.host) void sendRound(report);
-    const next = LEVELS[id + 1];
+    const next = g.s.mode === 'career' ? LEVELS[id + 1] : undefined;
+    let told = !promoted;
+    /** Whatever you choose next, the news comes first. */
+    const first = (go: () => void) => (): void => {
+      this.click();
+      if (told) return go();
+      told = true;
+      this.over(promotionScreen({ floor: id, name: p.name, sound: (n) => app.sound.play(n), go: () => {
+        this.click();
+        go();
+      } }));
+    };
     this.over(null);
     this.put(
       resultScreen({
         g,
         seconds: r.seconds,
         recognition: gain,
-        record: wasBest !== undefined && (p.best[id] ?? 0) > wasBest,
+        record,
         sound: app.sound,
         face: (k) => app.face(k),
         towerPic: (k, t) => app.towerPic(k, t),
-        next: next ? { label: `Up to floor ${id + 1}`, go: () => { this.click(); void this.play(id + 1); } } : null,
-        again: () => {
-          this.click();
-          void this.play(id, { mode: g.s.mode });
-        },
-        lift: () => {
-          this.click();
-          void this.home(Math.min(id + (g.s.phase === 'won' ? 1 : 0), app.store.reach));
-        },
+        next: next ? { label: `Up to floor ${id + 1}`, go: first(() => void this.play(id + 1)) } : null,
+        again: first(() => void this.play(id, { mode: g.s.mode })),
+        lift: first(() => void this.home(Math.min(id + (g.s.phase === 'won' && next ? 1 : 0), app.store.reach))),
         team: team ? {
-          back: () => {
-            this.click();
-            void this.toMeeting();
-          },
-          leave: () => {
-            this.click();
+          back: first(() => void this.toMeeting()),
+          leave: first(() => {
             this.quit();
             void this.home();
-          },
+          }),
         } : undefined,
         feedback: (fun, words, name) => {
           p.name = name;

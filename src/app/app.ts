@@ -125,6 +125,11 @@ export class App {
     return this.shots.take({ kind: `towers/${k}/${tiers.join('')}`, size: 176, tall: 1.14 + big * 0.34, mid: 0.43 + big * 0.14 });
   }
 
+  /** Something out of the vending machine. */
+  perkPic(id: string): string {
+    return this.shots.take({ kind: `items/perk_${id}`, size: 256, tall: 0.74, mid: 0.27, pitch: 0.3, pose: { turn: 0.42 } });
+  }
+
   /** Head and shoulders, or down to the waist for a staff pass. */
   face(k: string, big = false): string {
     if (!this.pup.has(`people/${k}`)) return '';

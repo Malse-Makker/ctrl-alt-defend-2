@@ -4,6 +4,7 @@
 .layer > .hud { pointer-events: none; }
 .key small { font-size: 14px; font-weight: 550; opacity: .92; }
 .key.main > .cap { min-height: 62px; padding: 0 24px; flex-direction: column; gap: 0; align-items: flex-start; font-size: 23px; line-height: 1.15; font-weight: 780; }
+.key.dot::after { content: ''; position: absolute; right: -4px; top: -4px; width: 15px; height: 15px; border-radius: 50%; background: var(--mustard); border: 2px solid var(--ink); }
 img[src=""] { visibility: hidden; }
 
 /* ---- lift doors: brushed steel */
@@ -61,6 +62,10 @@ img[src=""] { visibility: hidden; }
 .sign .cols { display: grid; gap: 14px; }
 .pics { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-left: -6px; } .pics figure { margin: 0; width: 76px; text-align: center; } .pics img, .pics .ph { width: 68px; height: 68px; display: block; margin: 0 auto; } .pics figcaption { font-size: 14px; line-height: 1.15; }
 .sign footer { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; } .sign .best, .sign .locked { color: #5b5440; } .go2 > .cap { font-size: 20px; min-height: 48px; padding: 0 26px; font-weight: 750; }
+
+.shifts { display: flex; gap: 4px; padding: 4px; border-radius: 8px; background: #e2d7bd; align-self: flex-start; } .shifts button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 6px; background: none; font-weight: 680; white-space: nowrap; } .shifts button:hover { background: #d6c9a9; } @media (max-width: 520px) { .shifts { align-self: stretch; } .shifts button { flex: 1; padding: 0 6px; font-size: 15px; } }
+.shifts .on, .shifts .on:hover { background: var(--ink); color: var(--chalk); }
+.bossline { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; } .bossline figure { margin: 0; } .bossline img { width: 100%; max-width: 72px; display: block; } .bossline .did img { filter: grayscale(1); opacity: .5; }
 
 /* ---- the time card */
 .card { position: relative; width: min(560px, 100%); padding: 44px 30px 22px; background: #f7edcf; border-radius: 4px; box-shadow: 0 22px 60px #000000a6; animation: card .45s cubic-bezier(.2, 1.1, .4, 1); }

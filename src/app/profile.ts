@@ -28,8 +28,8 @@ export interface Profile {
   /** Hints that have been shown. */
   told: string[];
   rounds: number;
-  endless: number;
-  rush: number;
+  /** Most waves (Endless) or bosses (Boss Rush) per floor, as `endless:4`. */
+  records: Record<string, number>;
   /** Highest promotion that has been celebrated: 0, 5, 10, 15. */
   promoted: number;
   settings: Settings;
@@ -49,8 +49,7 @@ const fresh = (): Profile => ({
   met: [],
   told: [],
   rounds: 0,
-  endless: 0,
-  rush: 0,
+  records: {},
   promoted: 0,
   settings: { sfx: 0.8, music: 0.6, sound: true, quality: 'auto', calm: false, speed: 1 },
 });

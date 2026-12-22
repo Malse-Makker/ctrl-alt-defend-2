@@ -57,8 +57,8 @@ export function tierPrice(def: TowerDef, path: number, tier: number, mult = 1): 
   return Math.round(def.paths[path].tiers[tier - 1].cost * mult);
 }
 
-export function sellPrice(spent: number): number {
-  return Math.floor(spent * SELL_SHARE);
+export function sellPrice(spent: number, share = SELL_SHARE): number {
+  return Math.floor(spent * share);
 }
 
 export function starsFor(left: number, start: number): 0 | 1 | 2 | 3 {
@@ -67,6 +67,11 @@ export function starsFor(left: number, start: number): 0 | 1 | 2 | 3 {
   if (left / start >= 0.9 || lost <= 3) return 3;
   if (left / start >= 0.5 || lost <= 6) return 2;
   return 1;
+}
+
+/** For Endless and Boss Rush only what you did better than last time counts. */
+export function recordPay(mode: 'endless' | 'bossrush', before: number, now: number): number {
+  return mode === 'endless' ? Math.max(0, Math.floor(now / 3) - Math.floor(before / 3)) : Math.max(0, now - before) * 2;
 }
 
 export function recognitionFor(stars: number, flawless: boolean): number {

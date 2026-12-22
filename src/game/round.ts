@@ -4,7 +4,7 @@ import type { Command } from '../sim/commands';
 import { DIRS, T } from '../sim/board';
 import { COLLEAGUES } from '../sim/data/colleagues';
 import { TARGET_HELP, TARGET_LABELS, TARGET_MODES, TOWERS, TOWER_ORDER, TRAP_TARGET_HELP, TRAP_TARGET_LABELS, TRAP_TARGET_MODES, pathBlock, type TargetMode } from '../sim/data/towers';
-import { BOX_COST, CAD_COOLDOWN, EARLY_PER_COFFEE, TICK_RATE } from '../sim/economy';
+import { BOX_COST, EARLY_PER_COFFEE, TICK_RATE } from '../sim/economy';
 import type { Ev, Tower } from '../sim/state';
 import { bossOf } from '../sim/modes';
 import type { App } from '../app/app';
@@ -181,6 +181,25 @@ export class Round {
     };
     this.paused = c.info.paused;
   }
+
+  /** A Smoke Break in your pocket: a key that shows up once there is Focus to win back. */
+  breather(left: number, image: string, use: () => number): void {
+    if (left < 1) return;
+    const n = h('b', { class: 'num' }, left);
+    this.pocket = h('button', { class: 'key pocket hide', type: 'button', onclick: () => {
+      const now = use();
+      if (now < 0) return void this.app.sound.play('refuse');
+      this.app.sound.play('coffee');
+      this.notes.announce('Five minutes outside', 'Some Focus back.', { sec: 1.8 });
+      text(n, now);
+      if (now < 1) {
+        this.pocket?.remove();
+        this.pocket = null;
+      }
+    } }, h('span', { class: 'cap' }, h('img', { src: image, alt: '' }), 'Smoke Break', n));
+    this.hud.el.append(this.pocket);
+  }
+  private pocket: HTMLElement | null = null;
 
   // ---------------------------------------------------------------- pointing
 
@@ -610,6 +629,7 @@ export class Round {
           this.endT = e.reason === 'won' ? 2.4 : 1.6;
           this.drop();
           this.select(null);
+          this.crew?.close();
           app.sound.music({ scene: 'off' });
           app.sound.play(e.reason === 'won' ? 'win' : 'lose');
           this.notes.boss(null);
@@ -860,12 +880,13 @@ export class Round {
     v.phase = g.over ? 'over' : s.phase === 'plan' || s.wave < g.waves.total ? 'ready' : 'over';
     v.speed = this.driver.crew ? this.driver.crew.info.speed : this.app.store.p.settings.speed;
     v.paused = this.paused;
-    v.cad = s.phase === 'running' ? Math.max(0, Math.min(1, 1 - (s.cadAt - g.time) / CAD_COOLDOWN)) : 0;
+    v.cad = s.phase === 'running' ? Math.max(0, Math.min(1, 1 - (s.cadAt - g.time) / s.rules.cad)) : 0;
     v.picked = this.hand;
     v.timer = s.phase === 'running' ? s.timer : undefined;
-    v.early = Math.ceil(Math.max(0, s.timer) / EARLY_PER_COFFEE);
+    v.early = Math.ceil(Math.max(0, s.timer) / EARLY_PER_COFFEE) * s.rules.early;
     for (const k of g.shop) v.prices[k] = g.price(k, this.me);
     hud.update(v, dt);
+    if (this.pocket) cls(this.pocket, 'hide', s.phase !== 'running' || s.focus > s.focusMax - 5 || !!this.chore);
     const boss = s.foes.find((f) => COLLEAGUES[f.k].boss && !f.gone);
     this.notes.boss(boss && !g.over ? COLLEAGUES[boss.k].name : null, boss?.hp, boss?.max);
     this.sheet(dt);

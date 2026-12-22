@@ -170,3 +170,8 @@ def coin():
         m.ring(0.034, 0.011, at=(0.1, -0.005, 0), c='chalk', seg=10, tseg=5, r=(90, 0, 0))
         m.ring(0.079, 0.006, at=(0, 0.005, 0), c='tomato', seg=14, tseg=4)
     return m
+
+
+from goods import GOODS  # noqa: E402
+
+ITEMS.update(GOODS)

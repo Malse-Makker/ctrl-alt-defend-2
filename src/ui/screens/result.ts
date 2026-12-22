@@ -77,7 +77,7 @@ export function resultScreen(api: ResultApi): Screen {
       'div',
       { class: 'card' },
       h('span', { class: 'clip', 'aria-hidden': 'true' }),
-      h('header', {}, h('div', {}, h('h2', {}, s.mode === 'bossrush' ? 'Boss Rush' : s.mode === 'endless' ? 'Endless' : g.level.name), h('p', {}, head)), s.mode === 'career' && won ? st : stamp),
+      h('header', {}, h('div', {}, h('h2', {}, s.mode === 'bossrush' ? `Boss Rush, ${g.level.name}` : s.mode === 'endless' ? `Endless, ${g.level.name}` : g.level.name), h('p', {}, head)), s.mode === 'career' && won ? st : stamp),
       h(
         'div',
         { class: 'sums' },
@@ -94,7 +94,7 @@ export function resultScreen(api: ResultApi): Screen {
         best && best.dmg > 0 ? h('div', {}, h('img', { src: api.towerPic(best.k, best.tiers) ?? '', alt: '' }), h('p', {}, h('b', {}, TOWERS[best.k].name), `dealt with ${best.kills}, more than any other tower.`)) : null,
         worst ? h('div', {}, h('img', { src: api.face(worst[0]), alt: '' }), h('p', {}, h('b', {}, COLLEAGUES[worst[0]].name), `cost you the most: ${Math.round(worst[1])} Focus.`)) : null,
       ),
-      s.mode === 'career' && won ? h('div', { class: 'recog' }, h('p', {}, api.recognition > 0 ? [h('b', { class: 'num' }, `+${api.recognition}`), ' Recognition from upstairs.'] : 'Upstairs has seen this before.', api.record ? ' Your best day on this floor.' : ''), stamp) : null,
+      s.mode === 'career' ? (won ? h('div', { class: 'recog' }, h('p', {}, api.recognition > 0 ? [h('b', { class: 'num' }, `+${api.recognition}`), ' Recognition from upstairs.'] : 'Upstairs has seen this before.', api.record ? ' Your best day on this floor.' : ''), stamp) : null) : h('div', { class: 'recog' }, h('p', {}, api.recognition > 0 ? [h('b', { class: 'num' }, `+${api.recognition}`), ' Recognition from upstairs.'] : '', api.record ? ' Further than ever on this floor.' : ' You have been further than this.')),
       ask,
       api.team ? h('footer', {}, key('Back to the team', api.team.back, { tone: 'red', cls: 'wide2' }), key('Leave the team', api.team.leave)) : h('footer', {}, api.next && won ? key(api.next.label, api.next.go, { tone: 'red', cls: 'wide2' }) : key(won ? 'Play again' : 'Try again', api.again, { tone: 'red', cls: 'wide2' }), api.next && won ? key('Again', api.again) : null, key('Lift', api.lift)),
     ),

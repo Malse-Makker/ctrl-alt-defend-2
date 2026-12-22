@@ -180,6 +180,18 @@ export interface Totals {
   cad: number;
 }
 
+/** What perks change about a day. */
+export interface Rules {
+  /** Seconds before Ctrl+Alt+Del works again. */
+  cad: number;
+  /** What calling a wave early pays, times this. */
+  early: number;
+  /** Part of the price you get back when you sell. */
+  sell: number;
+  /** How many of each special one player may have. */
+  specials: number;
+}
+
 export interface State {
   level: number;
   mode: Mode;
@@ -195,6 +207,7 @@ export interface State {
   shared: boolean;
   own: boolean;
   costMult: number;
+  rules: Rules;
   wallets: number[];
   /** Waves that have started. */
   wave: number;

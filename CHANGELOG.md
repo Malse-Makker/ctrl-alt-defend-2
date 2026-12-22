@@ -2,6 +2,16 @@
 
 What changed for players, newest first.
 
+## [0.18.0] - 2026-12-22
+
+Perks, promotions, Endless and Boss Rush.
+
+- The machine by the lift takes Recognition. Eight perks, from a bit more Coffee in the morning to a second special tower.
+- Carry a Smoke Break and use it when your Focus runs low.
+- Finish floor 5, 10 and 15 and somebody upstairs corrects your business card.
+- Endless opens after floor 5, on every floor you finished: every tower, no last wave, a boss every ten.
+- Boss Rush opens after floor 10: eleven bosses in a row.
+
 ## [0.17.0] - 2026-12-22
 
 Work as a team: up to eight people on one floor.

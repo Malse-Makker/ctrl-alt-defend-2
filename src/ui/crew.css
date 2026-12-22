@@ -1,5 +1,9 @@
 .crewbox { position: absolute; left: calc(12px + var(--safe-l)); top: calc(92px + var(--safe-t)); display: grid; gap: 7px; justify-items: start; pointer-events: none; z-index: 3; }
 .crewbox > * { pointer-events: auto; }
+/* what you carry in your pocket */
+.pocket { position: absolute; left: calc(12px + var(--safe-l)); top: calc(94px + var(--safe-t)); pointer-events: auto; } .pocket > .cap { font-size: 15px; padding: 0 11px 0 4px; min-height: 40px; } .pocket img { width: 42px; height: 42px; margin: -5px -4px -4px 0; } .pocket b { font-size: 20px; }
+@media (max-width: 699px) and (orientation: portrait), (max-height: 520px) and (orientation: landscape) { .pocket { top: calc(62px + var(--safe-t)); left: calc(8px + var(--safe-l)); font-size: 0; } .pocket > .cap { font-size: 0; } .pocket b { font-size: 18px; } }
+
 /* only the host decides about time */
 .guest .top .pz, .guest .top .sp { display: none; }
 .crew { display: grid; gap: 1px; padding: 5px; border: 0; border-radius: 10px; background: linear-gradient(#39433f, #232927); color: var(--bone); box-shadow: 0 1px 0 #ffffff24 inset, 0 3px 0 #00000059, 0 6px 14px #00000040; text-align: left; }
