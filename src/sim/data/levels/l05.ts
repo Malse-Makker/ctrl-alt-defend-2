@@ -1,4 +1,4 @@
-import type { Decor, LevelDef, RoomLook } from '../level-types';
+import type { Decor, LevelDef, RoomLook, Zone } from '../level-types';
 import { flat, put } from './put';
 
 /** The boardroom comes back twice, a little different every time. */
@@ -29,8 +29,24 @@ export const BOARD_ROOM: Decor[] = [
   put('flag', 15, 0, 1, 1, 0, { c: 'petrol' }),
   put('grand_clock', 17, 0),
   put('plant_big', 20, 0),
-  flat('rug_rect', 5, 2, 11, 7, { a: 'petrol', b: 'mustard', d: 'petrol_d' }),
-  put('boardroom_table', 6, 3, 9, 5),
+];
+
+/** The glass room they put round the table, with a doorway at the bottom. */
+export const GLASS_ROOM: Decor[] = [
+  flat('rug_rect', 5, 3, 11, 5, { a: 'petrol', b: 'mustard', d: 'petrol_d' }),
+  put('boardroom_table', 6, 4, 9, 3),
+  put('glass_room', 4, 2, 13, 1, 0, { l: 1, r: 1 }),
+  put('glass_room', 4, 8, 6, 1, 0, { l: 1 }),
+  put('glass_room', 11, 8, 6, 1, 0, { r: 1 }),
+  put('glass_room', 4, 3, 1, 5, 0, { e: 1 }),
+  put('glass_room', 16, 3, 1, 5, 0, { e: 1 }),
+];
+export const GLASS_ZONES: Zone[] = [
+  { kind: 'blinds', x: 4, y: 2, w: 13, h: 1 },
+  { kind: 'blinds', x: 4, y: 8, w: 6, h: 1 },
+  { kind: 'blinds', x: 11, y: 8, w: 6, h: 1 },
+  { kind: 'blinds', x: 4, y: 3, w: 1, h: 5 },
+  { kind: 'blinds', x: 16, y: 3, w: 1, h: 5 },
 ];
 
 /** Boardroom. Round the table the long way, and in through the side door for the boss. */
@@ -64,6 +80,8 @@ export const L5: LevelDef = {
   look: BOARD_LOOK,
   decor: [
     ...BOARD_ROOM,
+    flat('rug_rect', 5, 2, 11, 7, { a: 'petrol', b: 'mustard', d: 'petrol_d' }),
+    put('boardroom_table', 6, 3, 9, 5),
     put('armchair', 0, 3, 1, 1, 3, { c: 'leather' }),
     put('low_table', 0, 4),
     put('armchair', 0, 5, 1, 1, 3, { c: 'leather' }),

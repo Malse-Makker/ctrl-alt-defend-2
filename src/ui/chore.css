@@ -52,3 +52,5 @@
   .chore .boxes { min-height: 128px; gap: 0; } .tick { min-height: 42px; font-size: 15px; } .sign { height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .chore, .tick { animation: none; } }
+/* the staff pass of somebody new steps aside for the job */
+@media (min-width: 700px) { :has(> .chore) .passes { left: calc(344px + var(--safe-l)); } }

@@ -77,7 +77,7 @@ function tips(g: Game, x: number, y: number): number {
 export function killed(g: Game, f: Foe, after: number, by?: Tower): void {
   const def = COLLEAGUES[f.k];
   const tot = g.s.totals;
-  const pay = g.earn(killPay(def) * damping(g.s.wave) * (1 + tips(g, f.x, f.y)));
+  const pay = g.earn(killPay(def) * damping(g.s.wave) * (g.s.mode === 'career' ? (g.level.pay ?? 1) : 1) * (1 + tips(g, f.x, f.y)));
   tot.fromKills += pay;
   if (by) {
     by.kills++;

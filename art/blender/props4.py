@@ -4,7 +4,7 @@ import random
 from kit import Model, mix
 from towers import screen, keys, cup
 from props import PROPS, prop, rnd, leaf, pot, monitor, chair, desk_top, papers, books
-from props2 import bottle, plate, shell_chair, laptop
+from props2 import bottle, plate, shell_chair, laptop, trophy
 from props3 import wall_low
 
 
@@ -19,7 +19,9 @@ def glass_room(m, w, h, o):
     L, r = _run(w, h)
     H = 1.6
     with m.at(0, 0, 0, r=(0, r, 0)):
-        x0, x1 = -L / 2 + (0.45 if o.get('l') else 0), L / 2 - (0.45 if o.get('r') else 0)
+        # l, r: this end stops at a corner; e: both ends reach into the corners
+        ext = 0.5 if o.get('e') else 0
+        x0, x1 = -L / 2 + (0.45 if o.get('l') else -ext), L / 2 - (0.45 if o.get('r') else -ext)
         W, c = x1 - x0, (x0 + x1) / 2
         m.box(W, 0.07, 0.12, at=(c, 0, 0), c='ink', s='metal', b=0.01)
         m.pad(W + 0.04, 0.15, 0.2, at=(c, H, 0), c='ink', s='metal', b=0.03, n=2)
@@ -358,3 +360,37 @@ def pizza():
 
 
 MOVERS = {'blind': blind, 'boxes0': boxes(3), 'boxes1': boxes(8), 'boxes2': boxes(21), 'pizza': pizza}
+
+
+@prop
+def trophy_case(m, w, h, o):
+    """Glass cabinet full of prizes for meetings."""
+    W = w - 0.1
+    m.box(W, 0.3, 0.6, at=(0, 0, -0.14), c='walnut', s='wood', b=0.02)
+    m.box(W, 0.06, 0.62, at=(0, 1.34, -0.14), c='walnut', s='wood', b=0.015)
+    m.box(W, 1.06, 0.03, at=(0, 0.3, -0.42), c='tomato_d', s='fabric', b=0.004)
+    n = max(1, round(w))
+    for i in range(n + 1):
+        m.box(0.05, 1.06, 0.05, at=(-W / 2 + 0.025 + (W - 0.05) * i / n, 0.3, 0.13), c='brass', s='metal', b=0.008)
+    for i in range(n):
+        x = -W / 2 + W * (i + 0.5) / n
+        m.box(W / n - 0.06, 1.04, 0.01, at=(x, 0.31, 0.13), c='glass', s='glass', b=0.002)
+        for y in (0.31, 0.83):
+            for dx in (-0.24, 0.0, 0.24):
+                trophy(m, (x + dx, y, -0.16), 0.75 + 0.2 * ((i + int(dx * 9)) % 2))
+        m.box(W / n - 0.06, 0.02, 0.44, at=(x, 0.81, -0.16), c='glass', s='glass', b=0.003)
+    m.light((0, 1.2, 0.0), 8 * n, 'g_warm', 0.2)
+
+
+@prop
+def printer_big(m, w, h, o):
+    m.pad(0.86, 0.62, 0.7, at=(0, 0.06, -0.04), c='bone', b=0.04, n=2)
+    m.pad(0.88, 0.22, 0.72, at=(0, 0.7, -0.04), c='putty', b=0.05, n=2)
+    m.box(0.5, 0.03, 0.06, at=(-0.12, 0.62, 0.3), c='ink', b=0.008)
+    screen(m, 0.2, 0.12, (0.26, 0.93, 0.22), r=(-50, 0, 0), c='g_screen')
+    for j in range(2):
+        m.box(0.7, 0.17, 0.03, at=(0, 0.12 + j * 0.22, 0.32), c='chalk', b=0.01)
+        m.box(0.2, 0.025, 0.03, at=(0, 0.22 + j * 0.22, 0.34), c='slate', b=0.006)
+    papers(m, (-0.16, 0.92, -0.06), 8, 4)
+    for sx in (-1, 1):
+        m.cyl(0.04, 0.05, at=(sx * 0.34, 0.04, 0.2), c='ink', seg=8, r=(0, 0, 90))

@@ -27,6 +27,9 @@ const HOURS: Hour[] = [
   { h: 18.5, sun: '#ff6a4a', sunI: 1.5, sky: '#8d86ad', skyI: 0.62, key: '#d99a92', keyI: 0.42, gnd: '#5c4350', lamp: 1.0, bg: '#1b2233', out0: '#f08a62', out1: '#5f5f92', lift: '#0a0812', sat: 1.12 },
   { h: 20.5, sun: '#5a78b8', sunI: 0.35, sky: '#5c6f9c', skyI: 0.5, key: '#8a9cc4', keyI: 0.36, gnd: '#33344a', lamp: 1.15, bg: '#101827', out0: '#33406b', out1: '#141d38', lift: '#060914', sat: 1.08 },
   { h: 24, sun: '#5a78b8', sunI: 0.3, sky: '#4d6090', skyI: 0.42, key: '#7d90bd', keyI: 0.32, gnd: '#2b2d42', lamp: 1.2, bg: '#0c1220', out0: '#26315a', out1: '#0f1730', lift: '#050812', sat: 1.06 },
+  // Release Night goes on until the sun is back.
+  { h: 27, sun: '#6a80b4', sunI: 0.35, sky: '#56699a', skyI: 0.46, key: '#8496c2', keyI: 0.34, gnd: '#2f3148', lamp: 1.15, bg: '#0f1626', out0: '#3d4a78', out1: '#161f40', lift: '#050812', sat: 1.06 },
+  { h: 29.5, sun: '#ff9f7a', sunI: 1.5, sky: '#8fa3c4', skyI: 0.75, key: '#d9b7b0', keyI: 0.4, gnd: '#5a4a50', lamp: 0.8, bg: '#1b2a30', out0: '#f3b28d', out1: '#7f94b8', lift: '#060a12', sat: 1.06 },
 ];
 
 const lin = (hex: string): THREE.Vector3 => {
@@ -72,7 +75,8 @@ export function dayLight(hour: number, indoor = false): DayLight {
   const t = (h - a.h) / (b.h - a.h);
   const mix = (k: 'sun' | 'sky' | 'key' | 'gnd' | 'bg' | 'out0' | 'out1' | 'lift'): THREE.Vector3 => a[k].clone().lerp(b[k], t);
   // The sun walks from the back left to the back right, and never quite overhead.
-  const d = Math.max(0, Math.min(1, (h - 7) / 11.5));
+  // After midnight it goes back to where it comes up.
+  const d = Math.max(0, Math.min(1, h > 24 ? 1 - (h - 24) / 3 : (h - 7) / 11.5));
   const az = (-62 + 118 * d) * (Math.PI / 180);
   const el = (22 + 24 * Math.sin(Math.PI * d)) * (Math.PI / 180);
   const sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();

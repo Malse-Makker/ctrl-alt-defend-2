@@ -14,7 +14,7 @@ for (const id of ids) {
   console.log(`\n${id} ${level.name}`);
   for (const name of bots.split(',')) {
     const t0 = performance.now();
-    const runs = Array.from({ length: Number(rounds) }, (_, i) => play(level, BOTS[name](), { seed: i + 1, mode: mode as Mode }).r);
+    const runs = Array.from({ length: Number(rounds) }, (_, i) => play(level, BOTS[name](), { seed: i + 1, mode: mode as Mode, cad: name !== 'idle' }).r);
     const mean = (f: (r: (typeof runs)[number]) => number): number => runs.reduce((s, r) => s + f(r), 0) / runs.length;
     const lost: Record<string, number> = {};
     for (const r of runs) for (const [k, n] of Object.entries(r.lost)) lost[k] = (lost[k] ?? 0) + n / runs.length;

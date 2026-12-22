@@ -1,0 +1,126 @@
+import type { Decor, LevelDef, Zone } from '../level-types';
+import { flat, put } from './put';
+
+const BOXES: Zone[] = [
+  { kind: 'boxes', x: 8, y: 1, w: 5, h: 7 },
+  { kind: 'boxes', x: 8, y: 11, w: 1, h: 2 },
+  { kind: 'boxes', x: 12, y: 11, w: 1, h: 2 },
+];
+
+const island = (x: number, y: number): Decor => put('desk_island', x, y, 2, 2);
+
+/** The Merger. The old company on the left, the start-up on the right, and nobody has unpacked. */
+export const L11: LevelDef = {
+  id: 11,
+  name: 'The Merger',
+  block: 'senior',
+  tag: 'Two companies, one coffee machine',
+  rule: 'The carpet takes DIGITAL towers only, the wooden floor PHYSICAL only. Clear a stack of boxes for 40 Coffee and anything goes there.',
+  w: 21,
+  h: 13,
+  paths: [
+    [
+      [-1.4, 1.5],
+      [6.5, 1.5],
+      [6.5, 5.5],
+      [2.5, 5.5],
+      [2.5, 9.5],
+      [10.5, 9.5],
+      [10.5, 10.9],
+    ],
+    [
+      [22.4, 1.5],
+      [14.5, 1.5],
+      [14.5, 5.5],
+      [18.5, 5.5],
+      [18.5, 9.5],
+      [10.5, 9.5],
+      [10.5, 10.9],
+    ],
+  ],
+  desk: [10, 11],
+  deskTurn: 1,
+  allDoors: true,
+  zones: [
+    { kind: 'digital', x: 0, y: 0, w: 8, h: 13 },
+    { kind: 'physical', x: 13, y: 0, w: 8, h: 13 },
+    ...BOXES,
+  ],
+  look: {
+    floor: { kind: 'concrete', a: '#b8ae9a', b: '#a69c88', c: '#8a816f', gloss: 0.4 },
+    areas: [
+      { kind: 'carpet', a: '#54708a', b: '#4f6a83', c: '#3d5468', gloss: 0, x: 0, y: 0, w: 8, h: 13 },
+      { kind: 'parquet', a: '#dcb27a', b: '#d1a56b', c: '#a87c46', gloss: 0.6, x: 13, y: 0, w: 8, h: 13 },
+    ],
+    path: { a: '#e0a02c', edge: '#fbf3df', kind: 'runner' },
+    wall: { a: '#e3dcc9', b: '#c9bfa8', trim: '#6b4a30' },
+    windows: [
+      { side: 'n', a: 1.2, b: 6.6, lo: 0.75, hi: 2.14, n: 4 },
+      { side: 'n', a: 14.2, b: 16.4, lo: 0.4, hi: 2.14, n: 2 },
+      { side: 'w', a: 3.4, b: 10.2, lo: 0.75, hi: 2.14, n: 5 },
+      { side: 'e', a: 3.4, b: 10.2, lo: 0.4, hi: 2.14, n: 5 },
+    ],
+    doors: [
+      { side: 'w', at: 1.5, w: 1.8, kind: 'double' },
+      { side: 'e', at: 1.5, w: 1.8, kind: 'double' },
+    ],
+    day: [9, 18],
+  },
+  decor: [
+    // The old company.
+    put('cabinets', 1, 0, 3, 1),
+    put('telex', 4, 0),
+    put('plant_snake', 0, 0),
+    island(3, 3),
+    put('cooler', 0, 3, 1, 1, 3),
+    put('cabinets', 0, 5, 1, 3, 3),
+    island(4, 7),
+    put('plant_big', 0, 8),
+    put('bookcase', 0, 11, 1, 2, 3),
+    island(3, 11),
+    put('coat_stand', 6, 12),
+    // The start-up.
+    flat('neon', 17, 0, 3, 1, { text: 'PIVOT' }),
+    put('counter', 17, 0, 3, 1, 0, { on: 'espresso,fruit', c: 'chalk', top: 'oak', ts: 'wood' }),
+    put('plant_big', 20, 0),
+    put('pingpong', 16, 3, 3, 1),
+    put('arcade', 20, 5, 1, 1, 1),
+    put('arcade', 20, 6, 1, 1, 1, { c: 'tomato', text: 'SCALE' }),
+    put('bean_bag', 15, 7, 1, 1, 0, { c: 'tomato' }),
+    put('bean_bag', 16, 8, 1, 1, 0, { c: 'petrol' }),
+    put('bean_bag', 20, 11, 1, 1, 0, { c: 'mustard' }),
+    put('whiteboard', 14, 11, 2, 1, 0, { text: 'SYNERGY' }),
+    put('scooter', 18, 12, 1, 1, 1, { c: 'mint' }),
+    put('plant_big', 20, 12),
+    // The middle: whatever has not been unpacked yet.
+    flat('wall_word', 8, 0, 5, 1, { text: 'WELCOME BOTH', size: 0.42, y: 1.0, c: 'petrol' }),
+    put('moving_dolly', 8, 0),
+    put('moving_dolly', 12, 0, 1, 1, 2),
+  ],
+  pay: 0.8,
+  waves: [
+    'intern:14@0.62',
+    'newhire:3@0.98 + intern:8@0.61',
+    'chaser:12@0.23 + intern:9@0.60',
+    'requester:2@1.25 + newhire:4@0.95',
+    'oldguard:2@1.85 + intern:1@0.58',
+    'phonecaller:2@1.54 + chaser:20@0.21',
+    'coldcaller:3@0.99 + newhire:8@0.90',
+    'boardmember:2@1.78 + intern:21@0.54',
+    'birthday:2@1.98 + requester:6@1.15',
+    'chaser:84@0.19',
+    'oldguard:2@1.64 + coldcaller:3@0.92 + newhire:4@0.83',
+    'chatterbox:2@1.85 + intern:31@0.50 + chaser:41@0.18',
+    'phonecaller:4@1.32 + newhire:16@0.79',
+    'boardmember:2@1.59 + requester:6@1.06 + chaser:44@0.17',
+    'impersonator:13@0.71 + newhire:11@0.76 + intern:33@0.47',
+    'oldguard:4@1.45 + birthday:2@1.79 + chaser:22@0.16',
+    'chatterbox:2@1.69 + coldcaller:13@0.81 + requester:10@1.01',
+    'phonecaller:4@1.16 + boardmember:2@1.46 + newhire:23@0.71',
+    'chaser:134@0.14 + requester:9@0.97',
+    'oldguard:4@1.31 + coldcaller:9@0.75 + newhire:12@0.67',
+    'boardmember:4@1.36 + birthday:4@1.65 + chaser:109@0.13',
+    'phonecaller:6@1.03 + requester:11@0.92 + newhire:20@0.64',
+    'consultant:1@2.00 + requester:6@0.90 + newhire:6@0.62',
+  ],
+};

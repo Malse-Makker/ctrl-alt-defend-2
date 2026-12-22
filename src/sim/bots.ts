@@ -114,7 +114,10 @@ function ahead(g: Game): Need {
   return { crowd: Math.min(5, 0.9 + (n / Math.max(1, time)) * 0.9), box: Math.max(box / hp, peakBox * 0.7), hidden: Math.max(hidden / hp, peakHidden * 0.8), boss: boss / hp, hp: hp / n };
 }
 
-function worth(def: TowerDef, s: Stats, cover: number, need: Need): number {
+const EYES = new Set(['zone', 'trap', 'mortar', 'chair', 'smash']);
+
+/** `blind`: nothing nearby shows the hidden ones yet, so a tower that does is worth a lot more here. */
+function worth(def: TowerDef, s: Stats, cover: number, need: Need, blind = false): number {
   const crowd = need.crowd;
   let perHit = 0;
   const spill = Math.min(1, need.hp / Math.max(0.5, s.damage));
@@ -161,9 +164,9 @@ function worth(def: TowerDef, s: Stats, cover: number, need: Need): number {
   if (s.stunOnHit > 0) perHit *= 1 + Math.min(0.6, s.stunOnHit);
   let v = perHit * cover;
   // The more of what is coming only opens to box breakers or eyes that see everything, the more those count.
-  const eyes = s.seesHidden || def.role === 'zone' || def.role === 'trap' || def.role === 'mortar' || def.role === 'chair' || def.role === 'smash';
+  const eyes = s.seesHidden || EYES.has(def.role);
   v *= 1 - need.box * (s.breaksBoxes ? -1.2 : 0.75);
-  v *= 1 - need.hidden * (eyes ? -2.5 : 0.7);
+  v *= 1 - need.hidden * (eyes ? (blind ? -9 : -1.5) : 0.7);
   return v;
 }
 
@@ -181,13 +184,21 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
   const coverOf = new Map<string, number>();
   let spots = new Map<string, Spot[]>();
   let seen = '';
+  // Saving up is for quiet times: after somebody got through, anything that helps now is better.
+  let focus = 0;
+  let calm = 0;
   return {
     name: o.name,
     act(g, first) {
       if (first) {
         coverOf.clear();
         seen = '';
+        focus = g.s.focus;
+        calm = 0;
       }
+      if (g.s.focus < focus) calm = g.time + 20;
+      focus = g.s.focus;
+      const saves = o.saves && g.time > calm && g.s.towers.length > 1;
       const layout = `${g.s.towers.length},${g.s.cleared.length},${g.s.booked.join()}`;
       if (layout !== seen) {
         spots = new Map();
@@ -213,14 +224,18 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
           if (g.copies(k, 0) >= 4) continue;
           let list = spots.get(k);
           if (!list) spots.set(k, (list = spotsFor(g, k)));
+          // One pair of eyes per stretch of walkway.
+          const eyes = def.role === 'zone' || def.role === 'trap';
+          const dark = (x: number, y: number): boolean => !mine.some((t) => ['zone', 'trap'].includes(TOWERS[t.k].role) && Math.hypot(t.tx - x, t.ty - y) < 5);
           const s = list.find((c) => {
+            if (eyes && need.hidden > 0.1 && !dark(c.tx, c.ty) && list!.some((o) => o.cover > c.cover * 0.6 && dark(o.tx, o.ty))) return false;
             const chk = g.canPlace(k, c.tx, c.ty);
             return chk.ok || chk.why === 'Not enough Coffee.';
           });
           if (!s || s.cover <= 0) continue;
           const cost = g.price(k);
           const same = g.copies(k, 0);
-          plans.push({ cost, gain: worth(def, computeStats(def, [0, 0, 0]), s.cover, need) * (def.base.global ? 0.4 : 1) * (same ? 0.9 : 1.15), buy: () => g.place(k, s.tx, s.ty).ok });
+          plans.push({ cost, gain: worth(def, computeStats(def, [0, 0, 0]), s.cover, need, eyes && dark(s.tx, s.ty)) * (def.base.global ? 0.4 : 1) * (same ? 0.9 : 1.15), buy: () => g.place(k, s.tx, s.ty).ok });
         }
         for (const t of mine) {
           const def = TOWERS[t.k];
@@ -248,7 +263,7 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
         plans.sort((a, b) => b.gain / b.cost - a.gain / a.cost);
         const best = plans[0];
         if (!best) return;
-        const pick = best.cost <= g.coffee() || o.saves ? best : plans.find((p) => p.cost <= g.coffee());
+        const pick = best.cost <= g.coffee() || saves ? best : plans.find((p) => p.cost <= g.coffee());
         if (!pick || pick.cost > g.coffee() || !pick.buy()) return;
       }
     },

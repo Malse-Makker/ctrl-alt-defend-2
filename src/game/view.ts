@@ -1,5 +1,5 @@
 // Draws a round: follows the simulation, smooths what jumps, and turns events into paper and noise.
-import { DIRS } from '../sim/board';
+import { DIRS, T } from '../sim/board';
 import { COLLEAGUES } from '../sim/data/colleagues';
 import { TOWERS } from '../sim/data/towers';
 import { DT } from '../sim/economy';
@@ -98,6 +98,9 @@ export class RoundView {
   private time = 0;
   private gate = 0;
   private doors: number[] = [];
+  private closed = 0;
+  private blinds: { x: number; z: number; turn: number }[] = [];
+  private boxes: number[] = [];
   private door = 0;
   private readonly at: Spot = { x: 0, y: 0, dx: 1, dy: 0 };
   /** Red edges after a leak. */
@@ -112,7 +115,23 @@ export class RoundView {
     private readonly stage: Stage,
     private readonly sound: Noise,
     private readonly me = 0,
-  ) {}
+  ) {
+    const { w, h } = g.board;
+    const glass = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && g.board.has(x, y, T.blinds);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (g.board.has(x, y, T.boxes)) this.boxes.push(y * w + x);
+        if (!glass(x, y)) continue;
+        const l = glass(x - 1, y);
+        const r = glass(x + 1, y);
+        const up = glass(x, y - 1);
+        const down = glass(x, y + 1);
+        // A corner gets half a blind each way.
+        if (l || r) this.blinds.push({ x: x + 0.5 + (l ? (r ? 0 : -0.47) : 0.47), z: y + 0.5, turn: 0 });
+        if (up || down) this.blinds.push({ x: x + 0.5, z: y + 0.5 + (up ? (down ? 0 : -0.47) : 0.47), turn: Math.PI / 2 });
+      }
+    }
+  }
 
   /** Left to right on screen, for the sound. */
   private pan(x: number, y: number): number {
@@ -726,6 +745,13 @@ export class RoundView {
       if (near && was === 0) this.sound.play('gate', { pan: this.pan(x, z), rate: 0.5, vol: 0.5 });
       pup.add(`movers/door_${d.kind}`, { x, y: 0, z, turn: { n: 0, w: Math.PI / 2, e: -Math.PI / 2, s: Math.PI }[d.side], open: now });
     });
+    this.closed += ((g.blindsDown ? 1 : 0) - this.closed) * Math.min(1, dt * 7);
+    for (const b of this.blinds) pup.add('movers/blind', { x: b.x, y: 0, z: b.z, turn: b.turn, open: this.closed });
+    for (const i of this.boxes) {
+      if (g.s.cleared.includes(i)) continue;
+      const n = Math.floor(own(i, 7) * 3);
+      pup.add(`movers/boxes${n}`, { x: (i % g.board.w) + 0.5, y: 0, z: Math.floor(i / g.board.w) + 0.5, turn: (Math.floor(own(i, 9) * 4) * Math.PI) / 2 + (own(i, 11) - 0.5) * 0.2 });
+    }
     pup.add('movers/yourdesk', { x: g.level.desk[0] + 0.5, y: 0, z: g.level.desk[1] + 0.5, turn: ((g.level.deskTurn ?? 0) * -Math.PI) / 2 });
   }
 

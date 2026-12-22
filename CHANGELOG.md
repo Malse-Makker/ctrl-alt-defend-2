@@ -2,6 +2,15 @@
 
 What changed for players, newest first.
 
+## [0.4.0] - 2026-12-22
+
+Level 3, Presentation Room: long tables, a big screen, and a projector that will not behave.
+
+- The projector: straighten the picture and get it sharp with two knobs. Until you do, you cannot build.
+- Quick Reply answers three colleagues at once, a little each. Self-Service slows down everyone in its small circle.
+- The Presenter is last, with slides coming in through the side door.
+- Doors open for people now, and close behind them.
+
 ## [0.3.0] - 2026-12-22
 
 Level 2, Coffee Corner: a full kitchen with one lap through it and two espresso machines everybody wants.

@@ -143,6 +143,8 @@ export interface LevelDef {
   booked?: number;
   /** The boss has been here before and comes back heavier. */
   bossHp?: number;
+  /** What a colleague pays here compared with the first floors. Later floors are busier for the same money. */
+  pay?: number;
   look: RoomLook;
   /** Things that move: placed by the game, not baked into the room. */
   movers?: { m: string; x: number; y: number; t?: 0 | 1 | 2 | 3 }[];
