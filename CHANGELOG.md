@@ -2,6 +2,15 @@
 
 What changed for players, newest first.
 
+## [0.7.0] - 2026-12-22
+
+Level 6, Work From Home: they found your address. Through the living room and the kitchen to the one quiet room.
+
+- The internet drops out: find the plug that belongs to the modem, or your DIGITAL towers wait.
+- The wifi in the bedroom is bad, so DIGITAL towers are slow there.
+- Reply All lands on everyone near the one it was meant for.
+- The Cold Caller is hidden and heavier than he sounds. The Baby is the boss, and yes, that is as loud as you think.
+
 ## [0.6.0] - 2026-12-22
 
 Level 5, Boardroom: once round the big table, under the portraits.
