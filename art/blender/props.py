@@ -477,4 +477,48 @@ def clockhands():
     return m
 
 
-MOVERS = {'revolving': revolving, 'gate': gate, 'yourdesk': yourdesk, 'clockhands': clockhands}
+def _doors(name, W, c, panel):
+    """Two doors in a doorway W wide. Local x runs along the wall, +z is the room."""
+    m = Model(name)
+    for sg, an in ((-1, 30), (1, 31)):
+        with m.part('leaf%d' % sg, (sg * W / 2, 0, -0.1), an):
+            x = sg * W / 4
+            m.box(W / 2 - 0.02, 1.93, 0.07, at=(x, 0.02, -0.1), c=c, s='wood' if c.startswith('walnut') else 'gloss', b=0.015)
+            for z in (-0.06, -0.14):
+                if panel == 'home':
+                    for y0, hh in ((0.14, 0.7), (0.98, 0.72)):
+                        m.box(W / 2 - 0.24, hh, 0.02, at=(x, y0, z), c=c, b=0.008)
+                    m.ball(0.035, at=(sg * 0.07, 0.9, z), c='brass', s='metal', seg=10, rings=7)
+                    if sg > 0:
+                        m.box(0.26, 0.06, 0.02, at=(x, 0.89, z), c='brass', s='metal', b=0.01)
+                elif panel == 'porthole':
+                    m.cyl(0.15, 0.012, at=(x, 1.42, z), c='brass', s='metal', seg=22, r=(90, 0, 0))
+                    m.cyl(0.12, 0.016, at=(x, 1.42, z), c='sky', s='gloss', seg=20, r=(90, 0, 0))
+                    m.box(0.05, 0.36, 0.03, at=(sg * 0.09, 0.82, z), c='brass', s='metal', b=0.012)
+                    m.box(W / 2 - 0.1, 0.2, 0.012, at=(x, 0.06, z), c='brass', s='metal', b=0.004)
+                else:
+                    m.box(W / 2 - 0.16, 0.07, 0.05, at=(x, 0.92, z), c='chrome', s='metal', b=0.02)
+                    m.box(W / 2 - 0.2, 0.42, 0.012, at=(x, 1.28, z), c='sky', s='gloss', b=0.004)
+                    m.box(W / 2 - 0.06, 0.1, 0.012, at=(x, 0.3, z), c='mustard', s='matte', b=0.003)
+    return m
+
+
+def door_double():
+    return _doors('door_double', 1.8, 'walnut', 'porthole')
+
+
+def door_boss():
+    return _doors('door_boss', 1.6, 'tomato', 'bar')
+
+
+def door_home():
+    return _doors('door_home', 1.6, 'petrol', 'home')
+
+
+MOVERS = {'door_home': door_home, 'door_double': door_double, 'door_boss': door_boss, 'revolving': revolving, 'gate': gate, 'yourdesk': yourdesk, 'clockhands': clockhands}
+
+import props2  # noqa: E402,F401  (registers more furniture)
+import props3  # noqa: E402,F401
+import props4  # noqa: E402
+
+MOVERS.update(props4.MOVERS)

@@ -4,6 +4,10 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
+| 2026-12-22 | Levels opnieuw getekend: het pad kan nu ook naar links, rechts of naar jou toe bij je bureau aankomen | Elke vloer krijgt een eigen vorm (spiraal in de kantine, ronde om de tafel in de Boardroom) |
+| 2026-12-22 | De klusjes zijn kaartjes aan de rand van het scherm: twee schuiven (projector), kabels leggen, een HR-formulier, een telefoon ophangen | Het spel loopt door terwijl je het klusje doet; je ziet de vloer altijd |
+| 2026-12-22 | De winkel toont alle torens die je tot en met dit level hebt vrijgespeeld | Zoals versie 1, en je ziet per level precies wat er nieuw is |
+| 2026-12-22 | Levels die nog niet af zijn zitten al in de code maar niet in het spel (`READY` in `levels/index.ts`) | Dan kan er steeds een level uitgebracht worden terwijl de volgende al in de maak zijn |
 | 2026-12-22 | Alleen hoge meubels houden het zicht tegen (kasten, wanden, zuilen), lage niet | Je ziet aan het voorwerp zelf of een toren eroverheen kijkt; niemand hoeft een lijstje te onthouden |
 | 2026-12-22 | Een golf eerder starten levert Coffee op: 1 per 4 seconden die je overslaat | Goede spelers wachten niet, en durven wordt beloond |
 | 2026-12-22 | Ctrl+Alt+Del: alles staat 2,5 seconde stil, de zwaarste collega (geen baas) verdwijnt, bazen verliezen 8%. Afkoeltijd 80 seconden, eerste keer na 30 seconden, gedeeld door het team | Een noodknop die een ronde kan redden, maar niet de verdediging vervangt |

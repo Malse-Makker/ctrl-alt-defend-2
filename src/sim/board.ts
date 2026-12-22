@@ -79,7 +79,8 @@ export class Board {
     for (const z of level.zones ?? []) this.mark(z.x, z.y, z.w, z.h, T[z.kind]);
     // Your desk, and the chair behind it.
     this.mark(level.desk[0], level.desk[1], 1, 1, T.block);
-    this.mark(level.desk[0] + 1, level.desk[1], 1, 1, T.block);
+    const [cx, cy] = [[1, 0], [0, 1], [-1, 0], [0, -1]][level.deskTurn ?? 0];
+    this.mark(level.desk[0] + cx, level.desk[1] + cy, 1, 1, T.block);
     for (let y = 0; y < this.h; y++) {
       for (let x = 0; x < this.w; x++) {
         const i = y * this.w + x;

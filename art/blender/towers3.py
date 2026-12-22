@@ -605,6 +605,16 @@ def poster():
             m.tube([(0.02, 0.37, 0.06), (0.08, 0.31, 0.07)], 0.018, 'mustard', 'fabric', seg=6)
             for sx in (-1, 1):
                 m.tube([(-0.02 + sx * 0.02, 0.28, 0.055), (-0.02 + sx * 0.035, 0.18, 0.065)], 0.019, 'navy', 'fabric', seg=6)
+    # when a big print covers the art, the one who hangs in there moves to the edge of the frame
+    with m.part('a1x', p, SWAY, 'a>=1&max>=4'):
+        with m.at(0.27, 0.3, 0.17, r=TILT):
+            m.tube([(-0.02, 0.02, 0), (-0.03, -0.07, 0.01)], 0.017, 'mustard', 'fabric', seg=7)
+            m.ball(0.022, at=(-0.02, 0.03, 0.0), c='skin2', s='skin', seg=8, rings=6)
+            m.ball(0.046, at=(0.02, -0.09, 0.01), c='skin2', s='skin', seg=12, rings=8)
+            m.ball(0.049, 0.035, 0.045, at=(0.02, -0.068, 0.002), c='h_brown', s='matte', seg=10, rings=6)
+            m.ball(0.043, 0.065, 0.032, at=(0.005, -0.185, 0.005), c='mustard', s='fabric', seg=10, rings=8)
+            for sx in (-1, 1):
+                m.tube([(0.005 + sx * 0.017, -0.23, 0.005), (0.005 + sx * 0.03, -0.31, 0.01)], 0.016, 'navy', 'fabric', seg=6)
     with m.part('a2', p, SWAY, 'a>=2'):
         for i in range(7):
             x = -0.36 + i * 0.12

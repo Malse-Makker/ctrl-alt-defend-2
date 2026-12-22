@@ -50,8 +50,8 @@ def level(n, draft):
     L = json.load(open(os.path.join(HERE, 'levels.json')))[str(n)]
     parts = levels.build_room(L)
     t = time.time()
-    res = 24 if draft else 40
-    v, fl = levels.bake(L, parts, res, 48 if draft else 220)
+    res = 16 if draft else 40
+    v, fl = levels.bake(L, parts, res, 12 if draft else 220)
     print(f'    baked in {time.time() - t:.1f}s')
     p = Pack()
     glass = []

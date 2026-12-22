@@ -2,6 +2,15 @@
 
 What changed for players, newest first.
 
+## [0.3.0] - 2026-12-22
+
+Level 2, Coffee Corner: a full kitchen with one lap through it and two espresso machines everybody wants.
+
+- Headphones slow down whoever comes near. Office Artillery hits hard and reaches the whole floor.
+- Tall furniture is in the way: a tower that aims cannot see past the vending machines.
+- The Chaser, The Chatterbox, The Old Guard and The Board Member walk in. The Repair Guy comes last.
+- All fourteen towers have their models, with every upgrade on the machine itself.
+
 ## [0.2.0] - 2026-12-22
 
 Your first day. Reception is a real floor now: 21 waves, a boss at the end of the afternoon, and a time card.

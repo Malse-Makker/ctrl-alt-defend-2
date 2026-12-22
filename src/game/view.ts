@@ -97,6 +97,7 @@ export class RoundView {
   private later: { t: number; f: () => void }[] = [];
   private time = 0;
   private gate = 0;
+  private doors: number[] = [];
   private door = 0;
   private readonly at: Spot = { x: 0, y: 0, dx: 1, dy: 0 };
   /** Red edges after a leak. */
@@ -713,7 +714,19 @@ export class RoundView {
     this.gate = Math.max(0, this.gate - dt * 2.2);
     this.door += dt * 0.7;
     for (const m of g.level.movers ?? []) pup.add(`movers/${m.m}`, { x: m.x, y: 0, z: m.y, turn: ((m.t ?? 0) * -Math.PI) / 2, spin: this.door, open: Math.min(1, this.gate * 1.6) });
-    pup.add('movers/yourdesk', { x: g.level.desk[0] + 0.5, y: 0, z: g.level.desk[1] + 0.5, turn: 0 });
+    g.level.look.doors.forEach((d, i) => {
+      if (d.kind !== 'double' && d.kind !== 'boss' && d.kind !== 'home') return;
+      const along = d.side === 'n' || d.side === 's';
+      const x = along ? d.at : d.side === 'w' ? 0 : g.level.w;
+      const z = along ? (d.side === 'n' ? 0 : g.level.h) : d.at;
+      let near = false;
+      for (const b of this.bodies.values()) near ||= Math.abs(b.sx - x) + Math.abs(b.sy - z) < 1.9;
+      const was = this.doors[i] ?? 0;
+      const now = (this.doors[i] = near ? Math.min(1, was + dt * 5) : Math.max(0, was - dt * 1.6));
+      if (near && was === 0) this.sound.play('gate', { pan: this.pan(x, z), rate: 0.5, vol: 0.5 });
+      pup.add(`movers/door_${d.kind}`, { x, y: 0, z, turn: { n: 0, w: Math.PI / 2, e: -Math.PI / 2, s: Math.PI }[d.side], open: now });
+    });
+    pup.add('movers/yourdesk', { x: g.level.desk[0] + 0.5, y: 0, z: g.level.desk[1] + 0.5, turn: ((g.level.deskTurn ?? 0) * -Math.PI) / 2 });
   }
 
   private fly(dt: number): void {

@@ -1,9 +1,11 @@
 // Plays the game by script in headless Chrome and takes pictures on the way.
 // tsx tools/drive.ts 1440x810 outdir "/?floor=1" "wait 1500; shot a; key 2; move 700 300; click 700 300; eval app.gov.fps; tap 200 300; tile 4 7; shot b"
 import { execSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 import puppeteer, { type KeyInput } from 'puppeteer-core';
 
 const [size = '1440x810', out = '.', path = '/', script = 'wait 1000; shot a'] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
 const [w, h] = size.split('x').map(Number);
 const base = process.env.BASE ?? 'http://127.0.0.1:5180';
 const touch = w < 900 || h < 520;

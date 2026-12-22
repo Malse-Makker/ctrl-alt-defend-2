@@ -1,4 +1,5 @@
 // The numbers on the sheet of a tower, in the words of a player.
+import type { HazardDef } from '../sim/data/level-types';
 import type { Tower } from '../sim/state';
 import type { Stats } from '../sim/stats';
 import type { TowerDef } from '../sim/data/towers';
@@ -72,4 +73,15 @@ export const QUIET: Record<string, string> = {
   net: 'No internet.',
   phone: 'On the phone.',
   audit: 'Being audited.',
+};
+
+/** What a floor throws at you, in one line each. */
+export const HAZARD_LINE: Partial<Record<HazardDef['kind'], [string, string]>> = {
+  lunch: ['Lunch!', 'A hungry crowd, and everybody walks faster.'],
+  nointernet: ['No internet', 'DIGITAL towers stop until the cable is back in.'],
+  smoke: ['Someone started an engine', 'Towers in the fumes reach less far.'],
+  firealarm: ['Fire alarm', 'Everybody stands still. Then everybody runs.'],
+  blinds: ['Blinds down', 'Nobody sees through the glass, you neither.'],
+  overheat: ['The cooling failed', 'Towers work at full speed, but the racks smoke.'],
+  pizza: ['Pizza!', 'Someone left it on the floor. Take it before it is gone.'],
 };

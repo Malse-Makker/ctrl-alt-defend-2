@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { makeTrack, trackAt } from '../src/sim/path';
-import { LEVELS } from '../src/sim/data/levels';
+import { LEVELS, READY } from '../src/sim/data/levels';
 import { TOWERS, TOWER_ORDER, pathBlock, type Tiers } from '../src/sim/data/towers';
 import { shown } from '../src/render/puppets';
 import { Pack } from '../src/render/pack';
@@ -42,7 +42,7 @@ describe('floors', () => {
         }
       }
     });
-    it(`${L.id} ${L.name}: has a baked room`, () => {
+    if (L.id <= READY) it(`${L.id} ${L.name}: has a baked room`, () => {
       const id = `l${String(L.id).padStart(2, '0')}`;
       expect(existsSync(`public/models/${id}.webp`)).toBe(true);
       expect([...pack(id).meshes.keys()]).toContain('room');

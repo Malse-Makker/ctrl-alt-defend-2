@@ -43,7 +43,7 @@ export interface Opening {
   /** Middle of the doorway along the wall. */
   at: number;
   w: number;
-  kind: 'open' | 'double' | 'revolving' | 'lift' | 'boss';
+  kind: 'open' | 'double' | 'revolving' | 'lift' | 'boss' | 'home';
 }
 
 export interface FloorLook {
@@ -56,8 +56,12 @@ export interface FloorLook {
   gloss: number;
 }
 
+/** A part of the floor in another material: the kitchen of a house, the other company. */
+export interface FloorArea extends FloorLook, Rect {}
+
 export interface RoomLook {
   floor: FloorLook;
+  areas?: FloorArea[];
   path: { a: string; edge: string; kind: 'runner' | 'painted' | 'worn' };
   wall: { a: string; b: string; trim: string; height?: number };
   windows: WindowRow[];
@@ -122,6 +126,8 @@ export interface LevelDef {
   /** The side door bosses call people in through. */
   sideDoor?: readonly Pt[];
   desk: Pt;
+  /** Which way people walk when they reach it: 0 east, 1 south, 2 west, 3 north. The chair is behind it. */
+  deskTurn?: 0 | 1 | 2 | 3;
   decor: Decor[];
   zones?: Zone[];
   /** Building is only allowed inside zones of this kind. */

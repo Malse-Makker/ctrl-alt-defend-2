@@ -1,5 +1,6 @@
 // The whole round as plain data. JSON.stringify(state) is a save game, the message a late player
 // gets when joining, and what two copies of the game compare to know they still agree.
+import type { HazardDef } from './data/level-types';
 import type { TargetMode, Tiers } from './data/towers';
 
 export type Mode = 'career' | 'bossrush' | 'endless';
@@ -253,8 +254,8 @@ export type Ev =
   | { t: 'collapse'; id: number }
   | { t: 'heal'; id: number; r: number; n: number }
   | { t: 'booked'; tiles: number[] }
-  | { t: 'warn'; kind: string; at: number }
-  | { t: 'hazard'; kind: string; on: boolean; until: number }
+  | { t: 'warn'; kind: HazardDef['kind']; at: number }
+  | { t: 'hazard'; kind: HazardDef['kind']; on: boolean; until: number }
   | { t: 'solved'; player: number; n: number }
   | { t: 'phone'; tx: number; ty: number; hung: boolean; n: number }
   | { t: 'pizza'; tx: number; ty: number; player: number; n: number }

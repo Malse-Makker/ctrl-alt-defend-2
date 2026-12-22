@@ -93,7 +93,10 @@ function ahead(g: Game): Need {
   let hidden = 0;
   let boss = 0;
   let time = 0;
+  let peakBox = 0;
+  let peakHidden = 0;
   for (let i = g.s.wave; i < Math.min(g.s.wave + 4, g.waves.total); i++) {
+    const before = { hp, box, hidden };
     for (const w of g.waves.wave(i)) {
       const d = COLLEAGUES[w.who];
       const h = weight(w.who) * w.n * (w.hp ?? 1);
@@ -104,9 +107,11 @@ function ahead(g: Game): Need {
       if (d.hidden) hidden += h;
       if (d.boss) boss += h;
     }
+    peakBox = Math.max(peakBox, (box - before.box) / Math.max(1, hp - before.hp));
+    peakHidden = Math.max(peakHidden, (hidden - before.hidden) / Math.max(1, hp - before.hp));
   }
   if (!hp) return { crowd: 1, box: 0, hidden: 0, boss: 0, hp: 8 };
-  return { crowd: Math.min(5, 0.9 + (n / Math.max(1, time)) * 0.9), box: box / hp, hidden: hidden / hp, boss: boss / hp, hp: hp / n };
+  return { crowd: Math.min(5, 0.9 + (n / Math.max(1, time)) * 0.9), box: Math.max(box / hp, peakBox * 0.7), hidden: Math.max(hidden / hp, peakHidden * 0.8), boss: boss / hp, hp: hp / n };
 }
 
 function worth(def: TowerDef, s: Stats, cover: number, need: Need): number {
@@ -158,7 +163,7 @@ function worth(def: TowerDef, s: Stats, cover: number, need: Need): number {
   // The more of what is coming only opens to box breakers or eyes that see everything, the more those count.
   const eyes = s.seesHidden || def.role === 'zone' || def.role === 'trap' || def.role === 'mortar' || def.role === 'chair' || def.role === 'smash';
   v *= 1 - need.box * (s.breaksBoxes ? -1.2 : 0.75);
-  v *= 1 - need.hidden * (eyes ? -1 : 0.7);
+  v *= 1 - need.hidden * (eyes ? -2.5 : 0.7);
   return v;
 }
 
@@ -289,7 +294,7 @@ export const beginner: Bot = {
     const fighters = g.shop.filter((k) => TOWERS[k].role !== 'economy' && TOWERS[k].role !== 'support');
     const turn = g.s.towers.length + g.s.totals.upgrades;
     if (g.s.towers.length < 7 && (turn % 3 !== 2 || g.s.towers.length < 2)) {
-      const k = fighters[(turn * 7) % fighters.length];
+      const k = fighters[(turn * 3 + (turn >> 1)) % fighters.length];
       const all = spotsFor(g, k).filter((c) => c.cover > 0);
       // A decent spot, not the best one.
       const s = all[Math.floor(all.length * 0.15) + (turn % 5)];

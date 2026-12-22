@@ -16,7 +16,9 @@ import { cls, h, text } from '../ui/dom';
 import type { Driver } from './driver';
 import { Reach } from './overlay';
 import { RoundView } from './view';
-import { QUIET, facts, traits } from './facts';
+import { HAZARD_LINE, QUIET, facts, traits } from './facts';
+import { Chore } from '../ui/chore';
+import type { HazardDef } from '../sim/data/level-types';
 
 export const HOTKEYS = '1234567890QWER';
 
@@ -67,6 +69,7 @@ export class Round {
   paused = false;
   /** Something lies on top of the desk (menu, mini-game). */
   covered = false;
+  private chore: Chore | null = null;
   private coach: HTMLElement | null = null;
   private coachStep = 0;
   private time = 0;
@@ -520,6 +523,20 @@ export class Round {
           app.sound.play(e.reason === 'won' ? 'win' : 'lose');
           this.notes.boss(null);
           break;
+        case 'warn':
+          if (e.kind === 'projector') this.notes.announce('The projector flickers', 'Finish what you are building.', { sec: 2.4 });
+          if (e.kind === 'blinds') this.notes.announce('The blinds rattle', 'In a moment nobody sees through the glass.', { sec: 2 });
+          app.sound.play('warn');
+          break;
+        case 'hazard':
+          this.hazard(e.kind, e.on);
+          break;
+        case 'solved':
+          if (e.player === this.me) this.endChore();
+          break;
+        case 'phone':
+          this.endChore();
+          break;
         case 'sold':
           if (this.picked === e.by) this.select(null);
           break;
@@ -530,6 +547,37 @@ export class Round {
           break;
       }
     }
+  }
+
+  // ---------------------------------------------------------------- jobs in between
+
+  private hazard(kind: HazardDef['kind'], on: boolean): void {
+    const { app } = this;
+    if (!on) return this.endChore();
+    const say = HAZARD_LINE[kind];
+    if (say) this.notes.announce(say[0], say[1], { sec: 3 });
+    app.sound.play(kind === 'phone' ? 'phone' : kind === 'firealarm' ? 'alarm' : kind === 'lunch' ? 'lift' : 'warn');
+    if (kind === 'firealarm') app.stage.addShake(0.3);
+    this.openChore();
+  }
+
+  /** Also after loading a saved round in the middle of one. */
+  private openChore(): void {
+    const { app, g } = this;
+    const kind = g.level.hazard?.kind;
+    if (this.chore || !g.s.hazard.on || g.s.hazard.solved.includes(this.me)) return;
+    if (kind !== 'projector' && kind !== 'nointernet' && kind !== 'form' && kind !== 'phone') return;
+    if (kind === 'projector') this.drop();
+    this.chore = new Chore(this.hud.el, kind, g.s.hazard.until - g.time, {
+      done: () => this.send({ c: 'solve' }),
+      phone: (hang) => this.send({ c: 'phone', hang }),
+      sound: (n) => app.sound.play(n),
+    });
+  }
+
+  private endChore(): void {
+    this.chore?.close();
+    this.chore = null;
   }
 
   // ---------------------------------------------------------------- somebody's first day
@@ -604,6 +652,8 @@ export class Round {
     fx.end(still ? real : dt);
     this.panel(real);
     this.notes.step(real, stage.insets.t);
+    if (this.g.s.hazard.on) this.openChore();
+    this.chore?.step(this.g.s.hazard.until - this.g.time);
     this.coachTick();
     stage.render(real);
     if (this.endT > 0 && (this.endT -= real) <= 0 && !this.ended) {
