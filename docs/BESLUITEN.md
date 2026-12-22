@@ -4,6 +4,13 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
+| 2026-12-22 | Multiplayer: de server stuurt een logboek ("12 stappen, dan zet speler 2 een toren neer") en elke browser speelt dat na. Elke 3 seconden een controlegetal; klopt het niet, dan komt er een verse kopie | Weinig data, vloeiend beeld, en valsspelen kan niet: de server beslist |
+| 2026-12-22 | In een team praat je met vaste zinnen en een aanwijzer op de vloer, geen vrije tekst | Snel op een telefoon, en vreemden kunnen elkaar niet uitschelden |
+| 2026-12-22 | Verlaat iemand het team, dan gaat zijn Coffee naar de rest en zijn zijn torens van iedereen | Het team kan door zonder dat er dode torens staan |
+| 2026-12-22 | De golven van level 6 tot 15 zijn gemaakt uit een thema per level en daarna met bots op sterkte gebracht (`tools/waves.ts`) | Elk level zijn eigen soort drukte, en de moeilijkheid is gemeten in plaats van gegokt |
+| 2026-12-22 | Collega's betalen op latere vloeren iets minder of meer (`pay` per level) | Zwaardere golven werden niet moeilijker omdat ze ook meer opleverden |
+| 2026-12-22 | Town Hall: twee deuren, maar één gedeeld gangpad naar je bureau | Twee losse paden waren niet te winnen |
+| 2026-12-22 | Release Night loopt van 20.30 uur tot zonsopkomst | Het enige nachtlevel; je ziet het buiten licht worden als je wint |
 | 2026-12-22 | Levels opnieuw getekend: het pad kan nu ook naar links, rechts of naar jou toe bij je bureau aankomen | Elke vloer krijgt een eigen vorm (spiraal in de kantine, ronde om de tafel in de Boardroom) |
 | 2026-12-22 | De klusjes zijn kaartjes aan de rand van het scherm: twee schuiven (projector), kabels leggen, een HR-formulier, een telefoon ophangen | Het spel loopt door terwijl je het klusje doet; je ziet de vloer altijd |
 | 2026-12-22 | De winkel toont alle torens die je tot en met dit level hebt vrijgespeeld | Zoals versie 1, en je ziet per level precies wat er nieuw is |

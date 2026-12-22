@@ -35,10 +35,10 @@
 .tick:hover { background: #ebe1ca; } .tick.r { flex-direction: row-reverse; text-align: right; justify-content: space-between; }
 .tick i { flex: none; width: 26px; height: 26px; border: 2.5px solid var(--ink); border-radius: 3px; background: var(--chalk); }
 .tick.on i { background: linear-gradient(45deg, transparent 43%, var(--tomato) 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--tomato) 43% 57%, transparent 57%), var(--chalk); }
-.sign { position: relative; width: 100%; height: 56px; border: 0; border-bottom: 2.5px solid var(--ink); background: #ebe1ca; border-radius: 3px 3px 0 0; font-size: 16px; font-weight: 650; }
-.sign:disabled { opacity: .45; cursor: default; background: none; } .sign:hover:not(:disabled) { background: #e3d6b8; }
-.sign i { position: absolute; inset: 4px 60px; } .sign svg { width: 100%; height: 100%; } .sign path { fill: none; stroke: #26385a; stroke-width: 2.6; stroke-dasharray: 420; stroke-dashoffset: 420; stroke-linecap: round; }
-.sign.on span { opacity: 0; } .sign.on path { stroke-dashoffset: 0; transition: stroke-dashoffset .4s; }
+.autograph { position: relative; width: 100%; height: 56px; border: 0; border-bottom: 2.5px solid var(--ink); background: #ebe1ca; border-radius: 3px 3px 0 0; font-size: 16px; font-weight: 650; }
+.autograph:disabled { opacity: .45; cursor: default; background: none; } .autograph:hover:not(:disabled) { background: #e3d6b8; }
+.autograph i { position: absolute; inset: 4px 60px; } .autograph svg { width: 100%; height: 100%; } .autograph path { fill: none; stroke: #26385a; stroke-width: 2.6; stroke-dasharray: 420; stroke-dashoffset: 420; stroke-linecap: round; }
+.autograph.on span { opacity: 0; } .autograph.on path { stroke-dashoffset: 0; transition: stroke-dashoffset .4s; }
 
 .chore .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .chore .two .cap { min-height: 46px; font-size: 17px; }
@@ -49,7 +49,7 @@
 @media (max-height: 520px) and (orientation: landscape) {
   .chore { top: calc(6px + var(--safe-t)); width: 270px; padding: 8px 10px 0; } .chore p { display: none; } .chore h3 { font-size: 17px; }
   .chore .job { margin-top: 6px; } .chore .left { margin: 8px -10px 0; } .chore .screen { margin: 0 auto 2px; width: 74%; } .knob { min-height: 40px; }
-  .chore .boxes { min-height: 128px; gap: 0; } .tick { min-height: 42px; font-size: 15px; } .sign { height: 44px; }
+  .chore .boxes { min-height: 128px; gap: 0; } .tick { min-height: 42px; font-size: 15px; } .autograph { height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .chore, .tick { animation: none; } }
 /* the staff pass of somebody new steps aside for the job */

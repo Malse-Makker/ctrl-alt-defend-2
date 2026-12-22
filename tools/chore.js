@@ -18,7 +18,7 @@
     for (const p of plugs) if (!c.classList.contains('good')) p.click();
     return `cables ${c.className}`;
   }
-  const sign = c.querySelector('.sign');
+  const sign = c.querySelector('.autograph');
   if (sign) {
     for (let i = 0; i < 3; i++) [...c.querySelectorAll('.tick')].at(-1).click();
     sign.click();

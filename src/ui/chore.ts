@@ -122,7 +122,7 @@ export class Chore {
   private form(): HTMLElement {
     const lines = ['I have read this form.', 'I have also read the line above.', 'I look forward to the next form.'];
     const list = h('div', { class: 'boxes' });
-    const sign = h('button', { class: 'sign', type: 'button', disabled: true, onclick: () => {
+    const sign = h('button', { class: 'autograph', type: 'button', disabled: true, onclick: () => {
       if (this.finished) return;
       cls(sign, 'on', true);
       this.hooks.sound('stamp');

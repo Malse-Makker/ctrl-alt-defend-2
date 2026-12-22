@@ -2,6 +2,13 @@
 
 What changed for players, newest first.
 
+## [0.11.0] - 2026-12-22
+
+Level 10, Boardroom II: the same table, now in a glass room.
+
+- Every half minute the blinds come down, and for ten seconds nobody sees through the glass.
+- Everybody you met so far is here, and Your Line Manager brought more agenda points.
+
 ## [0.10.0] - 2026-12-22
 
 Level 9, Town Hall: two entrances, one aisle, and you are on the stage.
