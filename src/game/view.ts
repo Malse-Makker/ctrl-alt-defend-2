@@ -127,8 +127,9 @@ export class RoundView {
         const up = glass(x, y - 1);
         const down = glass(x, y + 1);
         // A corner gets half a blind each way.
-        if (l || r) this.blinds.push({ x: x + 0.5 + (l ? (r ? 0 : -0.47) : 0.47), z: y + 0.5, turn: 0 });
-        if (up || down) this.blinds.push({ x: x + 0.5, z: y + 0.5 + (up ? (down ? 0 : -0.47) : 0.47), turn: Math.PI / 2 });
+        const corner = (l || r) && (up || down) ? 0.47 : 0;
+        if (l || r) this.blinds.push({ x: x + 0.5 + (l ? -corner : corner), z: y + 0.5, turn: 0 });
+        if (up || down) this.blinds.push({ x: x + 0.5, z: y + 0.5 + (up ? -corner : corner), turn: Math.PI / 2 });
       }
     }
   }

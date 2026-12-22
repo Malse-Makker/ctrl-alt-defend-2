@@ -141,7 +141,7 @@ export const THEMES: Record<number, Theme> = {
     from: 54,
     to: 760,
     bend: 1.5,
-    scale: 1.2,
+    scale: 1.0,
     waves: [
       'intern 2, newhire 1',
       'newhire 1, chaser 1',
@@ -172,7 +172,7 @@ export const THEMES: Record<number, Theme> = {
     from: 56,
     to: 720,
     bend: 1.5,
-    scale: 1,
+    scale: 0.85,
     waves: [
       'intern 1',
       'newhire 1, intern 1',
@@ -204,7 +204,7 @@ export const THEMES: Record<number, Theme> = {
     from: 56,
     to: 780,
     bend: 1.5,
-    scale: 1,
+    scale: 0.85,
     waves: [
       'newhire 1',
       'intern 2, chaser 1',
@@ -236,7 +236,7 @@ export const THEMES: Record<number, Theme> = {
     from: 60,
     to: 860,
     bend: 1.5,
-    scale: 1.4,
+    scale: 1.6,
     waves: [
       'intern 1, newhire 1',
       'chaser 1',
@@ -268,7 +268,7 @@ export const THEMES: Record<number, Theme> = {
     from: 60,
     to: 880,
     bend: 1.5,
-    scale: 1.3,
+    scale: 1.55,
     waves: [
       'chaser 1',
       'newhire 1, intern 1',
@@ -300,7 +300,7 @@ export const THEMES: Record<number, Theme> = {
     from: 60,
     to: 860,
     bend: 1.45,
-    scale: 1.1,
+    scale: 0.85,
     waves: [
       'intern 1, newhire 1',
       'chaser 1, newhire 1',

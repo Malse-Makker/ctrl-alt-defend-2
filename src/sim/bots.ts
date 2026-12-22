@@ -36,6 +36,8 @@ interface Spot {
   tx: number;
   ty: number;
   cover: number;
+  /** The same for each walkway. */
+  per?: number[];
 }
 
 /** Tiles that take this tower, best view of the walkway first. */
@@ -48,10 +50,10 @@ export function spotsFor(g: Game, k: string, range = TOWERS[k].base.range): Spot
       if (g.tileWhy(k, tx, ty) || g.towerAt(tx, ty)) continue;
       const reach = def.base.global ? 99 : range * (g.isDark(tx, ty) ? 0.6 : 1) * (g.board.has(tx, ty, T.raised) ? 1.25 : 1);
       const c = g.board.cover(tx, ty, reach, { sight, anywhere: def.base.global });
-      let cover = c.tiles;
-      if (g.board.has(tx, ty, T.cold)) cover *= 0.5;
-      if (def.damageClass === 'digital' && g.board.has(tx, ty, T.badwifi)) cover *= 0.6;
-      out.push({ tx, ty, cover });
+      let less = 1;
+      if (g.board.has(tx, ty, T.cold)) less *= 0.5;
+      if (def.damageClass === 'digital' && g.board.has(tx, ty, T.badwifi)) less *= 0.6;
+      out.push({ tx, ty, cover: c.tiles * less, per: c.per.map((n) => n * less) });
     }
   }
   return out.sort((a, b) => b.cover - a.cover || a.ty - b.ty || a.tx - b.tx);
@@ -181,7 +183,7 @@ interface Plan {
  * upgrade on what it adds per Coffee, and waits for the best one if it is worth it.
  */
 export function thinker(o: { name: string; machines: number; saves: boolean }): Bot {
-  const coverOf = new Map<string, number>();
+  const coverOf = new Map<string, number[]>();
   let spots = new Map<string, Spot[]>();
   let seen = '';
   // Saving up is for quiet times: after somebody got through, anything that helps now is better.
@@ -210,6 +212,12 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
         const mine = g.s.towers.filter((t) => t.owner === 0);
         const fighting = mine.filter((t) => TOWERS[t.k].role !== 'economy').length;
         const machines = mine.length - fighting;
+        // With two busy entrances, the one with the least in front of it counts most.
+        const held = g.board.tracks.map(() => 6);
+        if (g.level.allDoors) for (const t of mine) coverPer(g, t, coverOf).forEach((n, i) => (held[i] += (n * (20 + t.spent)) / 20));
+        const most = Math.max(...held);
+        const pull = held.map((n) => Math.min(3, most / n));
+        const useful = (c: Spot): number => (g.level.allDoors && c.per ? c.per.reduce((sum, n, i) => sum + n * pull[i], 0) : c.cover);
         const wavesLeft = Math.min(30, g.waves.total - g.s.wave);
         if (machines < o.machines && fighting >= 2 + machines * 2 && wavesLeft > 9 && g.shop.includes('coffee')) {
           const s = farSpot(g, 'coffee');
@@ -227,6 +235,7 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
           // One pair of eyes per stretch of walkway.
           const eyes = def.role === 'zone' || def.role === 'trap';
           const dark = (x: number, y: number): boolean => !mine.some((t) => ['zone', 'trap'].includes(TOWERS[t.k].role) && Math.hypot(t.tx - x, t.ty - y) < 5);
+          if (g.level.allDoors) list = [...list].sort((a, b) => useful(b) - useful(a));
           const s = list.find((c) => {
             if (eyes && need.hidden > 0.1 && !dark(c.tx, c.ty) && list!.some((o) => o.cover > c.cover * 0.6 && dark(o.tx, o.ty))) return false;
             const chk = g.canPlace(k, c.tx, c.ty);
@@ -235,7 +244,7 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
           if (!s || s.cover <= 0) continue;
           const cost = g.price(k);
           const same = g.copies(k, 0);
-          plans.push({ cost, gain: worth(def, computeStats(def, [0, 0, 0]), s.cover, need, eyes && dark(s.tx, s.ty)) * (def.base.global ? 0.4 : 1) * (same ? 0.9 : 1.15), buy: () => g.place(k, s.tx, s.ty).ok });
+          plans.push({ cost, gain: worth(def, computeStats(def, [0, 0, 0]), useful(s), need, eyes && dark(s.tx, s.ty)) * (def.base.global ? 0.4 : 1) * (same ? 0.9 : 1.15), buy: () => g.place(k, s.tx, s.ty).ok });
         }
         for (const t of mine) {
           const def = TOWERS[t.k];
@@ -270,14 +279,16 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
   };
 }
 
-function cover(g: Game, t: Tower, memo: Map<string, number>): number {
+function coverPer(g: Game, t: Tower, memo: Map<string, number[]>): number[] {
   const def = TOWERS[t.k];
   const s = g.stats(t);
   const key = `${t.k},${t.tx},${t.ty},${Math.round(s.range * 10)},${g.s.cleared.length}`;
   let c = memo.get(key);
-  if (c === undefined) memo.set(key, (c = g.board.cover(t.tx, t.ty, s.range, { sight: needsSight(def), anywhere: s.global }).tiles));
+  if (c === undefined) memo.set(key, (c = g.board.cover(t.tx, t.ty, s.range, { sight: needsSight(def), anywhere: s.global }).per));
   return c;
 }
+
+const cover = (g: Game, t: Tower, memo: Map<string, number[]>): number => coverPer(g, t, memo).reduce((a, b) => a + b, 0);
 
 /** Puts one tower down and watches. */
 export const idle: Bot = {

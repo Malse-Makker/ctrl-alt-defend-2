@@ -38,6 +38,8 @@ export interface Gate {
 }
 
 export interface Cover {
+  /** Tiles of each walkway. */
+  per: number[];
   /** Points on the walkway you reach, every quarter tile. */
   pts: { x: number; y: number }[];
   /** Tiles of walkway covered, and which part of all walkway that is. */
@@ -198,6 +200,7 @@ export class Board {
   /** What a tower on this tile covers of the walkway. */
   cover(tx: number, ty: number, range: number, o: { sight: boolean; anywhere?: boolean; blinds?: boolean; door?: boolean }): Cover {
     const pts: Cover['pts'] = [];
+    const per = this.tracks.map(() => 0);
     let all = 0;
     const x = tx + 0.5;
     const y = ty + 0.5;
@@ -211,9 +214,10 @@ export class Board {
         if (!o.anywhere && !this.sameRoom(x, y, p.x, p.y)) continue;
         if (o.sight && !this.sees(tx, ty, track, d, o.blinds ?? false)) continue;
         pts.push({ x: p.x, y: p.y });
+        per[track] += GRAIN;
       }
     });
-    return { pts, tiles: pts.length * GRAIN, share: all ? pts.length / all : 0 };
+    return { pts, per, tiles: pts.length * GRAIN, share: all ? pts.length / all : 0 };
   }
 
   /** Straight ahead from a tile until a tall thing or the edge of the floor. */

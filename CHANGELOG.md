@@ -2,6 +2,16 @@
 
 What changed for players, newest first.
 
+## [0.5.0] - 2026-12-22
+
+Level 4, Canteen: a spiral round the lunch tables, with everybody going for soup at the same time.
+
+- When lunch starts, a crowd walks in and everyone hurries.
+- The Shredder grinds down everyone in its zone and shows hidden colleagues to your other towers.
+- Thumbtacks go on the walkway itself. They need no view, and there is a strip by the queue where only they fit.
+- The Impersonator is hidden: towers that aim do not see him.
+- The Cleaner is last. He sweeps up tacks and mops the Shredder zone.
+
 ## [0.4.0] - 2026-12-22
 
 Level 3, Presentation Room: long tables, a big screen, and a projector that will not behave.
