@@ -2,6 +2,14 @@
 
 What changed for players, newest first.
 
+## [0.10.0] - 2026-12-22
+
+Level 9, Town Hall: two entrances, one aisle, and you are on the stage.
+
+- Towers on the wooden steps of the stand reach further.
+- When the fire alarm goes, everybody stops, and then everybody runs.
+- The Motivational Poster does nothing itself. The towers around it reload faster.
+
 ## [0.9.0] - 2026-12-22
 
 Level 8, Hot Desks: nobody owns a desk, so you build on everyone else’s.
