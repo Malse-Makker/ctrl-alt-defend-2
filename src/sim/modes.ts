@@ -3,6 +3,7 @@ import { COLLEAGUES, weight } from './data/colleagues';
 import type { LevelDef } from './data/level-types';
 import { ipow, rollFrom } from './math';
 import type { Mode } from './state';
+import { TWISTS, type TwistId } from './twists';
 import { parseWave, type Group } from './waves';
 
 export interface WaveSource {
@@ -83,7 +84,16 @@ function endlessWave(i: number, seed: number): Group[] {
   return out;
 }
 
-export function waveSource(level: LevelDef, mode: Mode, seed: number): WaveSource {
+export function waveSource(level: LevelDef, mode: Mode, seed: number, twist: TwistId | null = null): WaveSource {
+  const count = twist ? (TWISTS[twist].count ?? 1) : 1;
+  const plain = source(level, mode, seed);
+  if (count === 1) return plain;
+  // Twice the people in the same time, and there is only ever one boss.
+  const wave = (i: number): Group[] => plain.wave(i).map((g) => (COLLEAGUES[g.who].boss ? g : { ...g, n: Math.max(1, Math.round(g.n * count)), gap: g.gap / Math.max(1, count) }));
+  return { total: plain.total, wave };
+}
+
+function source(level: LevelDef, mode: Mode, seed: number): WaveSource {
   if (mode === 'bossrush') return { total: RUSH_ORDER.length, wave: rushWave };
   if (mode === 'endless') {
     const made = new Map<number, Group[]>();

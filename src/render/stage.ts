@@ -341,18 +341,46 @@ export class Stage implements Eyes {
   slide = { x: 0, y: 0 };
   private slid = { x: 0, y: 0 };
 
+  /** A moment in which the camera leans in on somebody. It goes back by itself. */
+  private lean: { at: () => { x: number; z: number } | null; zoom: number; left: number; k: number; x: number; z: number } | null = null;
+
+  glance(at: () => { x: number; z: number } | null, zoom: number, seconds: number): void {
+    const p = at();
+    if (this.calm || !p) return;
+    this.lean = { at, zoom, left: seconds, k: this.lean?.k ?? 0, x: this.lean?.x ?? p.x, z: this.lean?.z ?? p.z };
+  }
+
+  /** Back at once: somebody wants to do something. */
+  letGo(): void {
+    if (this.lean) this.lean.left = 0;
+  }
+
   private placeCamera(dt: number): void {
     const cam = this.camera;
     const dir = this.base.pos.clone().sub(this.base.target).normalize();
     const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
     const up = dir.clone().cross(right);
-    const dist = this.base.dist / this.zoom;
+    let dist = this.base.dist / this.zoom;
     const t = this.base.target.clone().addScaledVector(right, this.pan.x).addScaledVector(up, this.pan.y);
     const ease = 1 - Math.exp(-dt * 9);
     this.slid.x += (this.slide.x - this.slid.x) * ease;
     this.slid.y += (this.slide.y - this.slid.y) * ease;
     const see = this.half(this.zoom);
     t.addScaledVector(right, (-this.slid.x / this.width) * 2 * see.x).addScaledVector(up, (this.slid.y / this.height) * 2 * see.y);
+    const l = this.lean;
+    if (l) {
+      l.left -= dt;
+      const p = l.at();
+      if (p) {
+        l.x += (p.x - l.x) * Math.min(1, dt * 6);
+        l.z += (p.z - l.z) * Math.min(1, dt * 6);
+      }
+      l.k += ((l.left > 0 ? 1 : 0) - l.k) * (1 - Math.exp(-dt * (l.left > 0 ? 5 : 4)));
+      const k = l.k * l.k * (3 - 2 * l.k);
+      t.lerp(new THREE.Vector3(l.x, 0.7, l.z), k * 0.85);
+      dist += (Math.min(dist, this.base.dist / l.zoom) - dist) * k;
+      if (l.left <= 0 && l.k < 0.005) this.lean = null;
+    }
     cam.position.copy(t).addScaledVector(dir, dist).addScaledVector(right, this.sway.x * dist * 0.1).addScaledVector(up, this.sway.y * dist * 0.1);
     if (this.shake > 0.001) {
       this.shakeT += dt * 34;

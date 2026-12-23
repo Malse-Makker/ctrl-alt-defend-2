@@ -58,6 +58,8 @@ export const STRIP: LevelDef = {
 /** The round of an act, ready to run. The test runs the same one. */
 export function rehearse(a: Act): Game {
   const g = new Game(STRIP, { seed: 7, shop: a.towers.map((t) => t.k) });
+  // No cat here: this is about what the tower does.
+  g.s.catAt = 1e9;
   g.s.wallets = g.s.wallets.map(() => 1e6);
   g.s.phase = 'running';
   g.s.timer = 1e6;

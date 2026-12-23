@@ -25,6 +25,8 @@ export interface Desk {
   /** A card about somebody is on the table. */
   card(): boolean;
   chore(): { to: Spot; from?: Spot } | null;
+  /** A cup somebody left, as long as you never picked one up or when you ask. */
+  cup(asked: boolean): Spot | null;
   click(): void;
 }
 
@@ -117,6 +119,12 @@ export class Guide {
     if (box && (this.idle > (wait < 8 ? 0.9 : 3) || this.asked > 0)) {
       this.step = { do: 'unwrap', id: box.id };
       return this.act(dt);
+    }
+    const cup = this.idle > 0.7 || this.asked > 0 ? d.cup(this.asked > 0) : null;
+    if (cup) {
+      this.step = null;
+      this.tell(['coffee', 'Free Coffee! Tap the cup.']);
+      return this.point(dt, cup);
     }
     if (this.asked <= 0 && this.idle < wait) return this.rest();
     this.thinkT -= dt;

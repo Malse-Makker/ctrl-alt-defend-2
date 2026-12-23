@@ -32,5 +32,6 @@ export const ICON = {
   sad: svg('<circle cx="12" cy="12" r="9"/><path d="M8.500 16.500c1.800-2.400 5.200-2.400 7 0M9 9.500v.1M15 9.500v.1"/>'),
   happy: svg('<circle cx="12" cy="12" r="9"/><path d="M7.800 13.500c1.600 4 6.800 4 8.400 0zM9 9v.1M15 9v.1"/>'),
   turn: svg('<path d="M18.5 8.500A7.5 7.5 0 1 0 19.5 13M19 4v4.800h-4.8"/>'),
+  undo: svg('<path d="M9 4 3.500 9.500 9 15M4 9.500h10a5.200 5.200 0 0 1 0 10.400H9.500" stroke-width="3"/>'),
 } as const;
 export type IconName = keyof typeof ICON;

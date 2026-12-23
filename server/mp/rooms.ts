@@ -49,7 +49,7 @@ export class Room {
     /** The highest floor the host has been to. */
     readonly reach = 1,
   ) {
-    this.settings = { level: Math.min(reach, Math.max(...Object.keys(LEVELS).map(Number))), mode: 'career', shared: false, own: true };
+    this.settings = { level: Math.min(reach, Math.max(...Object.keys(LEVELS).map(Number))), mode: 'career', shared: false, own: true, easy: false };
   }
 
   get playing(): boolean {
@@ -157,6 +157,7 @@ export class Room {
     }
     if (typeof o.shared === 'boolean') s.shared = o.shared;
     if (typeof o.own === 'boolean') s.own = o.own;
+    if (typeof o.easy === 'boolean') s.easy = o.easy;
     this.settings = s;
     this.touched = Date.now();
     return null;
@@ -167,8 +168,8 @@ export class Room {
     if (this.playing) return 'You are already at work.';
     this.seats = this.seats.filter((s) => s.here || Date.now() - s.seen < 20_000);
     this.host = Math.max(0, this.seats.findIndex((s) => s.here));
-    const { level, mode, shared, own } = this.settings;
-    this.game = new Game(LEVELS[level], { seed, mode, players: this.seats.length, shared, own });
+    const { level, mode, shared, own, easy } = this.settings;
+    this.game = new Game(LEVELS[level], { seed, mode, players: this.seats.length, shared, own, easy });
     this.speed = 1;
     this.paused = false;
     this.acc = 0;

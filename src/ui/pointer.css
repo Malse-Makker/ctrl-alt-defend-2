@@ -16,6 +16,15 @@
   .coach { font-size: 16px; } .helpkey { right: 8px; bottom: calc(var(--deck, 104px) + 8px); } .helpkey > .cap { width: 46px; min-height: 46px; }
   .coach { max-width: calc(100vw - 130px); }
 }
+/* taking back what you just did: right above the hand */
+.undo { position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(var(--deck, 104px) + 80px); pointer-events: auto; z-index: 2; }
+.undo > .cap { position: relative; width: 52px; min-height: 52px; padding: 0; overflow: hidden; } .undo img { width: 46px; height: 46px; margin: -4px 0 0 6px; }
+.undo svg { position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; padding: 3px; border-radius: 50%; background: var(--ink); color: var(--paper); }
+.undo i { position: absolute; left: 5px; right: 5px; bottom: 4px; height: 4px; border-radius: 2px; background: var(--mustard); transform-origin: 0 50%; }
+@media (max-height: 520px) and (orientation: landscape) { .undo { right: calc(290px + var(--safe-r)); bottom: calc(8px + var(--safe-b)); } .undo > .cap { width: 44px; min-height: 40px; } .undo img { width: 38px; height: 38px; } .undo svg { width: 22px; height: 22px; } }
+@media (max-width: 699px) and (orientation: portrait) { .undo { right: 8px; bottom: calc(var(--deck, 104px) + 66px); } .undo > .cap { width: 46px; min-height: 46px; } .undo img { width: 40px; height: 40px; } }
+/* Next to the order sheet of a tower, never on top of it. */
+@media (min-width: 700px) and (min-height: 521px) { :has(> .sheet:not(.left)) > .helpkey, :has(> .sheet:not(.left)) > .undo { right: calc(398px + var(--safe-r)); } }
 /* Above the name plate of a boss. */
 :has(.plate:not(.off)) > .coach { bottom: calc(var(--deck, 104px) + 76px); }
 @media (max-height: 520px) and (orientation: landscape) { :has(.plate:not(.off)) > .coach { bottom: calc(var(--deck, 54px) + 70px); } }

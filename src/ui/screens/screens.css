@@ -74,7 +74,7 @@ img[src=""] { visibility: hidden; }
 .sign footer { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; } .sign .best, .sign .locked { color: #5b5440; } .go2 > .cap { font-size: 20px; min-height: 48px; padding: 0 26px; font-weight: 750; }
 
 .shifts { display: flex; gap: 4px; padding: 4px; border-radius: 8px; background: #e2d7bd; align-self: flex-start; } .shifts button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 6px; background: none; font-weight: 680; white-space: nowrap; } .shifts button:hover { background: #d6c9a9; } @media (max-width: 520px) { .shifts { align-self: stretch; } .shifts button { flex: 1; padding: 0 6px; font-size: 15px; } }
-.pace button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; } .pace svg { width: 26px; height: 26px; }
+.pace button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; } .pace svg, .paced svg { width: 26px; height: 26px; } .paced { display: flex; align-items: center; gap: 8px; font-weight: 650; } .plan .pace { align-self: stretch; margin-top: 10px; } .plan .pace button { flex: 1; } .plan .paced { margin-top: 10px; }
 .shifts .on, .shifts .on:hover { background: var(--ink); color: var(--chalk); }
 .bossline { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; } .bossline figure { margin: 0; } .bossline img { width: 100%; max-width: 72px; display: block; } .bossline .did img { filter: grayscale(1); opacity: .5; }
 

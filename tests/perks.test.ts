@@ -27,7 +27,11 @@ describe('perks', () => {
     expect(g.s.rules.cad).toBe(plain.s.rules.cad - 24);
     g.payTo(0, 1000);
     const r = g.place('stapler', ...spot(g, 'stapler'));
+    // Before the day starts everything comes back.
+    expect(g.sellValue(g.tower(r.id!)!)).toBe(r.cost!);
+    g.s.phase = 'running';
     expect(g.sellValue(g.tower(r.id!)!)).toBe(Math.floor(r.cost! * 0.75));
+    g.s.phase = 'plan';
     expect(g.place('chair', ...spot(g, 'chair')).ok).toBe(true);
     expect(g.place('chair', ...spot(g, 'chair')).ok).toBe(true);
     expect(g.place('chair', ...spot(g, 'chair')).why).toBe('You only get 2 of these.');

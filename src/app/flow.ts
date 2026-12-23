@@ -286,6 +286,8 @@ export class Flow {
           seated = true;
           history.replaceState(null, '', this.address(team.info.code));
           if (!team.info.playing) this.meet();
+          // Whoever likes an easy day starts the team with one.
+          if (hello.t !== 'back' && team.you === team.info.host && this.app.store.p.settings.easy) team.set({ easy: true });
         } else if (this.meeting) this.meeting.show(team.info, team.you);
         // Somebody called the day off while you were working.
         else if (this.round && !team.info.playing && !this.round.g.over) void this.toMeeting();

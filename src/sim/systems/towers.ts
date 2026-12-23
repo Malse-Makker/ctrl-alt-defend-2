@@ -76,11 +76,12 @@ export function damage(g: Game, f: Foe, amount: number, o: Hit): { dealt: number
 export function killed(g: Game, f: Foe, after: number, by?: Tower): void {
   const def = COLLEAGUES[f.k];
   const tot = g.s.totals;
-  const pay = g.earn(killPay(def) * damping(g.s.wave) * (g.s.mode === 'career' ? (g.level.pay ?? 1) : 1));
+  const pay = g.earn(killPay(def) * damping(g.s.wave) * (g.s.mode === 'career' ? (g.level.pay ?? 1) : 1) * (g.twist?.pay ?? 1));
   tot.fromKills += pay;
   if (by) by.kills++;
   tot.kills[f.k] = (tot.kills[f.k] ?? 0) + 1;
   g.emit({ t: 'kill', id: f.id, k: f.k, x: f.x, y: f.y, pay, after });
+  g.leaveCup(f, after);
   if (def.split) {
     const heavier = f.max / def.hp;
     for (let i = 0; i < def.split.n; i++) spawnFoe(g, def.split.into, f.track, f.d - 0.15 - 0.3 * i, true, heavier);

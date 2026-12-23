@@ -41,6 +41,8 @@ export function game(extra: Partial<LevelDef> = {}, o: Options = {}): Game {
   g.s.wallets = g.s.wallets.map(() => 1e5);
   g.s.phase = 'running';
   g.s.timer = 1e6;
+  // The cat has the day off: she would keep the first person busy.
+  g.s.catAt = 1e9;
   return g;
 }
 

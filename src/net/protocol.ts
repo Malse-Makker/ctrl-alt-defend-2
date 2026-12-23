@@ -19,6 +19,8 @@ export interface TeamSettings {
   shared: boolean;
   /** Only the one who built a tower may upgrade or sell it. */
   own: boolean;
+  /** Everybody who walks in gives up sooner. */
+  easy: boolean;
 }
 
 export interface TeamPlayer {

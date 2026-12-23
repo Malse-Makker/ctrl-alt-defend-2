@@ -7,7 +7,9 @@ import { Game } from '../src/sim/game';
 import { hashText } from '../src/sim/math';
 import { computeStats } from '../src/sim/stats';
 import { parseWave } from '../src/sim/waves';
+import { LEVELS } from '../src/sim/data/levels';
 import { L1 } from '../src/sim/data/levels/l01';
+import { TWISTS, twistsFor, type TwistId } from '../src/sim/twists';
 import { build, game, order, put, wait } from './lab';
 
 describe('Coffee', () => {
@@ -858,6 +860,137 @@ describe('the same round twice', () => {
     const c = Game.from(L1, JSON.parse(JSON.stringify(b.s)));
     c.run(23);
     expect(hashText(JSON.stringify(c.s))).toBe(hashText(JSON.stringify(a.s)));
+  });
+});
+
+describe('the cat on your desk', () => {
+  it('keeps one person busy, and then she sleeps', () => {
+    const g = game();
+    g.s.catAt = 0;
+    const seen: string[] = [];
+    for (const x of [21, 20]) put(g, 'archivist', x);
+    while (g.s.foes.length) {
+      g.step();
+      seen.push(...g.drain().map((e) => e.t).filter((t) => t === 'cat' || t === 'leak'));
+    }
+    expect(seen).toEqual(['cat', 'leak']);
+    expect(g.s.focus).toBe(g.s.focusMax - COLLEAGUES.archivist.focus);
+    expect(g.s.totals.leaks.archivist).toBe(1);
+    // The day in the lab is shorter than her nap.
+    expect(g.s.catAt - g.s.tick).toBeGreaterThan((E.CAT_NAP - 10) * E.TICK_RATE);
+    g.s.catAt = g.s.tick + 5;
+    g.run(1);
+    expect(g.drain().filter((e) => e.t === 'awake')).toHaveLength(1);
+  });
+
+  it('does nothing about a boss', () => {
+    const g = game();
+    g.s.catAt = 0;
+    put(g, 'headofcomms', 21);
+    wait(g, 8);
+    expect(g.s.focus).toBeLessThan(g.s.focusMax);
+    expect(g.s.catAt).toBe(0);
+  });
+});
+
+describe('changing your mind', () => {
+  it('gives everything back, for a tower and for a model', () => {
+    const g = game();
+    const id = g.place('stapler', 5, 3).id!;
+    const full = g.coffee();
+    g.upgrade(id);
+    expect([g.tower(id)!.lv, g.coffee() < full]).toEqual([2, true]);
+    expect(g.undo().ok).toBe(true);
+    expect([g.tower(id)!.lv, g.coffee(), g.tower(id)!.spent]).toEqual([1, full, 14]);
+    expect(g.undo().ok).toBe(false);
+    g.place('computer', 7, 3);
+    g.undo();
+    expect([g.s.towers.length, g.coffee()]).toEqual([1, full]);
+  });
+
+  it('is too late after ten seconds, after a new wave, or once it sent somebody away', () => {
+    const late = game();
+    late.place('stapler', 5, 3);
+    wait(late, E.UNDO_TIME + 0.2);
+    expect(late.canUndo()).toBeNull();
+    const wave = game();
+    wave.place('coffee', 5, 3);
+    wave.callWave();
+    expect(wave.canUndo()).toBeNull();
+    const used = game();
+    used.place('stapler', 5, 3);
+    put(used, 'intern', 4, 1);
+    wait(used, 1.5);
+    expect([used.s.foes.length, used.canUndo()]).toEqual([0, null]);
+  });
+
+  it('before the day starts you sell for what you paid', () => {
+    const g = game();
+    g.s.phase = 'plan';
+    const before = g.coffee();
+    const id = build(g, 'stapler', 5, 3, '2');
+    g.sell(id);
+    expect(g.coffee()).toBe(before);
+  });
+
+  it('nobody can take back what somebody else paid for', () => {
+    const g = game({}, { players: 2 });
+    g.place('stapler', 5, 3, 0);
+    expect([g.undo(1).ok, g.undo(0).ok]).toEqual([false, true]);
+  });
+});
+
+describe('cups people leave behind', () => {
+  const messy = (): Game => {
+    const g = game();
+    for (let i = 0; i < 60 && !g.s.cups.length; i++) {
+      const f = put(g, 'intern', 8);
+      g.leaveCup(f, 0);
+      f.gone = true;
+      g.step();
+    }
+    return g;
+  };
+
+  it('whoever taps first gets the Coffee, and they get cold', () => {
+    const g = messy();
+    const [cup] = g.s.cups;
+    const before = g.coffee();
+    expect(g.sip(cup.id).ok).toBe(true);
+    expect(g.coffee() - before).toBe(cup.n);
+    expect(g.sip(cup.id).ok).toBe(false);
+    const cold = messy();
+    wait(cold, E.CUP_WARM + 0.5);
+    expect(cold.s.cups).toHaveLength(0);
+  });
+
+  it('never two at once', () => {
+    const g = messy();
+    for (let i = 0; i < 40; i++) g.leaveCup(put(g, 'intern', 8), 0);
+    expect(g.s.cups).toHaveLength(1);
+  });
+});
+
+describe('a day with a twist', () => {
+  it('changes the one thing it says', () => {
+    const day = (twist: TwistId): Game => new Game(LEVELS[7], { twist });
+    const plain = new Game(LEVELS[7], {});
+    const people = (g: Game): number => g.waves.wave(4).reduce((n, w) => n + w.n, 0);
+    expect(people(day('openday'))).toBe(people(plain) * 2);
+    expect(day('bonus').coffee()).toBe(plain.coffee() + 140);
+    expect(day('sale').price('stapler')).toBeLessThan(plain.price('stapler'));
+    expect(new Set(day('powercut').shop.map((k) => TOWERS[k].damageClass))).toEqual(new Set(['physical', undefined]));
+    // One boss is enough.
+    expect(day('openday').waves.wave(plain.waves.total - 1).filter((w) => COLLEAGUES[w.who].boss).map((w) => w.n)).toEqual([1]);
+  });
+
+  it('leaves you a choice of towers on every floor it is meant for', () => {
+    for (const l of Object.values(LEVELS))
+      for (const twist of twistsFor(l)) {
+        if (!TWISTS[twist].only) continue;
+        const g = new Game(l, { twist });
+        expect(g.shop.filter((k) => TOWERS[k].damageClass).length, `${l.name}: ${twist}`).toBeGreaterThan(1);
+      }
   });
 });
 

@@ -348,6 +348,9 @@ function atlas(): THREE.CanvasTexture {
 }
 
 export type RGB = readonly [number, number, number];
+/** How far to turn a flat arrow so that it points this way over the floor. */
+export const along = (dx: number, dy: number): number => Math.atan2(-dx, -dy);
+
 export const C = {
   coffee: [0.33, 0.17, 0.09], cream: [0.98, 0.93, 0.82], tomato: [0.88, 0.27, 0.16], mustard: [0.93, 0.64, 0.17], petrol: [0.08, 0.5, 0.5], sky: [0.55, 0.82, 0.92],
   white: [1, 1, 1], ink: [0.09, 0.12, 0.11], pink: [0.95, 0.62, 0.6], leaf: [0.42, 0.68, 0.32], grey: [0.7, 0.68, 0.62], screen: [0.55, 0.95, 0.72], cork: [0.78, 0.6, 0.4],

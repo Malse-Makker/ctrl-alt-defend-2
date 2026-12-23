@@ -323,3 +323,84 @@ def denied():
 from goods import GOODS  # noqa: E402
 
 ITEMS.update(GOODS)
+
+
+# ------------------------------------------------------------------ the cat on your desk
+FUR, FUR_D, BIB = '#d98a3f', '#a85a22', 'chalk'
+
+
+def _ears(m, x, y, z, lean=14):
+    for sg in (-1, 1):
+        m.cyl(0.042, 0.082, at=(sg * x, y, z), c=FUR, s='skin', seg=8, b=0.004, top=0.006, r=(-6, 0, -sg * lean), sq=(1, 0.6))
+        m.cyl(0.026, 0.056, at=(sg * x, y + 0.006, z + 0.016), c='pink', s='skin', seg=8, b=0.003, top=0.004, r=(-2, 0, -sg * lean), sq=(1, 0.5))
+
+
+def _face(m, y, z, asleep=False):
+    m.ball(0.05, 0.034, 0.034, at=(0, y - 0.03, z + 0.083), c=BIB, s='skin', seg=12, rings=8)
+    m.ball(0.013, 0.01, 0.01, at=(0, y - 0.012, z + 0.115), c='rose', s='gloss', seg=8, rings=6)
+    for sg in (-1, 1):
+        if asleep:
+            m.tube([(sg * 0.026, y + 0.012, z + 0.092), (sg * 0.043, y + 0.002, z + 0.09), (sg * 0.06, y + 0.012, z + 0.08)], 0.005, 'ink', 'matte', seg=5, smooth=3)
+        else:
+            m.ball(0.021, 0.026, 0.012, at=(sg * 0.043, y + 0.014, z + 0.082), c='ink', s='gloss', seg=12, rings=8)
+            m.ball(0.007, 0.008, 0.005, at=(sg * 0.043 + 0.007, y + 0.024, z + 0.093), c='white', s='glow', seg=6, rings=5)
+        for k in (-1, 1):
+            m.tube([(sg * 0.04, y - 0.026 + k * 0.004, z + 0.1), (sg * 0.125, y - 0.022 + k * 0.016, z + 0.085)], 0.0028, 'white', 'matte', seg=4)
+    # Three stripes on her forehead.
+    for x in (-0.028, 0, 0.028):
+        m.tube([(x * 0.8, y + 0.062, z + 0.072), (x, y + 0.088, z + 0.036), (x, y + 0.096, z - 0.004)], 0.0085, FUR_D, 'skin', seg=5, smooth=2)
+
+
+@item
+def cat():
+    """Sits up straight and looks at whoever comes in. The head turns with `aim`."""
+    m = model('cat')
+    with m.part('body', (0, 0, 0), 0):
+        m.ball(0.125, 0.105, 0.145, at=(0, 0.1, -0.05), c=FUR, s='skin', seg=18, rings=12)
+        m.lathe([(0.1, 0.06), (0.108, 0.12), (0.094, 0.2), (0.07, 0.27), (0.055, 0.31)], at=(0, 0, 0), c=FUR, s='skin', seg=18)
+        m.ball(0.066, 0.1, 0.05, at=(0, 0.185, 0.055), c=BIB, s='skin', seg=14, rings=10)
+        for sg in (-1, 1):
+            m.cyl(0.03, 0.17, at=(sg * 0.046, 0.01, 0.085), c=FUR, s='skin', seg=10, b=0.01, top=0.034)
+            m.ball(0.036, 0.024, 0.045, at=(sg * 0.046, 0.022, 0.1), c=BIB, s='skin', seg=10, rings=7)
+            m.ball(0.045, 0.026, 0.06, at=(sg * 0.1, 0.024, 0.03), c=BIB, s='skin', seg=10, rings=7)
+            for y, z in ((0.1, -0.06), (0.14, -0.05), (0.175, -0.03)):
+                m.tube([(sg * 0.075, y + 0.05, z - 0.045), (sg * 0.116, y, z + 0.01), (sg * 0.112, y - 0.03, z + 0.05)], 0.009, FUR_D, 'skin', seg=5, smooth=2)
+        m.ring(0.062, 0.014, at=(0, 0.288, 0.008), c='petrol', s='gloss', seg=18, tseg=7)
+        m.ball(0.02, at=(0, 0.268, 0.07), c='brass', s='metal', seg=10, rings=8)
+    with m.part('tail', (0.02, 0.05, -0.16), 22):
+        m.tube([(0.0, 0.05, -0.16), (0.12, 0.034, -0.2), (0.22, 0.05, -0.12), (0.235, 0.12, -0.04), (0.2, 0.17, -0.03)], [0.036, 0.034, 0.032, 0.03, 0.022], FUR, 'skin', seg=9, smooth=4)
+        m.ball(0.03, 0.034, 0.03, at=(0.196, 0.18, -0.03), c=BIB, s='skin', seg=9, rings=7)
+    with m.part('head', (0, 0.3, 0), 16):
+        m.ball(0.112, 0.096, 0.1, at=(0, 0.375, 0.01), c=FUR, s='skin', seg=20, rings=14)
+        _ears(m, 0.062, 0.435, 0.0)
+        _face(m, 0.375, 0.02)
+    return m
+
+
+@item
+def cat_nap():
+    """Curled up, tail over her nose."""
+    m = model('cat_nap')
+    with m.part('body', (0, 0, 0), 26):
+        m.ball(0.2, 0.1, 0.155, at=(-0.02, 0.085, -0.02), c=FUR, s='skin', seg=20, rings=12)
+        for x in (-0.13, -0.075, -0.02):
+            f = math.sqrt(1 - ((x + 0.02) / 0.2) ** 2)
+            m.tube([(x, 0.085 + 0.1 * f * C(a), -0.02 + 0.155 * f * Si(a)) for a in range(-55, 56, 22)], 0.0085, FUR_D, 'skin', seg=5, smooth=2)
+        with m.at(0.13, 0.095, 0.05, r=(0, 24, -14)):
+            m.ball(0.106, 0.088, 0.096, at=(0, 0, 0), c=FUR, s='skin', seg=18, rings=12)
+            _ears(m, 0.06, 0.055, -0.01)
+            _face(m, 0.0, 0.01, asleep=True)
+        m.tube([(-0.2, 0.05, -0.04), (-0.2, 0.045, 0.1), (-0.08, 0.045, 0.17), (0.04, 0.045, 0.165)], [0.034, 0.036, 0.033, 0.024], FUR, 'skin', seg=9, smooth=4)
+        m.ball(0.032, 0.028, 0.028, at=(0.06, 0.045, 0.162), c=BIB, s='skin', seg=9, rings=7)
+    return m
+
+
+@item
+def cup_left():
+    """A mug somebody forgot. Still warm, so it is yours."""
+    m = model('cup_left')
+    m.lathe([(0, 0), (0.1, 0), (0.17, 0.018), (0.176, 0.03), (0.16, 0.026), (0, 0.02)], c='chalk', s='gloss', seg=22)
+    m.lathe([(0, 0.02), (0.07, 0.02), (0.088, 0.04), (0.105, 0.2), (0.105, 0.2), (0.094, 0.2), (0.086, 0.15), (0, 0.15)], c='tomato', s='gloss', seg=20)
+    m.cyl(0.092, 0.02, at=(0, 0.158, 0), c='coffee', s='gloss', seg=20, b=0.002)
+    m.tube([(0.095, 0.165, 0), (0.17, 0.16, 0), (0.165, 0.08, 0), (0.086, 0.065, 0)], 0.017, 'tomato', 'gloss', seg=7, smooth=4)
+    return m

@@ -5,14 +5,14 @@ import { DIRS, T } from '../sim/board';
 import { WIND_R } from '../sim/systems/towers';
 import { COLLEAGUES } from '../sim/data/colleagues';
 import { TARGET_HELP, TARGET_LABELS, TARGET_MODES, TOWERS, TOWER_ORDER, TRAP_TARGET_HELP, TRAP_TARGET_LABELS, TRAP_TARGET_MODES, FORK, TOP, modelKey, modelName, models, nextModel, type Line, type TargetMode, type TowerDef } from '../sim/data/towers';
-import { BOX_COST, EARLY_PER_COFFEE, STAR_BONUS, TICK_RATE } from '../sim/economy';
+import { BOX_COST, CUP_WARM, EARLY_PER_COFFEE, STAR_BONUS, TICK_RATE, UNDO_TIME, starsFor } from '../sim/economy';
 import type { Ev, Tower } from '../sim/state';
 import { bossOf } from '../sim/modes';
 import { parseWave } from '../sim/waves';
 import { habits, marks, talents } from '../sim/fit';
 import type { App } from '../app/app';
 import type { Room } from '../render/room';
-import { C } from '../render/fx';
+import { C, along } from '../render/fx';
 import { Hud, type HudView, type OrderPage } from '../ui/hud';
 import { meetCard, toolCard, toolTip, type MeetApi } from '../ui/meet';
 import { aimPic } from '../ui/aim';
@@ -138,7 +138,7 @@ export class Round {
       h('button', { class: 'key dark', type: 'button', 'aria-label': 'Cancel', onclick: () => this.drop() }, h('span', { class: 'cap', html: ICON.close })),
       (this.askYes = h('button', { class: 'key petrol', type: 'button', 'aria-label': 'Place it here', onclick: () => this.confirm() }, h('span', { class: 'cap' }, h('span', { html: ICON.check, style: 'display:contents' }), (this.askCost = h('span', { class: 'num' })), h('span', { html: ICON.cup, style: 'display:contents' })))),
     );
-    this.hud.el.append(this.ask);
+    this.hud.el.append(this.ask, this.undoKey);
     this.hour = this.targetHour();
     if (driver.crew) this.withCrew(driver.crew);
     this.listen();
@@ -162,6 +162,7 @@ export class Round {
         away: () => this.paused || this.covered || this.aiming !== null || !!this.drag?.on,
         card: () => this.notes.busy,
         chore: () => this.chore?.hint() ?? null,
+        cup: (asked) => (asked || (app.store.p.settings.hints && !app.store.p.tools.includes('cup')) ? this.cupSpot(g.s.cups.find((c) => g.time > c.until - CUP_WARM + 0.3 && c.until > g.time + 1.5)) : null),
         click: () => sound.play('click'),
       },
       g.level.id === 1 && g.s.mode === 'career' && !app.store.p.stars[1],
@@ -242,6 +243,55 @@ export class Round {
     this.hud.el.append(this.pocket);
   }
   private pocket: HTMLElement | null = null;
+
+  /** The key to take back what you just bought. */
+  private readonly undoKey: HTMLButtonElement = h('button', { class: 'key dark undo hide', type: 'button', 'aria-label': 'Take it back', title: 'Take it back', onclick: () => this.undo() }, h('span', { class: 'cap' }));
+  private undoFor = '';
+
+  private undo(): void {
+    this.drop();
+    this.send({ c: 'undo' });
+  }
+
+  private undoable(): void {
+    const { g } = this;
+    const u = this.hand || this.paused ? null : g.canUndo(this.me);
+    const t = u && g.tower(u.id);
+    cls(this.undoKey, 'hide', !u || !t);
+    if (!u || !t) return void (this.undoFor = '');
+    const key = `${u.id},${t.lv},${t.line}`;
+    if (key !== this.undoFor) {
+      this.undoFor = key;
+      this.undoKey.firstElementChild!.replaceChildren(h('img', { src: this.app.towerPic(t.k, modelKey(t.lv, t.line)) ?? '', alt: '' }), h('span', { html: ICON.undo, style: 'display:contents' }), h('i'));
+    }
+    // Before the day starts there is no hurry.
+    (this.undoKey.querySelector('i') as HTMLElement).style.transform = `scaleX(${g.s.phase === 'plan' ? 0 : Math.max(0, (u.until - g.time) / UNDO_TIME).toFixed(3)})`;
+  }
+
+  private cupSpot(c: { x: number; y: number } | undefined): { x: number; y: number } | null {
+    return c ? this.app.stage.project(c.x, 0.25, c.y) : null;
+  }
+
+  /** The cup under your finger. They are small, so close is good enough. */
+  private cupUnder(x: number, y: number): number | null {
+    let best: number | null = null;
+    let near = this.touch ? 42 : 30;
+    for (const c of this.g.s.cups) {
+      const q = this.cupSpot(c)!;
+      const d = Math.hypot(q.x - x, q.y - y);
+      if (d < near) {
+        near = d;
+        best = c.id;
+      }
+    }
+    return best;
+  }
+
+  private onCat(x: number, y: number): boolean {
+    const c = this.view.catAt;
+    const q = this.app.stage.project(c.x, c.y + 0.25, c.z);
+    return Math.hypot(q.x - x, q.y - y) < (this.touch ? 30 : 24);
+  }
 
   // ---------------------------------------------------------------- pointing
 
@@ -370,6 +420,7 @@ export class Round {
     }
     if (this.touch) return;
     this.hover = this.tileAt(e.clientX, e.clientY);
+    this.app.stage.canvas.style.cursor = !this.hand && (this.cupUnder(e.clientX, e.clientY) !== null || this.onCat(e.clientX, e.clientY)) ? 'pointer' : '';
     if (this.hand) this.hold(e.clientX, e.clientY);
   }
 
@@ -419,6 +470,8 @@ export class Round {
       }
       return;
     }
+    const cup = this.cupUnder(x, y);
+    if (cup !== null) return void this.send({ c: 'cup', id: cup }, x, y);
     const tile = this.tileAt(x, y);
     const hz = g.s.hazard;
     if (tile && hz.on && hz.tx === tile.tx && hz.ty === tile.ty) {
@@ -434,6 +487,7 @@ export class Round {
       else this.select(t.id);
       return;
     }
+    if (this.onCat(x, y)) return this.view.pet();
     const f = this.foeUnder(x, y);
     if (f !== null) {
       const b = this.view.bodies.get(f);
@@ -476,6 +530,7 @@ export class Round {
     else if (this.picked !== null && 'AS'.includes(k)) this.buy(('AS'.indexOf(k) + 1) as Line);
     else if (this.picked !== null && k === 'X') this.sell();
     else if (this.picked !== null && k === 'T') this.aimMode(1);
+    else if (k === 'Z') this.undo();
     else {
       const i = HOTKEYS.indexOf(k);
       if (i >= 0 && k.length === 1 && this.g.shop.includes(TOWER_ORDER[i])) this.take(TOWER_ORDER[i]);
@@ -496,6 +551,7 @@ export class Round {
 
   /** Pick a tower up from the keyboard, or put it back. */
   private take(id: string): void {
+    this.app.stage.letGo();
     if (this.hand === id) return this.drop();
     this.select(null);
     this.aiming = null;
@@ -696,6 +752,25 @@ export class Round {
           this.hooks.wave?.(this);
           break;
         }
+        case 'spawn':
+          if (COLLEAGUES[e.k].boss) this.entrance = e.id;
+          break;
+        case 'kill':
+          if (COLLEAGUES[e.k].boss) {
+            this.closer(() => ({ x: e.x, z: e.y }), 1.7, 1.5);
+            if (!this.crew && !app.stage.calm) this.slowly = 1.25;
+          }
+          break;
+        case 'cat':
+          if (app.store.first('tools', 'cat')) this.notes.announce('The cat helps you!', 'She stops one person. Then she sleeps.', { sec: 3.4, img: app.catPic() });
+          break;
+        case 'sip':
+          if (e.player === this.me) app.store.first('tools', 'cup');
+          break;
+        case 'undone':
+          if (this.crew && this.hand) this.look();
+          if (e.gone && this.picked === e.by) this.select(null);
+          break;
         case 'phase': {
           const f = g.foe(e.id);
           if (f) this.notes.announce(COLLEAGUES[f.k].name, e.phase === 2 ? 'Now the voice goes up.' : 'Last warning. Everyone hurries.', { sec: 2, boss: true });
@@ -750,6 +825,33 @@ export class Round {
     }
   }
 
+  /** The camera leans in on somebody, unless you are in the middle of something. */
+  private closer(at: () => { x: number; z: number } | null, zoom: number, seconds: number): void {
+    if (this.hand || this.drag || this.picked !== null || this.aiming !== null || this.covered) return;
+    this.app.stage.glance(at, zoom, seconds);
+  }
+
+  private whereIs(id: number): { x: number; z: number } | null {
+    const { g } = this;
+    const f = g.foe(id);
+    // Whoever is still outside comes in through the door.
+    return f ? { x: Math.max(0.8, Math.min(g.board.w - 0.8, f.x)), z: Math.max(0.8, Math.min(g.board.h - 0.8, f.y)) } : null;
+  }
+
+  /** A boss who is still outside the door. */
+  private entrance = 0;
+
+  private curtain(): void {
+    if (!this.entrance) return;
+    const f = this.g.foe(this.entrance);
+    if (f && !this.g.onFloor(f)) return;
+    if (f) this.closer(() => this.whereIs(f.id), 1.75, 2);
+    this.entrance = 0;
+  }
+
+  /** Seconds of slow motion that are left. */
+  private slowly = 0;
+
   // ---------------------------------------------------------------- jobs in between
 
   private hazard(kind: HazardDef['kind'], on: boolean): void {
@@ -798,7 +900,8 @@ export class Round {
     const { crew } = this.driver;
     const speed = crew ? crew.info.speed : app.store.p.settings.speed;
     const still = this.paused || ((this.covered || this.notes.busy) && !crew);
-    const dt = still ? 0 : real * speed;
+    this.slowly = Math.max(0, this.slowly - real);
+    const dt = still ? 0 : real * speed * (this.slowly > 0 ? 0.22 + 0.78 * Math.max(0, 1 - this.slowly / 0.45) : 1);
     this.time += real;
     const alpha = this.driver.advance(
       crew ? real * speed : dt,
@@ -819,7 +922,9 @@ export class Round {
     this.overlay();
     pup.end();
     fx.end(still ? real : dt);
+    this.curtain();
     this.panel(real);
+    this.undoable();
     this.notes.step(real, stage.insets.t);
     if (this.g.s.hazard.on) this.openChore();
     this.chore?.step(this.g.s.hazard.until - this.g.time);
@@ -948,7 +1053,7 @@ export class Round {
     const { fx } = this.app;
     const [dx, dy] = DIRS[dir];
     for (const w of wide ? [-0.66 * wide, 0, 0.66 * wide] : [0]) {
-      for (let k = 0.6; k < len; k += 0.5) fx.now('arrow', x + dx * k - dy * w, 0.03, y + dy * k + dx * w, wide ? 0.32 : 0.42, c, 0.55 + 0.4 * Math.sin(this.time * 6 - k * 2), { flat: true, rot: Math.atan2(dy, dx) });
+      for (let k = 0.6; k < len; k += 0.5) fx.now('arrow', x + dx * k - dy * w, 0.03, y + dy * k + dx * w, wide ? 0.32 : 0.42, c, 0.55 + 0.4 * Math.sin(this.time * 6 - k * 2), { flat: true, rot: along(dx, dy) });
     }
     if (!wide) return;
     for (const w of [-wide, wide]) fx.line([x + dx * 0.4 - dy * w, 0.03, y + dy * 0.4 + dx * w, x + dx * len - dy * w, 0.03, y + dy * len + dx * w], 0.05, c, 0.8, { flat: true });
@@ -958,7 +1063,7 @@ export class Round {
     const { fx } = this.app;
     const [dx, dy] = DIRS[dir];
     fx.now('ring', x + dx, 0.05, y + dy, 1.25, C.mustard, 0.95, { flat: true });
-    for (const k of [0.35, 0.65]) fx.now('arrow', x + dx * k, 0.04, y + dy * k, 0.34, C.mustard, 0.95, { flat: true, rot: Math.atan2(dy, dx) });
+    for (const k of [0.35, 0.65]) fx.now('arrow', x + dx * k, 0.04, y + dy * k, 0.34, C.mustard, 0.95, { flat: true, rot: along(dx, dy) });
   }
 
   /** Working out the best direction takes a while: once per tile is enough. */
@@ -984,6 +1089,7 @@ export class Round {
     v.cad = s.phase === 'running' ? Math.max(0, Math.min(1, 1 - (s.cadAt - g.time) / s.rules.cad)) : 0;
     v.picked = this.hand;
     v.timer = s.phase === 'running' ? s.timer : undefined;
+    v.stars = s.mode === 'career' ? starsFor(s.focus, s.focusMax) : undefined;
     v.early = Math.ceil(Math.max(0, s.timer) / EARLY_PER_COFFEE) * s.rules.early;
     for (const k of g.shop) v.prices[k] = g.price(k, this.me);
     hud.update(v, dt);
@@ -1113,6 +1219,8 @@ export class Round {
     this.hud.dispose();
     this.app.stage.scene.remove(this.reach.mesh);
     this.app.stage.setPulse(0);
+    this.app.stage.letGo();
+    this.app.stage.canvas.style.cursor = '';
     this.app.stage.slide.x = this.app.stage.slide.y = 0;
   }
 }

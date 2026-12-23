@@ -1,6 +1,6 @@
 // Colleagues: walking, what they do to the towers around them, and reaching your desk.
 import { COLLEAGUES } from '../data/colleagues';
-import { DT } from '../economy';
+import { CAT_NAP, DT, TICK_RATE } from '../economy';
 import type { Game } from '../game';
 import { hyp } from '../math';
 import { trackAt } from '../path';
@@ -110,6 +110,13 @@ function pace(f: Foe, floor: number): number {
 
 function leak(g: Game, f: Foe): void {
   f.gone = true;
+  // The cat on your desk. Whoever sees her forgets what they came for. Bosses do not like cats.
+  if (g.s.tick >= g.s.catAt && !COLLEAGUES[f.k].boss) {
+    g.s.catAt = g.s.tick + Math.round((g.twist?.nap ?? CAT_NAP) * TICK_RATE);
+    g.s.totals.cat++;
+    g.emit({ t: 'cat', id: f.id, k: f.k, x: f.x, y: f.y });
+    return;
+  }
   const lost = COLLEAGUES[f.k].focus;
   const t = g.s.totals;
   g.s.focus = Math.max(0, g.s.focus - lost);
@@ -121,7 +128,7 @@ function leak(g: Game, f: Foe): void {
 }
 
 export function stepFoes(g: Game): void {
-  const floor = hazardPace(g);
+  const floor = hazardPace(g) * (g.twist?.speed ?? 1);
   for (const f of g.s.foes) {
     if (f.gone) continue;
     const def = COLLEAGUES[f.k];

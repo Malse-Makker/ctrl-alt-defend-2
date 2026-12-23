@@ -38,6 +38,8 @@ export interface HudView {
   timer?: number;
   /** What calling it now pays. */
   early?: number;
+  /** Stars you would get if the day ended now. Not on days without stars. */
+  stars?: number;
 }
 
 export interface HudApi {
@@ -148,6 +150,7 @@ export class Hud {
   private readonly needle: SVGElement;
   private readonly gauge: HTMLElement;
   private readonly focusVal: HTMLElement;
+  private readonly rating: HTMLElement;
   private readonly reel: HTMLElement[] = [];
   private readonly count: HTMLElement;
   private readonly countSr: HTMLElement;
@@ -202,7 +205,7 @@ export class Hud {
     this.top = h(
       'div',
       { class: 'top' },
-      h('div', { class: 'left' }, h('div', { class: 'meter' }, this.gauge, this.count)),
+      h('div', { class: 'left' }, h('div', { class: 'meter' }, this.gauge, this.count), (this.rating = h('div', { class: 'rating hide', role: 'img' }, [0, 1, 2].map(() => h('i', { html: ICON.star }))))),
       h(
         'div',
         { class: 'flaps', role: 'group', 'aria-label': 'Clock and wave' },
@@ -310,6 +313,11 @@ export class Hud {
       this.gauge.setAttribute('aria-valuenow', String(Math.ceil(v.focus)));
       this.gauge.setAttribute('aria-valuemax', String(v.focusMax));
       cls(this.gauge, 'low', v.focus / v.focusMax <= 0.25);
+    }
+    if (l.stars !== v.stars) {
+      cls(this.rating, 'hide', v.stars === undefined);
+      this.rating.setAttribute('aria-label', `${v.stars ?? 0} of 3 stars left`);
+      [...this.rating.children].forEach((s, i) => cls(s as HTMLElement, 'gone', i >= (v.stars ?? 0)));
     }
     const c = Math.max(0, Math.min(9999, Math.floor(v.coffee)));
     if (l.coffee === undefined || Math.floor(l.coffee) !== c) {

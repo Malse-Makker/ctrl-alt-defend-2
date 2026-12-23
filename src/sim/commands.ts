@@ -8,14 +8,14 @@ import { answerPhone, solve, takePizza } from './systems/hazards';
 export type Command =
   | { c: 'place'; k: string; tx: number; ty: number }
   | { c: 'upgrade'; id: number; line: Line }
-  | { c: 'sell' | 'unwrap'; id: number }
+  | { c: 'sell' | 'unwrap' | 'cup'; id: number }
   | { c: 'mode'; id: number; mode: TargetMode }
   | { c: 'turn'; id: number; dir: number }
   | { c: 'aim'; id: number; tx: number; ty: number }
   | { c: 'clear'; tx: number; ty: number }
   | { c: 'gift'; to: number; n: number }
   | { c: 'phone'; hang: boolean }
-  | { c: 'next' | 'solve' | 'pizza' | 'cad' };
+  | { c: 'next' | 'solve' | 'pizza' | 'cad' | 'undo' };
 
 const int = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
 
@@ -33,6 +33,7 @@ export function parseCommand(raw: unknown): Command | null {
       return tower && int(o.line, 0, 2) ? { c, id, line: o.line as Line } : null;
     case 'sell':
     case 'unwrap':
+    case 'cup':
       return tower ? { c, id } : null;
     case 'mode':
       return tower && TARGET_MODES.includes(o.mode as TargetMode) ? { c, id, mode: o.mode as TargetMode } : null;
@@ -50,6 +51,7 @@ export function parseCommand(raw: unknown): Command | null {
     case 'solve':
     case 'pizza':
     case 'cad':
+    case 'undo':
       return { c };
     default:
       return null;
@@ -66,6 +68,10 @@ export function apply(g: Game, player: number, m: Command): Check & { id?: numbe
       return g.sell(m.id, player);
     case 'unwrap':
       return g.unwrap(m.id, player);
+    case 'cup':
+      return g.sip(m.id, player);
+    case 'undo':
+      return g.undo(player);
     case 'mode':
       return g.aimMode(m.id, m.mode, player);
     case 'turn':

@@ -8,7 +8,8 @@ import * as E from './economy';
 import { clamp, hyp, rollFrom } from './math';
 import { RUSH_COFFEE, RUSH_GAP, bossOf, waveSource, type WaveSource } from './modes';
 import { trackAt } from './path';
-import { newTotals, type Check, type EndReason, type Ev, type Foe, type Mode, type State, type Rules, type Tower } from './state';
+import { TWISTS, type Twist, type TwistId } from './twists';
+import { newTotals, type Check, type EndReason, type Ev, type Foe, type Mode, type State, type Rules, type Tower, type Undo } from './state';
 import { canCopy, computeStats, copied, needsSight, stronger, type Stats } from './stats';
 import { nextTo, stepAuras, stepFoes, spawnFoe } from './systems/foes';
 import { stepBosses } from './systems/bosses';
@@ -21,6 +22,8 @@ export interface Options {
   /** From the meta shop. */
   costMult?: number;
   easy?: boolean;
+  /** Something is different today. */
+  twist?: TwistId | null;
   extraCoffee?: number;
   extraFocus?: number;
   rules?: Partial<Rules>;
@@ -53,6 +56,7 @@ export class Game {
   readonly board: Board;
   readonly waves: WaveSource;
   readonly shop: readonly string[];
+  readonly twist: Twist | null;
   events: Ev[] = [];
   /** Colleagues by id, rebuilt every tick. */
   private byId = new Map<number, Foe>();
@@ -70,8 +74,10 @@ export class Game {
   ) {
     this.board = new Board(level);
     for (const i of s.cleared) this.board.open(i);
-    this.waves = waveSource(level, s.mode, s.seed);
-    this.shop = opts.shop ?? shopFor(level.id, s.mode);
+    this.twist = s.twist ? TWISTS[s.twist] : null;
+    this.waves = waveSource(level, s.mode, s.seed, s.twist);
+    const only = this.twist?.only;
+    this.shop = opts.shop ?? shopFor(level.id, s.mode).filter((k) => !only || !TOWERS[k].damageClass || TOWERS[k].damageClass === only);
   }
 
   /** Continue from a state that came over the network or out of a save. */
@@ -83,6 +89,11 @@ export class Game {
     s.turnAt ??= 0;
     s.spin ??= 0;
     s.lamps ??= [];
+    s.twist ??= null;
+    s.catAt ??= 0;
+    s.cups ??= [];
+    s.cupAt ??= 0;
+    s.undo ??= s.playerZone.map(() => null);
     return new Game(level, {}, s);
   }
 
@@ -443,9 +454,9 @@ export class Game {
     });
   }
 
-  /** On an easy day everybody who walks in has less to say. */
+  /** On an easy day everybody who walks in has less to say. Some days they have more. */
   get light(): number {
-    return this.s.easy ? E.EASY_HP : 1;
+    return (this.s.easy ? E.EASY_HP : 1) * (this.twist?.hp ?? 1);
   }
 
   canSee(t: Tower, f: Foe): boolean {
@@ -480,8 +491,13 @@ export class Game {
     return m && Math.round(m.cost * this.s.costMult * (1 - this.help(t).discount));
   }
 
+  /** What comes back when you sell. Before the day starts nothing has been used yet: all of it. */
   sellValue(t: Tower): number {
-    return E.sellPrice(t.spent, this.s.rules.sell);
+    return E.sellPrice(t.spent, this.share);
+  }
+
+  private get share(): number {
+    return this.s.phase === 'plan' ? 1 : this.s.rules.sell;
   }
 
   mayTouch(t: Tower, player: number): boolean {
@@ -578,6 +594,7 @@ export class Game {
     this.settle(t);
     this.spend(player, cost);
     this.s.towers.push(t);
+    this.remember(t, player, cost, null);
     this.s.totals.built[k] = (this.s.totals.built[k] ?? 0) + 1;
     this.stale();
     this.emit({ t: 'placed', by: t.id, k, player, x: t.x, y: t.y });
@@ -691,6 +708,7 @@ export class Game {
     if (!t) return no('No such tower.');
     const c = this.canUpgrade(t, line, player);
     if (!c.ok) return c;
+    this.remember(t, player, c.cost!, { lv: t.lv, line: t.line, pot: t.pot });
     this.spend(player, c.cost!);
     t.spent += c.cost!;
     t.paid[player] = (t.paid[player] ?? 0) + c.cost!;
@@ -708,6 +726,46 @@ export class Game {
     return c;
   }
 
+  // ---------------------------------------------------------------- changing your mind
+
+  private remember(t: Tower, player: number, cost: number, was: Undo['was']): void {
+    // Somebody else changed this one: what they remember about it is not true any more.
+    this.s.undo.forEach((u, i) => u?.id === t.id && (this.s.undo[i] = null));
+    this.s.undo[player] = { id: t.id, cost, was, until: this.time + E.UNDO_TIME, wave: this.s.wave, kills: t.kills, brewed: t.brewed };
+  }
+
+  /** What this player can still take back: the last thing, for a moment, as long as it did nothing yet. */
+  canUndo(player = 0): Undo | null {
+    const u = this.s.undo[player];
+    if (!u || this.over || u.wave !== this.s.wave || (this.s.phase !== 'plan' && this.time > u.until)) return null;
+    const t = this.tower(u.id);
+    return t && t.kills === u.kills && t.brewed === u.brewed && this.mayTouch(t, player) ? u : null;
+  }
+
+  /** Back to how it was, with all of the Coffee. */
+  undo(player = 0): Check {
+    const u = this.canUndo(player);
+    const t = u && this.tower(u.id);
+    if (!u || !t) return no('Too late to take that back.');
+    this.s.undo[player] = null;
+    this.s.wallets[this.purse(player)] += u.cost;
+    this.s.totals.spent -= u.cost;
+    t.spent -= u.cost;
+    t.paid[player] -= u.cost;
+    if (u.was) {
+      t.lv = u.was.lv;
+      t.line = u.was.line;
+      t.pot = u.was.pot;
+      this.s.totals.upgrades--;
+    } else {
+      this.s.towers = this.s.towers.filter((o) => o !== t);
+      this.s.totals.built[t.k]--;
+    }
+    this.stale();
+    this.emit({ t: 'undone', by: t.id, k: t.k, player, x: t.x, y: t.y, gone: !u.was, n: u.cost });
+    return { ok: true, cost: -u.cost };
+  }
+
   sell(id: number, player = 0): Check {
     const t = this.tower(id);
     if (!t) return no('No such tower.');
@@ -718,7 +776,7 @@ export class Game {
     let left = value;
     t.paid.forEach((n, p) => {
       if (!n || p === t.owner) return;
-      const part = Math.floor(n * this.s.rules.sell);
+      const part = Math.floor(n * this.share);
       this.payTo(p, part);
       left -= part;
     });
@@ -812,6 +870,28 @@ export class Game {
     this.s.totals.fromBonus += this.earnFor(player, E.PARCEL_COFFEE);
     this.emit({ t: 'unwrap', by: t.id, player, n: E.PARCEL_COFFEE });
     return { ok: true };
+  }
+
+  /** Now and then somebody who goes home leaves a cup behind. Who that is follows from the day, not from the dice. */
+  leaveCup(f: Foe, after: number): void {
+    const { s } = this;
+    if (f.extra || this.time < s.cupAt || !this.onFloor(f) || rollFrom((s.seed ^ Math.imul(f.id, 2654435)) | 0).value * E.CUP_ONE_IN >= 1) return;
+    const c = { id: s.nextId++, x: f.x, y: f.y, n: E.cupCoffee(s.wave), until: this.time + E.CUP_WARM + after };
+    s.cups.push(c);
+    s.cupAt = this.time + E.CUP_REST;
+    this.emit({ t: 'cup', id: c.id, x: c.x, y: c.y, after });
+  }
+
+  /** Whoever is first. */
+  sip(id: number, player = 0): Check {
+    const c = this.s.cups.find((o) => o.id === id);
+    if (!c) return no('Somebody was faster.');
+    this.s.cups = this.s.cups.filter((o) => o !== c);
+    this.payTo(player, c.n);
+    this.s.totals.fromBonus += c.n;
+    this.s.totals.cups++;
+    this.emit({ t: 'sip', id, player, n: c.n, x: c.x, y: c.y });
+    return { ok: true, cost: -c.n };
   }
 
   // ---------------------------------------------------------------- Ctrl+Alt+Del
@@ -938,6 +1018,8 @@ export class Game {
     if (s.phase !== 'running') return;
     s.tick++;
     stepHazard(this);
+    if (s.cups.length && s.cups[0].until <= this.time) s.cups = s.cups.filter((c) => c.until > this.time);
+    if (s.catAt > 0 && s.tick === s.catAt) this.emit({ t: 'awake' });
     this.stepRides();
     this.stepCrossings();
     this.stepLamps();
@@ -1002,10 +1084,11 @@ export class Game {
 const newRules = (): Rules => ({ cad: E.CAD_COOLDOWN, early: 1, sell: E.SELL_SHARE, specials: 1 });
 
 export function freshState(level: LevelDef, o: Options): State {
+  const twist = o.twist ? TWISTS[o.twist] : null;
   const players = clamp(Math.floor(o.players ?? 1), 1, 8);
   const shared = players === 1 || (o.shared ?? false);
   const mode = o.mode ?? 'career';
-  const coffee = (mode === 'bossrush' ? RUSH_COFFEE : E.startCoffee(mode === 'endless' ? 5 : level.id)) + (o.extraCoffee ?? 0) + (o.easy ? E.EASY_COFFEE : 0);
+  const coffee = (mode === 'bossrush' ? RUSH_COFFEE : E.startCoffee(mode === 'endless' ? 5 : level.id)) + (o.extraCoffee ?? 0) + (o.easy ? E.EASY_COFFEE : 0) + (twist?.coffee ?? 0);
   const focus = 100 + (o.extraFocus ?? 0);
   const seed = (o.seed ?? 1) | 0;
   return {
@@ -1022,8 +1105,9 @@ export function freshState(level: LevelDef, o: Options): State {
     players,
     shared,
     own: players > 1 && (o.own ?? true),
-    costMult: o.costMult ?? 1,
+    costMult: (o.costMult ?? 1) * (twist?.cost ?? 1),
     easy: o.easy ?? false,
+    twist: o.twist ?? null,
     rules: { ...newRules(), ...o.rules },
     // Everybody starts with the full amount, so nobody begins unable to build. Only income is split.
     wallets: Array.from({ length: shared ? 1 : players }, () => coffee),
@@ -1046,6 +1130,10 @@ export function freshState(level: LevelDef, o: Options): State {
     cleared: [],
     audit: null,
     cadAt: E.CAD_FIRST,
+    catAt: 0,
+    cups: [],
+    cupAt: 0,
+    undo: Array.from({ length: players }, () => null),
     zones: null,
     playerZone: [],
     gone: [],

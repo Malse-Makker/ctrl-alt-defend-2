@@ -9,7 +9,7 @@ import type { Ev, Foe, Tower } from '../sim/state';
 import { LOB_TIME, WIND_R } from '../sim/systems/towers';
 import { FORK, TOWERS, modelKey, type Near } from '../sim/data/towers';
 import type { Puppets } from '../render/puppets';
-import { C, type Cell, type Fx, type RGB } from '../render/fx';
+import { C, along, type Cell, type Fx, type RGB } from '../render/fx';
 import { PLAYER } from './colours';
 import type { Eyes } from '../render/stage';
 import type { Sfx } from '../audio/sound';
@@ -168,6 +168,11 @@ export class RoundView {
   private pulse = 0;
   private freeze = 0;
   private readonly seenPile = new Map<number, number>();
+  /** Cups that are still on their way down: seconds. */
+  private readonly drops = new Map<number, number>();
+  /** The cat: a hop that dies out, and where she looks. */
+  private hop = 0;
+  private gaze = 0;
   onLeak: ((focus: number) => void) | null = null;
 
   constructor(
@@ -295,6 +300,43 @@ export class RoundView {
         this.onLeak?.(e.focus);
         break;
       }
+      case 'cat': {
+        const b = this.bodies.get(e.id);
+        const c = this.catAt;
+        this.hop = 1;
+        this.down(e.id, e.k, b?.sx ?? e.x, b?.sy ?? e.y, 0);
+        for (let i = 0; i < 7; i++) this.wait(i * 0.07, () => fx.bit('heart', c.x + (Math.random() - 0.5) * 0.7, c.y + 0.6, c.z + (Math.random() - 0.5) * 0.4, { life: 1.3, vy: 0.9, s0: 0.12 * this.big, s1: 0.34 * this.big, c: i % 2 ? C.pink : C.tomato, a: 1 }));
+        fx.bit('ring', c.x, 0.04, c.z, { life: 0.6, s0: 0.5, s1: 3, c: C.pink, flat: true, a: 0.9 });
+        sound.play('meow', { pan: this.pan(c.x, c.z) });
+        break;
+      }
+      case 'awake': {
+        const c = this.catAt;
+        this.hop = 0.8;
+        fx.burst('star', 7, c.x, c.y + 0.5, c.z, { speed: 1.1, up: 1.8, g: 3, size: 0.16, to: 0.04, life: 0.8, c: [C.mustard, C.cream], add: 0.5, spin: 5 });
+        sound.play('meow', { pan: this.pan(c.x, c.z), rate: 1.25, vol: 0.6 });
+        break;
+      }
+      case 'cup':
+        this.drops.set(e.id, e.after + 0.45);
+        break;
+      case 'sip':
+        this.drops.delete(e.id);
+        fx.number(`+${e.n}`, e.x, 0.9, e.y, C.mustard, 0.42, 'cup');
+        fx.bit('ring', e.x, 0.04, e.y, { life: 0.4, s0: 0.4, s1: 1.8, c: C.mustard, flat: true, a: 1 });
+        fx.burst('star', 8, e.x, 0.4, e.y, { speed: 1.5, up: 2.4, g: 4, size: 0.16, to: 0.04, life: 0.7, c: [C.mustard, C.cream], add: 0.6, spin: 5 });
+        sound.play('coffee', { pan: this.pan(e.x, e.y), rate: 1.2, vol: e.player === this.me ? 1 : 0.5 });
+        break;
+      case 'undone':
+        if (e.gone) this.looks.delete(e.by);
+        else {
+          const t = g.tower(e.by);
+          if (t) this.look(t).pop = 0.8;
+        }
+        fx.number(`+${e.n}`, e.x, 1.1, e.y, C.mustard, 0.34, 'cup');
+        fx.burst('puff', 8, e.x, 0.5, e.y, { speed: 1, up: 0.6, size: 0.3, to: 0.6, life: 0.5, c: [C.cream, C.white], a: 0.8, drag: 3, spin: 2 });
+        sound.play('undo', { pan: this.pan(e.x, e.y) });
+        break;
       case 'gate':
         if (e.cup) {
           const b = this.bodies.get(e.id);
@@ -790,6 +832,9 @@ export class RoundView {
     this.towers(dt, o);
     this.things(dt);
     this.floor(dt);
+    this.cat(dt, real);
+    this.cups(dt);
+    this.way();
     this.fly(dt);
   }
 
@@ -988,7 +1033,7 @@ export class RoundView {
     if (def.haste && this.g.onFloor(f)) {
       const t = (this.time * 1.3 + own(b.id)) % 1;
       fx.now('dash', b.sx, 0.03, b.sy, def.haste.r * 2, C.mustard, 0.2, { flat: true, rot: this.time * 0.8 });
-      fx.now('arrow', b.sx + Math.sin(b.turn) * (0.5 + t * 0.7), 0.04, b.sy + Math.cos(b.turn) * (0.5 + t * 0.7), 0.42, C.mustard, 0.9 * (1 - t), { flat: true, rot: Math.PI / 2 - b.turn });
+      fx.now('arrow', b.sx + Math.sin(b.turn) * (0.5 + t * 0.7), 0.04, b.sy + Math.cos(b.turn) * (0.5 + t * 0.7), 0.42, C.mustard, 0.9 * (1 - t), { flat: true, rot: along(Math.sin(b.turn), Math.cos(b.turn)) });
     }
     if (def.taunt && this.g.onFloor(f)) fx.now('dash', b.sx, 0.03, b.sy, def.taunt * 2, C.tomato, 0.2, { flat: true, rot: this.time * 0.3 });
     const smoke = def.boss?.smoke;
@@ -1362,6 +1407,103 @@ export class RoundView {
     if (g.s.glow) fx.now('glow', g.s.glow.x, 0.4, g.s.glow.y, g.s.glow.r * 2, C.mustard, 0.35, { add: 1 });
   }
 
+  // ---------------------------------------------------------------- the cat, and cups
+
+  /** The cushion on your desk. */
+  get catAt(): { x: number; y: number; z: number } {
+    const [dx, dy] = this.g.level.desk;
+    const a = ((this.g.level.deskTurn ?? 0) * -Math.PI) / 2;
+    const [ox, oz] = [0, 0.58];
+    return { x: dx + 0.5 + ox * Math.cos(a) + oz * Math.sin(a), y: 0.64, z: dy + 0.5 - ox * Math.sin(a) + oz * Math.cos(a) };
+  }
+
+  /** Somebody strokes her. */
+  pet(): void {
+    const c = this.catAt;
+    const awake = this.g.s.tick >= this.g.s.catAt;
+    if (awake) this.hop = Math.max(this.hop, 0.45);
+    for (let i = 0; i < 3; i++) this.wait(i * 0.14, () => this.fx.bit('heart', c.x + (Math.random() - 0.5) * 0.4, c.y + 0.5, c.z, { life: 1.1, vy: 0.7, s0: 0.1 * this.big, s1: 0.26 * this.big, c: C.pink, a: 1 }));
+    this.sound.play('purr', { pan: this.pan(c.x, c.z) });
+  }
+
+  /** On a small screen she is a bigger cat. */
+  private get grown(): number {
+    return Math.min(1.5, Math.sqrt(this.big));
+  }
+
+  private cat(dt: number, real: number): void {
+    const { g, pup, fx } = this;
+    const c = this.catAt;
+    const [vx, vz] = this.toEye();
+    const eye = Math.atan2(vx, vz);
+    this.hop = Math.max(0, this.hop - Math.max(dt, real * 0.6) * 1.9);
+    if (g.s.tick < g.s.catAt) {
+      pup.add('items/cat_nap', { x: c.x, y: c.y, z: c.z, turn: eye + 0.15, kick: 0.5 + 0.5 * Math.sin(this.time * 1.8), scale: 1.22 * this.grown });
+      for (let i = 0; i < 2; i++) {
+        const k = (this.time * 0.45 + i / 2) % 1;
+        fx.now('zed', c.x + 0.24 + k * 0.22, c.y + 0.34 + k * 0.6, c.z, (0.16 + k * 0.16) * this.big, C.white, Math.sin(k * Math.PI));
+      }
+      return;
+    }
+    // She looks at whoever is closest, and otherwise at you.
+    let to = eye;
+    let far = 5.5;
+    for (const b of this.bodies.values()) {
+      const d = Math.hypot(b.sx - c.x, b.sy - c.z);
+      if (b.dying >= 0 || d > far) continue;
+      far = d;
+      to = Math.atan2(b.sx - c.x, b.sy - c.z);
+    }
+    const sit = eye + 0.1;
+    const want = Math.max(-1.15, Math.min(1.15, near(to, sit)));
+    this.gaze += (want - this.gaze) * Math.min(1, dt * 5);
+    const up = Math.abs(Math.sin(this.hop * Math.PI * 1.5)) * this.hop;
+    pup.add('items/cat', { x: c.x, y: c.y + up * 0.5, z: c.z, turn: sit, aim: this.gaze, squash: up > 0.05 ? -0.12 * up : 0.14 * this.hop, kick: 0, scale: 1.32 * this.grown });
+  }
+
+  private cups(dt: number): void {
+    const { g, pup, fx } = this;
+    for (const c of g.s.cups) {
+      const wait = this.drops.get(c.id) ?? 0;
+      if (wait > 0) this.drops.set(c.id, wait - dt);
+      const fall = Math.max(0, Math.min(1, wait / 0.45));
+      if (wait > 0.45) continue;
+      const left = c.until - g.time;
+      // It blinks when it is nearly cold.
+      const fade = left < 2.5 ? 0.35 + 0.35 * Math.sin(this.time * 14) : 0;
+      const beat = (this.time * 1.1 + own(c.id)) % 1;
+      const bob = Math.abs(Math.sin(this.time * 3.4 + c.id)) * 0.07;
+      fx.now('glow', c.x, 0.3, c.y, 1.7, C.mustard, 0.6 * (1 - fade), { add: 1 });
+      fx.now('ring', c.x, 0.03, c.y, 0.55 + beat * 0.75, C.mustard, (1 - beat) * 0.95, { flat: true });
+      fx.now('blob', c.x, 0.014, c.y, 0.6, C.ink, 0.4, { flat: true });
+      pup.add('items/cup_left', { x: c.x, y: 0.02 + bob + fall * fall * 1.1, z: c.y, turn: 0.5, scale: 1.5 * this.big ** 0.4, spin: fall * 6, fade });
+      if (Math.random() < dt * 3) fx.bit('puff', c.x, 0.4, c.y, { life: 0.9, s0: 0.08, s1: 0.24, vy: 0.45, c: C.white, a: 0.5 });
+    }
+    if (this.drops.size > g.s.cups.length) for (const id of this.drops.keys()) if (!g.s.cups.some((c) => c.id === id)) this.drops.delete(id);
+  }
+
+  /** Before the first wave, and when a door opens that was closed so far: arrows from the door to your desk. */
+  private way(): void {
+    const { g, fx } = this;
+    if (g.level.shift || !this.tips) return;
+    const plan = g.s.phase === 'plan';
+    const next = g.s.wave + 1;
+    if (!plan && (g.s.timer > 6 || next > g.waves.total || g.level.allDoors || g.route(next) === g.route(Math.max(1, g.s.wave)))) return;
+    const tracks = g.level.allDoors ? g.board.tracks.slice(0, g.board.routes) : [g.board.tracks[g.route(next)]];
+    for (const track of tracks) {
+      for (let d = 0.4 + ((this.time * 1.5) % 1.15); d < track.len - 0.5; d += 1.15) {
+        const p = trackAt(track, d, this.at);
+        if (!g.onFloor(p)) continue;
+        // A wave of light runs along them, from the door to the desk.
+        const lit = Math.max(0, 1 - Math.abs(((this.time * 7) % (track.len + 6)) - d) / 2.2);
+        fx.now('arrow', p.x, 0.03, p.y, 0.46 + 0.2 * lit, lit > 0.05 ? C.mustard : C.white, 0.62 + 0.38 * lit, { flat: true, rot: along(p.dx, p.dy) });
+      }
+    }
+    const beat = (this.time * 0.9) % 1;
+    const [x, y] = g.level.desk;
+    fx.now('ring', x + 0.5, 0.05, y + 0.5, 1.2 + beat * 1.5, C.tomato, (1 - beat) * 0.9, { flat: true });
+  }
+
   /** How far behind the table still is, in quarter turns. */
   private tableTurn(): number {
     const t = this.g.level.turn!;
@@ -1510,7 +1652,7 @@ export class RoundView {
     const track = g.board.tracks[soon];
     for (let d = 1.5 + ((this.time * 1.2) % 1.6); d < track.len - 0.6; d += 1.6) {
       const p = trackAt(track, d, this.at);
-      if (g.onFloor(p)) fx.now('arrow', p.x, 0.028, p.y, 0.4, soon === now ? C.white : C.tomato, 0.75, { flat: true, rot: Math.atan2(p.dy, p.dx) });
+      if (g.onFloor(p)) fx.now('arrow', p.x, 0.028, p.y, 0.4, soon === now ? C.white : C.tomato, 0.75, { flat: true, rot: along(p.dx, p.dy) });
     }
   }
 

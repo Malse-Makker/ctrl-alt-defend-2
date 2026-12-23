@@ -2,6 +2,7 @@
 // gets when joining, and what two copies of the game compare to know they still agree.
 import type { HazardDef } from './data/level-types';
 import type { Line, TargetMode } from './data/towers';
+import type { TwistId } from './twists';
 
 export type Mode = 'career' | 'bossrush' | 'endless';
 export type Phase = 'plan' | 'running' | 'won' | 'lost';
@@ -176,6 +177,29 @@ export interface HazardState {
   ty: number;
 }
 
+/** A cup somebody left behind. Tap it before it is cold. */
+export interface Cup {
+  id: number;
+  x: number;
+  y: number;
+  /** Coffee in it, and the second it is cold. */
+  n: number;
+  until: number;
+}
+
+/** The last thing somebody bought, for as long as they can still change their mind. */
+export interface Undo {
+  id: number;
+  cost: number;
+  /** A better model: what it was before. Null when the whole tower was new. */
+  was: { lv: number; line: Line; pot: number } | null;
+  until: number;
+  wave: number;
+  /** What the tower had done by then. Once it has been useful it is too late. */
+  kills: number;
+  brewed: number;
+}
+
 export interface Totals {
   fromKills: number;
   fromSalary: number;
@@ -195,6 +219,9 @@ export interface Totals {
   firstLeak: number;
   crowd: number;
   cad: number;
+  /** People the cat kept busy, and cups you picked up. */
+  cat: number;
+  cups: number;
 }
 
 /** What perks change about a day. */
@@ -226,6 +253,8 @@ export interface State {
   costMult: number;
   /** An easy day: everybody gives up sooner. */
   easy: boolean;
+  /** What is different today. */
+  twist: TwistId | null;
   rules: Rules;
   wallets: number[];
   /** Waves that have started. */
@@ -254,6 +283,13 @@ export interface State {
   audit: { k: string; until: number } | null;
   /** Ctrl+Alt+Del works again at this second. */
   cadAt: number;
+  /** The cat on your desk is awake from this tick on. */
+  catAt: number;
+  cups: Cup[];
+  /** Nobody leaves another cup before this second. */
+  cupAt: number;
+  /** Per player. */
+  undo: (Undo | null)[];
   zones: number[] | null;
   playerZone: number[];
   /** Players who left for good. Their Coffee went to the others, their towers belong to everybody. */
@@ -312,6 +348,11 @@ export type Ev =
   | { t: 'solved'; player: number; n: number }
   | { t: 'phone'; tx: number; ty: number; hung: boolean; n: number }
   | { t: 'pizza'; tx: number; ty: number; player: number; n: number }
+  | { t: 'cat'; id: number; k: string; x: number; y: number }
+  | { t: 'awake' }
+  | { t: 'cup'; id: number; x: number; y: number; after: number }
+  | { t: 'sip'; id: number; player: number; n: number; x: number; y: number }
+  | { t: 'undone'; by: number; k: string; player: number; x: number; y: number; gone: boolean; n: number }
   | { t: 'cad'; player: number; hits: number; gone: number | null }
   | { t: 'end'; reason: EndReason };
 
@@ -340,5 +381,7 @@ export function newTotals(): Totals {
     firstLeak: 0,
     crowd: 0,
     cad: 0,
+    cat: 0,
+    cups: 0,
   };
 }

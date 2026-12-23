@@ -454,9 +454,9 @@ def yourdesk():
     for i, c in enumerate(('mustard', 'tomato', 'ink')):
         m.tube([(-0.12, 0.62, -0.22), (-0.14 + i * 0.025, 0.78, -0.25 + i * 0.035)], 0.009, c, seg=5)
     papers(m, (0.1, 0.57, -0.3), 6, 3)
-    m.box(0.2, 0.05, 0.27, at=(0.08, 0.57, 0.6), c='mustard', b=0.01)
-    papers(m, (0.08, 0.62, 0.6), 5, 9)
-    cup(m, (0.2, 0.57, 0.38), 0.055, 'tomato')
+    # The cat sleeps here. She is a model of her own.
+    m.pad(0.5, 0.07, 0.42, at=(0.0, 0.57, 0.58), c='petrol', s='fabric', b=0.034, n=3, puff=0.012)
+    cup(m, (-0.18, 0.57, 0.3), 0.055, 'tomato')
     # chair behind it
     chair(m, (0.95, 0, 0), -90, 'petrol', arms=True)
     with m.part('lamp', (-0.05, 0.57, -0.6), 22):

@@ -40,6 +40,16 @@ export const CAD_BOSS = 0.08;
 /** What is in a parcel from the Postmaster. */
 export const PARCEL_COFFEE = 2;
 
+/** The cat keeps one person busy, and then she sleeps this long. */
+export const CAT_NAP = 90;
+/** One in so many people leaves a cup, at most one every so many seconds. It stays warm for a while. */
+export const CUP_ONE_IN = 6;
+export const CUP_REST = 13;
+export const CUP_WARM = 10;
+export const cupCoffee = (wave: number): number => 2 + Math.min(4, Math.floor(wave / 5));
+/** Seconds in which you can take back what you just bought, for all of its price. */
+export const UNDO_TIME = 10;
+
 export const RECOGNITION_LEVEL = 12;
 export const RECOGNITION_FLAWLESS = 8;
 

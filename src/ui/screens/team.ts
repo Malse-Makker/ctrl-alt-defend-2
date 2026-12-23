@@ -1,6 +1,6 @@
 import { fill, h, text } from '../dom';
 import { ICON } from '../icons';
-import { key, trap, type Screen } from './kit';
+import { key, pace, trap, type Screen } from './kit';
 import { LEVELS } from '../../sim/data/levels';
 import { CODE, MAX_PLAYERS, cleanCode, type TeamInfo, type TeamSettings } from '../../net/protocol';
 import { css } from '../../game/colours';
@@ -81,7 +81,7 @@ export interface Lobby extends Screen {
   say(why: string): void;
 }
 
-const MODE = { career: 'A normal day', endless: 'Endless', bossrush: 'Boss Rush' } as const;
+const MODE = { career: 'One whole day', endless: 'Endless', bossrush: 'Boss Rush' } as const;
 
 /** The meeting room: who is here, what you are going to do, and the code on the door. */
 export function lobbyScreen(api: LobbyApi): Lobby {
@@ -149,6 +149,7 @@ export function lobbyScreen(api: LobbyApi): Lobby {
       fill(
         plan,
         h('div', { class: 'floorpick' }, host ? arrow('back', 'One floor down', -1, s.level > 1) : null, h('div', {}, h('b', {}, h('span', { class: 'num' }, s.level), l.name), h('p', {}, l.rule)), host ? arrow('next', 'One floor up', 1, s.level < api.reach && !!LEVELS[s.level + 1]) : null),
+        host ? pace(s.easy, (easy) => { api.click(); api.set({ easy }); }) : h('p', { class: 'paced' }, h('span', { html: ICON[s.easy ? 'person' : 'crowd'], style: 'display:contents' }), s.easy ? 'An easy day' : 'A normal day'),
         (host && api.modes) || s.mode !== 'career' ? h('label', { class: 'opt' }, h('span', {}, 'Kind of day'), mode) : null,
         pick('One wallet for everyone', s.shared ? 'All Coffee goes into the same pot.' : 'Income is split. Everybody spends their own.', s.shared, (v) => api.set({ shared: v })),
         pick('Hands off each other’s towers', s.own ? 'Only the builder upgrades and sells.' : 'Anyone may upgrade and sell anything.', s.own, (v) => api.set({ own: v })),

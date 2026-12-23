@@ -134,6 +134,11 @@ export class App {
     return this.shots.take({ kind: `towers/${k}/${model}`, size: 176, tall: Math.max(1.12, high * 0.88 + 0.5), mid: high * 0.44 });
   }
 
+  /** The cat on your desk. */
+  catPic(): string {
+    return this.shots.take({ kind: 'items/cat', size: 176, tall: 0.62, mid: 0.25, pitch: 0.2, pose: { turn: 0.25 } });
+  }
+
   /** Something out of the vending machine. */
   perkPic(id: string): string {
     return this.shots.take({ kind: `items/perk_${id}`, size: 256, tall: 0.74, mid: 0.27, pitch: 0.3, pose: { turn: 0.42 } });
