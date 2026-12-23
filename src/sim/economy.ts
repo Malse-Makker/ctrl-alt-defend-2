@@ -28,6 +28,10 @@ export const BOX_COST = 40;
 export const STAR_EVERY = 5;
 export const STAR_BONUS = 0.1;
 
+/** An easy day: what everybody has left of their HP, and Coffee to begin with. */
+export const EASY_HP = 0.62;
+export const EASY_COFFEE = 20;
+
 /** Ctrl+Alt+Del: seconds before the keys work again, how long everything hangs, what bosses lose. */
 export const CAD_COOLDOWN = 80;
 export const CAD_FIRST = 30;

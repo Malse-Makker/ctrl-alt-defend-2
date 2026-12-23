@@ -218,6 +218,8 @@ export interface State {
   shared: boolean;
   own: boolean;
   costMult: number;
+  /** An easy day: everybody gives up sooner. */
+  easy: boolean;
   rules: Rules;
   wallets: number[];
   /** Waves that have started. */

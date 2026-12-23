@@ -20,6 +20,7 @@ export interface Options {
   mode?: Mode;
   /** From the meta shop. */
   costMult?: number;
+  easy?: boolean;
   extraCoffee?: number;
   extraFocus?: number;
   rules?: Partial<Rules>;
@@ -440,6 +441,11 @@ export class Game {
       this.stale();
       this.emit({ t: 'lamp', i, on });
     });
+  }
+
+  /** On an easy day everybody who walks in has less to say. */
+  get light(): number {
+    return this.s.easy ? E.EASY_HP : 1;
   }
 
   canSee(t: Tower, f: Foe): boolean {
@@ -931,7 +937,7 @@ export class Game {
     }
     while (s.queue.length && s.queue[0].at <= s.tick) {
       const q = s.queue.shift()!;
-      spawnFoe(this, q.who, q.track, 0, false, q.hp);
+      spawnFoe(this, q.who, q.track, 0, false, q.hp * this.light);
     }
     this.byId.clear();
     for (const f of s.foes) this.byId.set(f.id, f);
@@ -988,7 +994,7 @@ export function freshState(level: LevelDef, o: Options): State {
   const players = clamp(Math.floor(o.players ?? 1), 1, 8);
   const shared = players === 1 || (o.shared ?? false);
   const mode = o.mode ?? 'career';
-  const coffee = (mode === 'bossrush' ? RUSH_COFFEE : E.startCoffee(mode === 'endless' ? 5 : level.id)) + (o.extraCoffee ?? 0);
+  const coffee = (mode === 'bossrush' ? RUSH_COFFEE : E.startCoffee(mode === 'endless' ? 5 : level.id)) + (o.extraCoffee ?? 0) + (o.easy ? E.EASY_COFFEE : 0);
   const focus = 100 + (o.extraFocus ?? 0);
   const seed = (o.seed ?? 1) | 0;
   return {
@@ -1006,6 +1012,7 @@ export function freshState(level: LevelDef, o: Options): State {
     shared,
     own: players > 1 && (o.own ?? true),
     costMult: o.costMult ?? 1,
+    easy: o.easy ?? false,
     rules: { ...newRules(), ...o.rules },
     // Everybody starts with the full amount, so nobody begins unable to build. Only income is split.
     wallets: Array.from({ length: shared ? 1 : players }, () => coffee),

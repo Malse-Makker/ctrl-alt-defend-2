@@ -10,7 +10,7 @@ import { spawnFoe } from './foes';
 /** Through the side door if this floor has one, otherwise right behind the boss. */
 function callIn(g: Game, boss: Foe, who: string, n: number): void {
   const door = g.board.door;
-  for (let i = 0; i < n; i++) spawnFoe(g, who, door ?? boss.track, (door !== null ? 0 : boss.d) - 0.35 * (i + 1) - g.between(0, 0.15), true);
+  for (let i = 0; i < n; i++) spawnFoe(g, who, door ?? boss.track, (door !== null ? 0 : boss.d) - 0.35 * (i + 1) - g.between(0, 0.15), true, g.light);
 }
 
 export function stepBosses(g: Game): void {
@@ -100,7 +100,7 @@ export function bossPhase(g: Game, f: Foe): void {
     if (b.reviewers) {
       const door = g.board.door;
       const who = f.phase === 2 ? b.reviewers.two : b.reviewers.three;
-      spawnFoe(g, who, door ?? f.track, door !== null ? 0 : f.d - 1.2, true, b.reviewers.hp);
+      spawnFoe(g, who, door ?? f.track, door !== null ? 0 : f.d - 1.2, true, b.reviewers.hp * g.light);
     }
     g.emit({ t: 'phase', id: f.id, phase: f.phase, called: b.calls?.burst ?? 0 });
   }

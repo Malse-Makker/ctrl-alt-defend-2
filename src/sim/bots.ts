@@ -83,12 +83,12 @@ export function spotsFor(g: Game, k: string, range = TOWERS[k].base.range): Spot
   return out.sort((a, b) => b.cover - a.cover || a.ty - b.ty || a.tx - b.tx);
 }
 
-function farSpot(g: Game, k: string): Spot | null {
+function farSpot(g: Game, k: string, me = 0): Spot | null {
   let best: Spot | null = null;
   let far = -1;
   for (let ty = 0; ty < g.board.h; ty++) {
     for (let tx = 0; tx < g.board.w; tx++) {
-      if (!g.canPlace(k, tx, ty).ok) continue;
+      if (!g.canPlace(k, tx, ty, me).ok) continue;
       const d = g.board.walkDistance(tx + 0.5, ty + 0.5);
       if (d > far) {
         far = d;
@@ -250,118 +250,132 @@ function worth(def: TowerDef, s: Stats, cover: number, need: Need, blind = false
   return v;
 }
 
+/** Something to spend Coffee on, as data: a bot does it, the pointing hand shows it. */
+export type Buy = { do: 'place'; k: string; tx: number; ty: number; cost: number } | { do: 'upgrade'; id: number; line: Line; cost: number };
+
 interface Plan {
   cost: number;
   gain: number;
-  buy(): boolean;
+  buy: Buy;
+}
+
+export function spend(g: Game, b: Buy, me = 0): boolean {
+  return (b.do === 'place' ? g.place(b.k, b.tx, b.ty, me) : g.upgrade(b.id, b.line, me)).ok;
 }
 
 /**
  * Somebody who thinks before buying: looks at the next four waves, compares every tower and every
  * upgrade on what it adds per Coffee, and waits for the best one if it is worth it.
  */
-export function thinker(o: { name: string; machines: number; saves: boolean }): Bot {
+export function thinker(o: { name: string; machines: number; saves: boolean; me?: number }): Bot & { think(g: Game): Buy | null } {
+  const me = o.me ?? 0;
   const coverOf = new Map<string, number[]>();
   let spots = new Map<string, Spot[]>();
   let seen = '';
   // Saving up is for quiet times: after somebody got through, anything that helps now is better.
   let focus = 0;
   let calm = 0;
+  const fresh = (g: Game): void => {
+    coverOf.clear();
+    seen = '';
+    focus = g.s.focus;
+    calm = 0;
+  };
+  /** The best thing to buy now. Null: nothing, or it is better to wait. */
+  const think = (g: Game): Buy | null => {
+    if (g.s.focus < focus) calm = g.time + 20;
+    focus = g.s.focus;
+    const saves = o.saves && g.time > calm && g.s.towers.length > 1;
+    const layout = `${g.s.towers.length},${g.s.cleared.length},${g.route(Math.max(1, g.s.wave))}`;
+    if (layout !== seen) {
+      spots = new Map();
+      seen = layout;
+    }
+    const need = ahead(g);
+    const plans: Plan[] = [];
+    const mine = g.s.towers.filter((t) => t.owner === me);
+    const fighting = mine.filter((t) => TOWERS[t.k].role !== 'economy').length;
+    const machines = mine.length - fighting;
+    // With two busy entrances, the one with the least in front of it counts most.
+    const held = g.board.tracks.map(() => 6);
+    if (g.level.allDoors) for (const t of mine) coverPer(g, t, coverOf).forEach((n, i) => (held[i] += (n * (20 + t.spent)) / 20));
+    const most = Math.max(...held);
+    const pull = held.map((n) => Math.min(3, most / n));
+    const useful = (c: Spot): number => (g.level.allDoors && c.per ? c.per.reduce((sum, n, i) => sum + n * pull[i], 0) : c.cover);
+    const wavesLeft = Math.min(30, g.waves.total - g.s.wave);
+    if (machines < o.machines && fighting >= 2 + machines * 2 && wavesLeft > 9 && g.shop.includes('coffee')) {
+      const s = farSpot(g, 'coffee', me);
+      if (s) return { do: 'place', k: 'coffee', tx: s.tx, ty: s.ty, cost: g.price('coffee', me) };
+      if (g.coffee(me) < g.price('coffee', me)) return null;
+    }
+    for (const k of g.shop) {
+      const def = TOWERS[k];
+      if (def.role === 'economy') continue;
+      if (def.role === 'copy' && !mine.some((t) => canCopy(TOWERS[t.k]) && t.spent > 90)) continue;
+      if (def.special && g.copies(k, me) > 0) continue;
+      if (g.copies(k, me) >= 4) continue;
+      let list = spots.get(k);
+      if (!list) spots.set(k, (list = spotsFor(g, k)));
+      // One pair of eyes per stretch of walkway.
+      const eyes = WATCH.has(def.role);
+      const dark = (x: number, y: number): boolean => !mine.some((t) => WATCH.has(TOWERS[t.k].role) && Math.hypot(t.tx - x, t.ty - y) < 5);
+      if (g.level.allDoors) list = [...list].sort((a, b) => useful(b) - useful(a));
+      const s = list.find((c) => {
+        if (eyes && need.hidden > 0.1 && !dark(c.tx, c.ty) && list!.some((o) => o.cover > c.cover * 0.6 && dark(o.tx, o.ty))) return false;
+        const chk = g.canPlace(k, c.tx, c.ty, me);
+        return chk.ok || chk.why === 'Not enough Coffee.';
+      });
+      if (!s || s.cover <= 0) continue;
+      const cost = g.price(k, me);
+      const same = g.copies(k, me);
+      if (def.role === 'copy') {
+        const o = g.towerAt(s.tx + DIRS[g.neighbour(s.tx, s.ty)][0], s.ty + DIRS[g.neighbour(s.tx, s.ty)][1])!;
+        plans.push({ cost, gain: worth(TOWERS[o.k], g.stats(o), cover(g, o, coverOf), need) * 0.55, buy: { do: 'place', k, tx: s.tx, ty: s.ty, cost } });
+        continue;
+      }
+      plans.push({ cost, gain: worth(def, computeStats(def), useful(s), need, eyes && dark(s.tx, s.ty)) * (def.base.global ? 0.4 : 1) * (same ? 0.9 : 1.15), buy: { do: 'place', k, tx: s.tx, ty: s.ty, cost } });
+    }
+    for (const t of mine) {
+      const def = TOWERS[t.k];
+      if (def.role === 'economy') {
+        if (t.lv >= 3 || wavesLeft < 10 || fighting < 4 || !g.canUpgrade(t, 1, me).cost) continue;
+        plans.push({ cost: g.upgradePrice(t, 1)!, gain: 4 * wavesLeft * 0.1, buy: { do: 'upgrade', id: t.id, line: 1, cost: g.upgradePrice(t, 1)! } });
+        continue;
+      }
+      if (def.role === 'copy') {
+        const o = g.original(t);
+        const base = o ? worth(TOWERS[o.k], g.stats(o), cover(g, o, coverOf), need) : 0;
+        if (base && !g.modelWhy(t, 1)) plans.push({ cost: g.upgradePrice(t, 1)!, gain: base * [0, 0.15, 0.25, 0.5, 1.2][t.lv], buy: { do: 'upgrade', id: t.id, line: 1, cost: g.upgradePrice(t, 1)! } });
+        continue;
+      }
+      const own = computeStats(def, t.lv, t.line);
+      const now = worth(def, g.stats(t), cover(g, t, coverOf), need) * (def.base.global ? 0.4 : 1);
+      for (const line of t.line ? [t.line] : ([1, 2] as Line[])) {
+        // Look a model ahead, so a dull first step to a great next one still counts.
+        let cost = 0;
+        for (let lv = t.lv; lv < Math.min(TOP, t.lv + 2); lv++) {
+          if (lv === TOP - 1 && g.modelWhy({ ...t, lv, line, id: t.id }, line)) break;
+          cost += Math.round(nextModel(def, lv, lv < FORK - 1 ? 0 : line)!.cost * g.s.costMult);
+          const st = computeStats(def, lv + 1, lv + 1 < FORK ? 0 : line);
+          const gain = worth(def, st, cover(g, t, coverOf) * Math.min(1.3, st.range / Math.max(0.1, own.range)), need) * (def.base.global ? 0.4 : 1) - now;
+          if (gain > 0) plans.push({ cost, gain, buy: { do: 'upgrade', id: t.id, line, cost: g.upgradePrice(t, line)! } });
+        }
+      }
+    }
+    plans.sort((a, b) => b.gain / b.cost - a.gain / a.cost);
+    const best = plans[0];
+    if (!best) return null;
+    const pick = best.cost <= g.coffee(me) || saves ? best : plans.find((p) => p.cost <= g.coffee(me));
+    return pick && pick.cost <= g.coffee(me) ? pick.buy : null;
+  };
   return {
     name: o.name,
+    think,
     act(g, first) {
-      if (first) {
-        coverOf.clear();
-        seen = '';
-        focus = g.s.focus;
-        calm = 0;
-      }
-      if (g.s.focus < focus) calm = g.time + 20;
-      focus = g.s.focus;
-      const saves = o.saves && g.time > calm && g.s.towers.length > 1;
-      const layout = `${g.s.towers.length},${g.s.cleared.length},${g.route(Math.max(1, g.s.wave))}`;
-      if (layout !== seen) {
-        spots = new Map();
-        seen = layout;
-      }
+      if (first) fresh(g);
       for (let guard = 0; guard < 12; guard++) {
-        const need = ahead(g);
-        const plans: Plan[] = [];
-        const mine = g.s.towers.filter((t) => t.owner === 0);
-        const fighting = mine.filter((t) => TOWERS[t.k].role !== 'economy').length;
-        const machines = mine.length - fighting;
-        // With two busy entrances, the one with the least in front of it counts most.
-        const held = g.board.tracks.map(() => 6);
-        if (g.level.allDoors) for (const t of mine) coverPer(g, t, coverOf).forEach((n, i) => (held[i] += (n * (20 + t.spent)) / 20));
-        const most = Math.max(...held);
-        const pull = held.map((n) => Math.min(3, most / n));
-        const useful = (c: Spot): number => (g.level.allDoors && c.per ? c.per.reduce((sum, n, i) => sum + n * pull[i], 0) : c.cover);
-        const wavesLeft = Math.min(30, g.waves.total - g.s.wave);
-        if (machines < o.machines && fighting >= 2 + machines * 2 && wavesLeft > 9 && g.shop.includes('coffee')) {
-          const s = farSpot(g, 'coffee');
-          if (s) {
-            if (g.place('coffee', s.tx, s.ty).ok) continue;
-          } else if (g.coffee() < g.price('coffee')) return;
-        }
-        for (const k of g.shop) {
-          const def = TOWERS[k];
-          if (def.role === 'economy') continue;
-          if (def.role === 'copy' && !mine.some((t) => canCopy(TOWERS[t.k]) && t.spent > 90)) continue;
-          if (def.special && g.copies(k, 0) > 0) continue;
-          if (g.copies(k, 0) >= 4) continue;
-          let list = spots.get(k);
-          if (!list) spots.set(k, (list = spotsFor(g, k)));
-          // One pair of eyes per stretch of walkway.
-          const eyes = WATCH.has(def.role);
-          const dark = (x: number, y: number): boolean => !mine.some((t) => WATCH.has(TOWERS[t.k].role) && Math.hypot(t.tx - x, t.ty - y) < 5);
-          if (g.level.allDoors) list = [...list].sort((a, b) => useful(b) - useful(a));
-          const s = list.find((c) => {
-            if (eyes && need.hidden > 0.1 && !dark(c.tx, c.ty) && list!.some((o) => o.cover > c.cover * 0.6 && dark(o.tx, o.ty))) return false;
-            const chk = g.canPlace(k, c.tx, c.ty);
-            return chk.ok || chk.why === 'Not enough Coffee.';
-          });
-          if (!s || s.cover <= 0) continue;
-          const cost = g.price(k);
-          const same = g.copies(k, 0);
-          if (def.role === 'copy') {
-            const o = g.towerAt(s.tx + DIRS[g.neighbour(s.tx, s.ty)][0], s.ty + DIRS[g.neighbour(s.tx, s.ty)][1])!;
-            plans.push({ cost, gain: worth(TOWERS[o.k], g.stats(o), cover(g, o, coverOf), need) * 0.55, buy: () => g.place(k, s.tx, s.ty).ok });
-            continue;
-          }
-          plans.push({ cost, gain: worth(def, computeStats(def), useful(s), need, eyes && dark(s.tx, s.ty)) * (def.base.global ? 0.4 : 1) * (same ? 0.9 : 1.15), buy: () => g.place(k, s.tx, s.ty).ok });
-        }
-        for (const t of mine) {
-          const def = TOWERS[t.k];
-          if (def.role === 'economy') {
-            if (t.lv >= 3 || wavesLeft < 10 || fighting < 4 || !g.canUpgrade(t, 1).cost) continue;
-            plans.push({ cost: g.upgradePrice(t, 1)!, gain: 4 * wavesLeft * 0.1, buy: () => g.upgrade(t.id, 1).ok });
-            continue;
-          }
-          if (def.role === 'copy') {
-            const o = g.original(t);
-            const base = o ? worth(TOWERS[o.k], g.stats(o), cover(g, o, coverOf), need) : 0;
-            if (base && !g.modelWhy(t, 1)) plans.push({ cost: g.upgradePrice(t, 1)!, gain: base * [0, 0.15, 0.25, 0.5, 1.2][t.lv], buy: () => g.upgrade(t.id, 1).ok });
-            continue;
-          }
-          const own = computeStats(def, t.lv, t.line);
-          const now = worth(def, g.stats(t), cover(g, t, coverOf), need) * (def.base.global ? 0.4 : 1);
-          for (const line of t.line ? [t.line] : ([1, 2] as Line[])) {
-            // Look a model ahead, so a dull first step to a great next one still counts.
-            let cost = 0;
-            for (let lv = t.lv; lv < Math.min(TOP, t.lv + 2); lv++) {
-              if (lv === TOP - 1 && g.modelWhy({ ...t, lv, line, id: t.id }, line)) break;
-              cost += Math.round(nextModel(def, lv, lv < FORK - 1 ? 0 : line)!.cost * g.s.costMult);
-              const st = computeStats(def, lv + 1, lv + 1 < FORK ? 0 : line);
-              const gain = worth(def, st, cover(g, t, coverOf) * Math.min(1.3, st.range / Math.max(0.1, own.range)), need) * (def.base.global ? 0.4 : 1) - now;
-              if (gain > 0) plans.push({ cost, gain, buy: () => g.upgrade(t.id, line).ok });
-            }
-          }
-        }
-        plans.sort((a, b) => b.gain / b.cost - a.gain / a.cost);
-        const best = plans[0];
-        if (!best) return;
-        const pick = best.cost <= g.coffee() || saves ? best : plans.find((p) => p.cost <= g.coffee());
-        if (!pick || pick.cost > g.coffee() || !pick.buy()) return;
+        const b = think(g);
+        if (!b || !spend(g, b, me)) return;
       }
     },
   };
