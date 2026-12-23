@@ -13,7 +13,8 @@ describe('model files', () => {
     expect(p.meshes.size).toBeGreaterThan(0);
     for (const m of p.meshes.values()) {
       const ix = p.index(m);
-      const top = ix.reduce((a, b) => Math.max(a, b), 0);
+      let top = 0;
+      for (const i of ix) top = Math.max(top, i);
       expect(top, m.name).toBeLessThan(m.v);
       // Every direction a surface faces is about one long.
       const n = new Int8Array(p.bytes(m).slice().buffer);
