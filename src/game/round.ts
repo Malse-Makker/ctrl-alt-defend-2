@@ -692,7 +692,7 @@ export class Round {
       done: () => this.send({ c: 'solve' }),
       phone: (hang) => this.send({ c: 'phone', hang }),
       sound: (n) => app.sound.play(n),
-    });
+    }, g.level.desk[0] < g.level.w * 0.3);
   }
 
   private endChore(): void {

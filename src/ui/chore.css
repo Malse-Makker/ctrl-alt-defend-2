@@ -1,5 +1,6 @@
 /* a job on a sheet of paper, on the left of the room, out of the way of the upgrade sheet */
 .chore { position: absolute; left: calc(12px + var(--safe-l)); top: calc(var(--gap, 84px) + 10px); width: 318px; padding: 12px 14px 0; background: var(--paper); border-radius: 4px; box-shadow: 0 14px 40px #00000073; z-index: 3; pointer-events: auto; overflow: hidden; animation: chore .34s cubic-bezier(.2, 1.25, .4, 1); transition: transform .2s, opacity .2s; }
+@media (min-width: 900px) { .chore.other { left: auto; right: calc(12px + var(--safe-r)); } }
 @keyframes chore { from { transform: translateY(-26px) rotate(-3deg); opacity: 0; } }
 .chore.out { transform: translateY(-18px); opacity: 0; }
 .chore header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }

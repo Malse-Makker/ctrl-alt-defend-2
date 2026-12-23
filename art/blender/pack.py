@@ -1,14 +1,38 @@
-"""Our own model file: a JSON header, then raw vertices and indices the GPU can take as they are.
+"""Our own model file: a JSON header, then vertices and indices. After unpacking the GPU can take them as they are.
 
   u32 length of the header | header | padding to 4 | data
 
 Vertex, 16 bytes: position 3 x i16 (inside the mesh's box), part u8, surface u8,
                   normal 3 x i8, tint u8, colour 3 x u8 (sRGB), ambient u8.
 Rooms add 8 bytes: baked skylight 3 x u8 + 0, baked lamplight 3 x u8 + 0 (both square-root coded).
+
+On disk every byte of the vertex has its own row, and every value is the difference with the one before. That takes
+as much room, but gzip makes it three times smaller. src/render/pack.ts turns it back.
 """
 import json
 import struct
 import numpy as np
+
+
+def _zig(d, small, big):
+    """Differences as small positive numbers: 0, -1, 1, -2, 2 ..."""
+    d = d.astype(small)
+    return ((d << 1) ^ (d >> (d.itemsize * 8 - 1))).astype(big)
+
+
+def _rows(a):
+    """The low bytes of everything first, then the next ones."""
+    return a.reshape(len(a), -1).view(np.uint8).reshape(len(a), -1, a.itemsize).transpose(2, 1, 0).tobytes()
+
+
+def squeeze(v, ix):
+    """v: bytes (vertices, stride), ix: indices as u16 or u32."""
+    p = v[:, :6].copy().view('<i2').astype(np.int32)
+    p = _zig(np.diff(p, axis=0, prepend=np.zeros((1, 3), np.int32)), np.int16, np.uint16)
+    rest = np.diff(v[:, 6:].astype(np.int16), axis=0, prepend=np.zeros((1, v.shape[1] - 6), np.int16)).astype(np.uint8)
+    d = np.diff(ix.astype(np.int64), prepend=0)
+    i = _zig(d, np.int32, np.uint32) if ix.itemsize == 4 else _zig(d, np.int16, np.uint16)
+    return _rows(np.ascontiguousarray(p)) + rest.T.tobytes(), _rows(i)
 
 
 class Pack:
@@ -42,12 +66,13 @@ class Pack:
             V['lamp'][:, :3] = np.round(np.sqrt(np.clip(lamp, 0, 1)) * 255)
         big = len(P) > 65535
         ix = I.astype(np.uint32 if big else np.uint16)
-        self.meshes.append(dict(name=name, v=len(P), i=int(I.size), vo=self._put(V.tobytes()), io=self._put(ix.tobytes()),
+        vb, ib = squeeze(np.frombuffer(V.tobytes(), np.uint8).reshape(len(P), -1), ix.ravel())
+        self.meshes.append(dict(name=name, v=len(P), i=int(I.size), vo=self._put(vb), io=self._put(ib),
                                 stride=V.dtype.itemsize, u32=big, lo=[round(float(x), 5) for x in lo], span=[round(float(x), 5) for x in span],
                                 parts=model.parts, **extra))
 
     def save(self, path):
-        head = json.dumps(dict(meshes=self.meshes, **self.extra), separators=(',', ':')).encode()
+        head = json.dumps(dict(squeezed=1, meshes=self.meshes, **self.extra), separators=(',', ':')).encode()
         head += b' ' * ((-len(head) - 4) % 4)
         with open(path, 'wb') as f:
             f.write(struct.pack('<I', len(head)) + head + b''.join(self.data))

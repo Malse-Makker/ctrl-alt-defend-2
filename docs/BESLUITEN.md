@@ -4,6 +4,11 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
+| 2026-12-23 | Het titelscherm is een bureau met drie reuzentoetsen: Ctrl, Alt en Defend. Collega's lopen ertussendoor en de torens zijn echt aan het werk | Je ziet in één blik de naam, de grap en het spel. Op een staande telefoon blijft de receptie, want daar zouden de toetsen op hun kant liggen |
+| 2026-12-23 | De laatste zes vloeren zijn opnieuw getekend: 9, 10, 11, 12, 14 en 15. Zie `docs/LEVELPLAN.md` | mick: "je mag echt ook die dingen reworken". Elke vloer heeft nu een eigen vorm en één ding dat beweegt |
+| 2026-12-23 | Town Hall, Boardroom II en Boardroom III heten nu The Paternoster, The Mail Room en The Top Floor | Drie keer dezelfde vergaderzaal was niets nieuws |
+| 2026-12-23 | Zit de lift vast, dan staan ook de mensen erin stil | Anders komt er iemand uit een lift die niet beweegt |
+| 2026-12-23 | De nieuwe vloeren betalen minder per collega dan de oude | Meer collega's betekent ook meer Coffee, dus zwaardere golven alleen maakten het niet moeilijker |
 | 2026-12-23 | Alle torens opnieuw: 16 gewone kantoorspullen die doen wat ze in het echt doen, alleen veel te goed. Een upgradepad is een onderdeel van het ding (de lade, het snoer, de lamp) en elke upgrade is te zien op de toren. Het ontwerp staat in `docs/ONTWERP.md` | mick: "rework ook alle torens, zorg wel dat het allemaal een beetje logisch is" |
 | 2026-12-23 | Weg: Typewriter, Shredder, Keyboard Smash, Internal Mail, Pomodoro, Overhead Projector, Headphones. Nieuw: Computer, Loudspeaker, Filing Cabinet, Microwave, Desk Lamp, Tape Dispenser, Birthday Cake | Van de oude torens moest je de grap kennen om te snappen wat ze deden. Een la die openklapt hoef je niet uit te leggen |
 | 2026-12-23 | De doosregel heet nu "handen vol": nietjes en papier ketsen af op de doos, en wie een doos draagt kan geen mail, telefoon, nummertje of kop koffie aannemen. Geur, punaises, tape, licht en taart gaan er langs. Zware dingen breken de doos | Eén zin die alle uitzonderingen verklaart |

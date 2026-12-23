@@ -5,6 +5,7 @@ import { machineScreen } from '../ui/screens/machine';
 import { promotionScreen } from '../ui/screens/promotion';
 import { PROMOTION_RECOGNITION, SMOKE_FOCUS, owned, perkOptions, perkWaiting } from './perks';
 import { LEVELS } from '../sim/data/levels';
+import { TITLE } from '../sim/data/levels/title';
 import { LocalDriver } from '../game/driver';
 import { Round } from '../game/round';
 import type { Screen } from '../ui/screens/kit';
@@ -70,11 +71,13 @@ export class Flow {
   private async lobby(): Promise<void> {
     const { app } = this;
     this.round = null;
-    const level = LEVELS[1];
+    // On a phone held upright the room is turned, and the big keys would lie on their side.
+    const level = innerWidth / innerHeight >= 0.85 ? TITLE : LEVELS[1];
     await app.floor(level);
     app.show(
       new Attract(app, level, () => {
         const wide = innerWidth / innerHeight >= 0.85;
+        if (wide && level === TITLE) return { l: Math.min(410, innerWidth * 0.4), r: -innerWidth * 0.02, t: 0, b: 0 };
         return wide ? { l: innerWidth * 0.2, r: -innerWidth * 0.06, t: -innerHeight * 0.02, b: -innerHeight * 0.02 } : { l: -30, r: -30, t: 10, b: innerHeight * 0.42 };
       }),
     );
@@ -101,6 +104,7 @@ export class Flow {
         floor: p.rounds > 0 && LEVELS[id] ? { id, name: LEVELS[id].name } : null,
         resume: save && LEVELS[save.level] ? { floor: LEVELS[save.level].name, wave: save.state.wave } : null,
         settings: p.settings,
+        keys: app.room?.level === TITLE,
         play: () => {
           this.click();
           void this.play(LEVELS[id] ? id : Math.max(...Object.keys(LEVELS).map(Number)));

@@ -95,7 +95,7 @@ def build_room(L):
     w, h = L['w'], L['h']
     height = look['wall'].get('height', H)
     out = {}
-    for side in 'nwes':
+    for side in '' if look.get('open') else 'nwes':
         M, ln, pos = side_frame(side, w, h)
         holes = []
         for v in look['windows']:
@@ -136,6 +136,10 @@ def build_room(L):
     # the plinth the room stands on, like an architect's model, with its brass plate
     b = Model('base')
     e = 0.42
+    if look.get('open'):
+        PROPS['desk_edge'](b, w, h, {})
+        out['base'] = b
+        return out
     b.box(w + e * 2, 0.34, h + e * 2, at=(w / 2, -0.36, h / 2), c='walnut_d', s='wood', b=0.04, sub=0.8)
     b.box(w + e * 2 - 0.24, 0.02, h + e * 2 - 0.24, at=(w / 2, -0.03, h / 2), c='walnut', s='wood', b=0.008, sub=0.8)
     pw = 0.28 * len(L['name']) + 1.2
@@ -185,7 +189,9 @@ def material(image=None, color_attr=True):
 def path_tiles(L):
     out = set()
     for path in list(L['paths']) + ([L['sideDoor']] if L.get('sideDoor') else []):
-        for (x0, y0), (x1, y1) in zip(path, path[1:]):
+        for (x0, y0, *ride), (x1, y1, *_) in zip(path, path[1:]):
+            if ride and ride[0]:
+                continue  # in the lift
             n = int(max(abs(x1 - x0), abs(y1 - y0)) * 4) + 1
             for i in range(n + 1):
                 out.add((math.floor(x0 + (x1 - x0) * i / n), math.floor(y0 + (y1 - y0) * i / n)))

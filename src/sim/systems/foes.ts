@@ -161,6 +161,8 @@ export function stepFoes(g: Game): void {
     const track = g.board.tracks[f.track];
     const ride = track.rides.find((r) => f.d >= r.from && f.d < r.to);
     if (ride) {
+      // Stuck: whoever is inside waits as well.
+      if (g.board.crossings.some((c) => c.track === f.track && c.def.kind === 'door' && Math.abs(c.d - ride.from) < 1 && g.shut(c.def))) continue;
       // In the lift everybody is equally fast.
       f.d = Math.min(ride.to, f.d + ((ride.to - ride.from) / ride.time) * DT);
       trackAt(track, f.d, at);
@@ -171,7 +173,7 @@ export function stepFoes(g: Game): void {
       continue;
     }
     const legsGo = pace(f, floor);
-    const belt = g.board.belt(f.track, f.d);
+    const belt = g.board.belt(f.track, f.d) * g.beltWay();
     // A moving floor carries you even when you stand still. Walking against it you always win a little.
     const v = belt ? (legsGo > 0 ? Math.max(legsGo * 0.3, legsGo + belt) : belt) : legsGo;
     let next = Math.max(0, f.d + v * DT);

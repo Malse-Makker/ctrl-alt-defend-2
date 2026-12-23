@@ -145,6 +145,12 @@ export class Game {
     return this.s.towers.find((t) => t.tx === tx && t.ty === ty);
   }
 
+  /** 1 while the belts run the way they are drawn on the plan, -1 while they run back. */
+  beltWay(wave = this.s.wave): number {
+    const n = this.level.belts?.[0]?.flip;
+    return n && Math.floor((Math.max(1, wave) - 1) / n) % 2 ? -1 : 1;
+  }
+
   onFloor(f: { x: number; y: number }): boolean {
     return this.board.onFloor(f);
   }

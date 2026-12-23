@@ -1,4 +1,4 @@
-// Reads the model files that art/blender/pack.py writes. The bytes go to the GPU as they are.
+// Reads the model files that art/blender/pack.py writes.
 import * as THREE from 'three';
 
 export interface Part {
@@ -29,6 +29,36 @@ export interface LampInfo {
   energy: number;
 }
 
+/** Undoes `squeeze` in art/blender/pack.py, in place: rows of differences become vertices and indices again. */
+export function unsqueeze(data: Uint8Array, meshes: readonly RawMesh[]): void {
+  for (const m of meshes) {
+    const { v, stride } = m;
+    let src = data.slice(m.vo, m.vo + v * stride);
+    for (let c = 0; c < 3; c++) {
+      let at = 0;
+      for (let k = 0, o = m.vo + c * 2; k < v; k++, o += stride) {
+        const z = src[c * v + k] | (src[(3 + c) * v + k] << 8);
+        at = (at + ((z >>> 1) ^ -(z & 1))) & 0xffff;
+        data[o] = at & 255;
+        data[o + 1] = at >> 8;
+      }
+    }
+    for (let b = 6; b < stride; b++) {
+      let at = 0;
+      for (let k = 0, o = m.vo + b; k < v; k++, o += stride) data[o] = at = (at + src[b * v + k]) & 255;
+    }
+    const n = m.i;
+    const wide = m.u32 ? 4 : 2;
+    src = data.slice(m.io, m.io + n * wide);
+    let at = 0;
+    for (let k = 0, o = m.io; k < n; k++, o += wide) {
+      const z = m.u32 ? (src[k] | (src[n + k] << 8) | (src[2 * n + k] << 16) | (src[3 * n + k] << 24)) >>> 0 : src[k] | (src[n + k] << 8);
+      at += (z >>> 1) ^ -(z & 1);
+      for (let b = 0; b < wide; b++) data[o + b] = at >> (8 * b);
+    }
+  }
+}
+
 export class Pack {
   readonly meshes = new Map<string, RawMesh>();
   readonly lights: LampInfo[];
@@ -36,10 +66,11 @@ export class Pack {
 
   constructor(private readonly buf: ArrayBuffer) {
     const len = new DataView(buf).getUint32(0, true);
-    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as { meshes: RawMesh[]; lights?: LampInfo[] };
+    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as { squeezed?: 1; meshes: RawMesh[]; lights?: LampInfo[] };
     for (const m of head.meshes) this.meshes.set(m.name, m);
     this.lights = head.lights ?? [];
     this.base = 4 + len;
+    if (head.squeezed) unsqueeze(new Uint8Array(buf, this.base), head.meshes);
   }
 
   static async load(url: string): Promise<Pack> {

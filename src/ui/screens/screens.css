@@ -35,6 +35,14 @@ img[src=""] { visibility: hidden; }
 .menu .main { min-width: min(300px, 100%); }
 .menu .more { display: flex; flex-wrap: wrap; gap: 7px; } .menu .more .key > .cap { min-height: 42px; padding: 0 14px; }
 .title .build { position: fixed; right: calc(14px + var(--safe-r)); bottom: calc(10px + var(--safe-b)); font-size: 15px; color: #ffffffb3; text-shadow: 0 1px 2px #000; }
+/* the big keys on the desk are the logo: the words stay for whoever listens to the page */
+@media (min-aspect-ratio: 85/100) {
+  .title.desk { width: min(330px, 34vw); top: 0; bottom: 0; height: fit-content; margin-block: auto; }
+  .title.desk .logo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .title.desk .line { margin: 0 0 20px; }
+  .title.desk .menu { justify-items: stretch; }
+  .title.desk .more { display: grid; grid-template-columns: 1fr 1fr; } .title.desk .more .key:first-child { grid-column: 1 / -1; }
+}
 @media (max-height: 520px) and (orientation: landscape) { .title { width: 60vw; } .title .line { display: none; } .logo { --u: 52px; margin-bottom: 14px; } .menu .main > .cap { min-height: 50px; } }
 
 /* ---- a paper that lies over the floor */

@@ -1,0 +1,23 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { Pack } from '../src/render/pack';
+
+const load = (name: string): Pack => {
+  const b = readFileSync(new URL(`../public/models/${name}.bin`, import.meta.url));
+  return new Pack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer);
+};
+
+describe('model files', () => {
+  it.each(['towers', 'people', 'items', 'movers', 'l00', 'l01', 'l15'])('%s unpacks into triangles that exist', (name) => {
+    const p = load(name);
+    expect(p.meshes.size).toBeGreaterThan(0);
+    for (const m of p.meshes.values()) {
+      const ix = p.index(m);
+      const top = ix.reduce((a, b) => Math.max(a, b), 0);
+      expect(top, m.name).toBeLessThan(m.v);
+      // Every direction a surface faces is about one long.
+      const n = new Int8Array(p.bytes(m).slice().buffer);
+      for (let k = 0; k < m.v; k += 97) expect(Math.hypot(n[k * m.stride + 8], n[k * m.stride + 9], n[k * m.stride + 10]), m.name).toBeGreaterThan(100);
+    }
+  });
+});

@@ -25,6 +25,16 @@ describe('moving floors', () => {
     wait(g, 0.5);
     expect(f.x).toBeLessThan(x - 1);
   });
+  it('belts turn round every so many waves, all of them at once', () => {
+    const g = game({ belts: [{ x: 3, y: 4, w: 15, h: 1, to: 0, v: 0.8, flip: 4 }] });
+    expect([1, 4, 5, 8, 9].map((n) => g.beltWay(n))).toEqual([1, 1, -1, -1, 1]);
+    g.s.wave = 5;
+    const f = put(g, 'intern', 10);
+    f.stunT = 1;
+    const { x } = f;
+    wait(g, 1);
+    expect(f.x - x).toBeCloseTo(-0.8, 1);
+  });
   it('everybody takes a coffee and walks faster afterwards', () => {
     const g = game({ stops: [{ at: [[6, 4.5], [7, 4.5]], hold: 1, buzz: { time: 3, mult: 1.5 } }] });
     const f = put(g, 'intern', 5);
@@ -42,6 +52,18 @@ describe('moving floors', () => {
 
 describe('the lift', () => {
   const ride = { paths: [[[-1.5, 4.5], [8.5, 4.5, 2], [14.5, 4.5], [22.4, 4.5]]] } as const;
+  it('when it is stuck people wait in front of it, and in it', () => {
+    const g = game({ ...ride, crossings: [{ kind: 'door', at: [[8.5, 4.5]], first: 1, every: 100, time: 5 }] });
+    const inside = put(g, 'intern', 8.6);
+    const outside = put(g, 'intern', 5);
+    wait(g, 5);
+    expect(g.onFloor(inside)).toBe(false);
+    expect(g.onFloor(outside)).toBe(true);
+    expect(outside.x).toBeLessThan(8.5);
+    wait(g, 6);
+    expect(inside.x).toBeGreaterThan(14.4);
+    expect(outside.x).toBeGreaterThan(14.4);
+  });
   it('people disappear, cannot be hit, and come out further on', () => {
     const g = game(ride);
     build(g, 'stapler', 10, 3);

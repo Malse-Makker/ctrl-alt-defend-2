@@ -2,6 +2,23 @@
 
 What changed for players, newest first.
 
+## [0.23.0] - 2026-12-23
+
+The last six floors are redrawn from scratch. Every floor now has its own shape and one thing that moves.
+
+- 9 The Paternoster (was Town Hall): three storeys next to each other. The lift takes people from 4 up to 6, and from there down to you on 5. Now and then it gets stuck.
+- 10 The Mail Room (was Boardroom II): three conveyor belts that carry people along or hold them up. After every four waves they turn round.
+- 11 The Merger: two companies, two doors, and everybody walks through the wrong half first.
+- 12 HR Room: an archive, a waiting room and your room, with doors that open one at a time.
+- 14 Release Night: the walkway winds in to your desk, and the lamps only burn where somebody walks.
+- 15 The Top Floor (was Boardroom III): a restaurant at night. The outer ring makes a quarter turn at every wave, with your towers on it.
+
+Also: a job from HR appears on the other side of the screen when your desk is on the left.
+- The title is your own desk now, with Ctrl, Alt and Defend on it as big as buildings, and people walking between the keys.
+- Letters on signs, posters and keys are drawn properly (the A had a hole in it).
+- Loading takes a third of the data it used to.
+- Work From Home, The Car Park, Hot Desks and the Server Room start gentler.
+
 ## [0.22.0] - 2026-12-23
 
 Every tower and every colleague is new: what they are, what they do, what you can buy for them and what they look like.

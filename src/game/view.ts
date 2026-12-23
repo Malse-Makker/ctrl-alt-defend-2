@@ -4,6 +4,7 @@ import { COLLEAGUES } from '../sim/data/colleagues';
 import { DT } from '../sim/economy';
 import type { Game } from '../sim/game';
 import { trackAt, type Spot } from '../sim/path';
+import type { Crossing } from '../sim/data/level-types';
 import type { Ev, Foe, Tower } from '../sim/state';
 import type { Stats } from '../sim/stats';
 import { LOB_TIME, WIND_R } from '../sim/systems/towers';
@@ -28,7 +29,12 @@ const own = (id: number, k = 1): number => {
 };
 
 /** The colour of fish, and of fish that has been in there since Friday. */
+/** The lift: how fast it goes, how far the steps are apart, and where they disappear behind the header. */
+const LIFT_V = 0.75;
+const LIFT_GAP = 1.75;
+const LIFT_TOP = 1.72;
 const SMELL: RGB = [0.66, 0.74, 0.36];
+const LAMPLIGHT: RGB = [1, 0.72, 0.38];
 const SMELL_BAD: RGB = [0.5, 0.66, 0.16];
 
 /** A drawer: out at once, back slowly. */
@@ -125,6 +131,14 @@ export class RoundView {
   private doors: number[] = [];
   private closed = 0;
   private readonly risen: number[] = [];
+  /** Openings of the lift, and which way the steps go there. */
+  private shafts: { x: number; z: number; dir: number }[] = [];
+  /** Who is on a step right now. */
+  private riding: { x: number; y: number }[] = [];
+  private lifted = 0;
+  private sorted = 0;
+  private readonly ajar: number[] = [];
+  private readonly bright: number[] = [];
   private blinds: { x: number; z: number; turn: number }[] = [];
   private boxes: number[] = [];
   private door = 0;
@@ -143,6 +157,10 @@ export class RoundView {
     private readonly sound: Noise,
     private readonly me = 0,
   ) {
+    for (const d of g.level.rides ? g.level.decor : []) {
+      if (d.p === 'paternoster') this.shafts.push({ x: d.x + 0.5, z: d.y + 0.55, dir: 1 }, { x: d.x + 1.5, z: d.y + 0.55, dir: -1 });
+      if (d.p === 'lift_core') this.shafts.push({ x: d.x + 0.5, z: d.y + 0.55, dir: 1 });
+    }
     const { w, h } = g.board;
     const glass = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && g.board.has(x, y, T.blinds);
     for (let y = 0; y < h; y++) {
@@ -270,9 +288,15 @@ export class RoundView {
       case 'moved':
         sound.play('rumble');
         break;
-      case 'cross':
-        if (g.level.crossings![e.i].kind === 'car') sound.play(e.on ? 'horn' : 'gate', { pan: this.pan(...(g.level.crossings![e.i].at[0].slice(0, 2) as [number, number])), vol: 0.6 });
+      case 'cross': {
+        const c = g.level.crossings![e.i];
+        const pan = this.pan(c.at[0][0], c.at[0][1]);
+        if (c.kind === 'car') sound.play(e.on ? 'horn' : 'gate', { pan, vol: 0.6 });
+        // The lift stops with a bang and starts with a bell. An office door only clicks.
+        else if (g.level.rides) sound.play(e.on ? 'rumble' : 'gate', { pan, vol: 0.6 });
+        else sound.play('gate', { pan, vol: 0.18, rate: 0.6 });
         break;
+      }
       case 'turned':
         this.stage.addShake(0.1);
         sound.play('rumble', { vol: 0.8 });
@@ -698,6 +722,7 @@ export class RoundView {
   private people(alpha: number, dt: number): void {
     const { g, pup, fx } = this;
     const alive = new Set<number>();
+    this.riding = [];
     const place = (b: Body, x: number, y: number, dx: number, dy: number, v: number): void => {
       b.v = v;
       b.phase += v * dt * gait(b.k).step;
@@ -776,9 +801,18 @@ export class RoundView {
       const ghost = def.hidden && !f?.shown;
       const enter = Math.min(1, b.seen * 3);
       const nervous = g.rush > 1.15 ? 0.1 : 0;
+      const ride = f ? this.inLift(f) : null;
+      if (ride) {
+        b.sx = ride.x;
+        b.sy = ride.z;
+        b.turn += near(0, b.turn) * Math.min(1, dt * 9);
+        this.riding.push({ x: ride.x, y: ride.y });
+        // Behind the header, or under the floor.
+        if (ride.y > LIFT_TOP - 0.4 || ride.y < -1.3) continue;
+      }
       pup.add(kind, {
         x: b.sx,
-        y: 0,
+        y: ride?.y ?? 0,
         z: b.sy,
         turn: b.turn + (stunned && !f?.wait ? Math.sin(this.time * 3 + b.id) * 0.12 : 0),
         phase: b.phase,
@@ -791,6 +825,7 @@ export class RoundView {
         spin: this.time * 1.4,
         scale: size,
       });
+      if (ride) continue;
       fx.now('blob', b.sx, 0.012, b.sy, gt.wide, C.ink, (ghost ? 0.2 : 0.42) * enter, { flat: true });
       if (!f) continue;
       b.cup = Math.max(0, b.cup - dt);
@@ -889,7 +924,7 @@ export class RoundView {
       // One copy: the light goes along the glass and back.
       if (t.k === 'copier') l.open = l.open > 0 ? Math.max(0, l.open - dt * 1.5) : l.kick > 0.8 ? 1 : 0;
       if (!t.quiet) l.spin += dt * (role === 'zone' ? 2.4 : role === 'fan' ? 11 : 1.6);
-      const top = g.board.tops[t.ty * g.board.w + t.tx];
+      const top = g.board.tops[t.ty * g.board.w + t.tx] + (g.level.turn?.still && g.board.turns(t.tx, t.ty) ? 0.022 : 0);
       const bounce = l.pop > 0 ? Math.sin(l.pop * 14) * l.pop * 0.28 : 0;
       let { x, y } = t;
       if (role === 'chair' && t.roll > 0) {
@@ -1161,10 +1196,88 @@ export class RoundView {
     return Math.atan2(-(p.y - t.y - t.n / 2), p.x - t.x - t.n / 2) / (Math.PI / 2);
   }
 
+  /** The lift: steps that go by behind the openings, and whoever stands on them. */
+  private lift(dt: number): void {
+    const { g, pup, fx } = this;
+    const { rides, crossings } = g.level;
+    if (!rides) return;
+    const shut = crossings?.some((c) => c.kind === 'door' && g.shut(c)) ?? false;
+    if (!shut) this.lifted += dt * LIFT_V;
+    for (const s of this.shafts) {
+      const riders = this.riding.filter((r) => r.x === s.x);
+      for (let k = 0; k < 2; k++) {
+        const at = (((this.lifted * s.dir + k * LIFT_GAP + s.x * 0.37) % (LIFT_GAP * 2)) + LIFT_GAP * 2) % (LIFT_GAP * 2);
+        const y = at - 1;
+        if (y > LIFT_TOP || riders.some((r) => Math.abs(r.y - y) < 0.9)) continue;
+        pup.add('movers/liftstep', { x: s.x, y, z: s.z, turn: 0 });
+      }
+      // Two who get in together share a step.
+      const drawn: number[] = [];
+      for (const { y } of riders) {
+        if (y > LIFT_TOP || drawn.some((d) => Math.abs(d - y) < 0.7)) continue;
+        drawn.push(y);
+        pup.add('movers/liftstep', { x: s.x, y, z: s.z, turn: 0 });
+      }
+      const on = !shut || Math.sin(this.time * 9) > 0;
+      if (on) fx.now('glow', s.x, 1.76, s.z + 0.5, shut ? 0.75 : 0.42, shut ? C.tomato : C.mustard, 0.95, { add: 1, near: 0.15 });
+      if (shut) pup.add('movers/outoforder', { x: s.x, y: 0, z: s.z + 0.66, turn: 0, scale: 1.25 });
+    }
+  }
+
+  /** Where somebody in the lift is to be drawn: they step in, go up or down with the step, and come out on the other floor. */
+  private inLift(f: Foe): { x: number; y: number; z: number } | null {
+    const i = this.g.board.tracks[f.track].rides.findIndex((r) => f.d >= r.from && f.d < r.to);
+    if (i < 0) return null;
+    const ride = this.g.board.tracks[f.track].rides[i];
+    const dir = this.g.level.rides?.[i] === 'down' ? -1 : 1;
+    const t = ((f.d - ride.from) / (ride.to - ride.from)) * ride.time;
+    const left = ride.time - t;
+    const end = this.g.board.tracks[f.track];
+    const [p, k] = t < left ? [trackAt(end, ride.from - 0.02, this.at), t] : [trackAt(end, ride.to + 0.02, this.at), left];
+    const x = p.x;
+    const z = Math.floor(p.y) - 0.45;
+    const step = Math.min(1, k / 0.35);
+    const y = Math.max(0, k - 0.35) * LIFT_V * (t < left ? dir : -dir);
+    return { x, y, z: p.y + (z - p.y) * step };
+  }
+
+  /** A door between two rooms, with a lamp above it. */
+  private halldoor(c: Crossing, i: number, dt: number): void {
+    const { g, pup, fx } = this;
+    const shut = g.shut(c);
+    const was = this.ajar[i] ?? 0;
+    const open = (this.ajar[i] = Math.max(0, Math.min(1, was + (shut ? -dt * 4 : dt * 3))));
+    for (const [x, z] of c.at) {
+      pup.add('movers/halldoor', { x, y: 0, z, turn: Math.PI / 2, open });
+      fx.now('glow', x, 1.57, z, 0.7, shut ? C.tomato : C.leaf, 1, { add: 1, near: 0.2 });
+    }
+  }
+
+  /** Lamps with a motion sensor: a pool of light under the ones that burn. */
+  private sensors(dt: number): void {
+    const { g, fx } = this;
+    g.board.lamps.forEach((l, i) => {
+      const on = (g.s.lamps[i] ?? 0) > g.time ? 1 : 0;
+      const k = (this.bright[i] = Math.max(0, Math.min(1, (this.bright[i] ?? 0) + (on ? dt * 6 : -dt * 1.5))));
+      if (k <= 0) return;
+      const lamp = g.level.decor.find((d) => d.p === 'sensor_lamp' && d.x >= l.x && d.y >= l.y && d.x < l.x + l.w && d.y < l.y + l.h);
+      const [x, z] = lamp ? [lamp.x + 0.5, lamp.y + 0.5] : [l.x + l.w / 2, l.y + l.h / 2];
+      const flicker = k < 1 && on ? 0.6 + 0.4 * Math.sin(this.time * 60) : 1;
+      // Tile by tile, so the light ends where the rule ends.
+      for (let j = 0; j < l.h; j++) for (let n = 0; n < l.w; n++) fx.now('blob', l.x + n + 0.5, 0.04, l.y + j + 0.5, 2.9, LAMPLIGHT, 0.13 * k * flicker, { flat: true, add: 1 });
+      fx.now('glow', x, 1.4, z, 1.5, C.cream, 0.9 * k * flicker, { add: 1, near: 0.3 });
+      fx.now('glow', x, 1.0, z + 0.12, 0.16, C.tomato, k, { add: 1, near: 0.1 });
+    });
+  }
+
   /** Cars that cross the walkway, and the lights that hold people back. */
   private traffic(dt: number): void {
     const { g, pup, fx } = this;
-    for (const c of g.level.crossings ?? []) {
+    for (const [i, c] of (g.level.crossings ?? []).entries()) {
+      if (c.kind === 'door') {
+        if (!g.level.rides) this.halldoor(c, i, dt);
+        continue;
+      }
       const t = (g.time - c.first) % c.every;
       const shut = g.shut(c);
       for (const [x, y] of c.lights ?? []) {
@@ -1231,8 +1344,8 @@ export class RoundView {
     if (turn) {
       const x = turn.x + turn.n / 2;
       const z = turn.y + turn.n / 2;
-      pup.add('movers/turntable', { x, y: 0, z, turn: (-g.s.turned * Math.PI) / 2 + (this.tableTurn() * Math.PI) / 2 });
-      fx.now('blob', x, 0.02, z, turn.n * 1.45, C.ink, 0.5, { flat: true });
+      pup.add(turn.still ? 'movers/skyring' : 'movers/turntable', { x, y: 0, z, turn: (-g.s.turned * Math.PI) / 2 + (this.tableTurn() * Math.PI) / 2 });
+      if (!turn.still) fx.now('blob', x, 0.02, z, turn.n * 1.45, C.ink, 0.5, { flat: true });
     }
     for (const { tiles, every } of g.board.rings) {
       const n = tiles.length;
@@ -1257,10 +1370,25 @@ export class RoundView {
         if (j % 2 === 0 && own(j, 5) < 0.55 && !g.towerAt(near % w, Math.floor(near / w))) pup.add(`movers/dish${Math.floor(own(j, 6) * 3)}`, { x, y: top - 0.03, z, turn: turn + own(j, 7) - 0.5 });
       }
     }
+    for (const d of g.level.decor) {
+      if (d.p !== 'sorter') continue;
+      // In at one end and out at the other, along with the belts.
+      this.sorted += dt * g.beltWay() * -0.7;
+      const long = d.w - 1.3;
+      for (let i = 0; i < 3; i++) {
+        const k = (((this.sorted / long + i / 3) % 1) + 1) % 1;
+        pup.add(`movers/parcel${i}`, { x: d.x + d.w / 2 + (k - 0.5) * long, y: 0.6, z: d.y + d.h / 2, turn: 0.1 * (i - 1) });
+      }
+    }
     this.traffic(dt);
+    this.lift(dt);
+    this.sensors(dt);
     this.walls(dt);
+    // Which way the belts run now, and whether the next wave turns them round.
+    const way = g.beltWay();
+    const flips = g.s.wave > 0 && g.beltWay(g.s.wave + 1) !== way && g.s.timer < 6;
     for (const b of belts ?? []) {
-      const [dx, dy] = DIRS[b.to];
+      const [dx, dy] = way > 0 ? DIRS[b.to] : [-DIRS[b.to][0], -DIRS[b.to][1]];
       const long = dx ? b.w : b.h;
       const wide = dx ? b.h : b.w;
       const x0 = dx > 0 ? b.x : dx < 0 ? b.x + b.w : b.x + b.w / 2;
@@ -1269,7 +1397,7 @@ export class RoundView {
       for (let d = off; d < long; d += 0.5) {
         const [cx, cz] = [x0 + dx * d, z0 + dy * d];
         const e = wide * 0.44;
-        fx.line([cx - dy * e, 0.035, cz - dx * e, cx + dx * 0.16, 0.035, cz + dy * 0.16, cx + dy * e, 0.035, cz + dx * e], 0.055, C.cream, 0.5 * Math.min(1, d * 3, (long - d) * 3), { flat: true });
+        fx.line([cx - dy * e, 0.035, cz - dx * e, cx + dx * 0.16, 0.035, cz + dy * 0.16, cx + dy * e, 0.035, cz + dx * e], 0.055, flips && Math.sin(this.time * 12) > 0 ? C.tomato : C.cream, 0.5 * Math.min(1, d * 3, (long - d) * 3), { flat: true });
       }
     }
   }

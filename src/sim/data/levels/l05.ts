@@ -1,8 +1,7 @@
-import type { Decor, LevelDef, RoomLook, Zone } from '../level-types';
+import type { LevelDef, RoomLook } from '../level-types';
 import { flat, put } from './put';
 
-/** The boardroom comes back twice, a little different every time. */
-export const BOARD_LOOK: RoomLook = {
+const BOARD_LOOK: RoomLook = {
   floor: { kind: 'parquet', a: '#8f5f38', b: '#80522e', c: '#5a3520', gloss: 0.7 },
   path: { a: '#7d1f1b', edge: '#cf9d4a', kind: 'runner' },
   wall: { a: '#7b4d2c', b: '#5a3520', trim: '#a97a3c' },
@@ -17,37 +16,6 @@ export const BOARD_LOOK: RoomLook = {
   day: [9.5, 17.75],
   lamps: 0.55,
 };
-
-export const BOARD_ROOM: Decor[] = [
-  put('bookcase', 0, 0, 3, 1),
-  flat('portrait', 4, 0),
-  flat('portrait', 6, 0),
-  put('fireplace', 8, 0, 3, 1),
-  flat('portrait', 9, 0, 1, 1, { y: 1.18 }),
-  flat('portrait', 11, 0),
-  put('flag', 12, 0),
-  put('flag', 15, 0, 1, 1, 0, { c: 'petrol' }),
-  put('grand_clock', 17, 0),
-  put('plant_big', 20, 0),
-];
-
-/** The glass room they put round the table, with a doorway at the bottom. */
-export const GLASS_ROOM: Decor[] = [
-  flat('rug_rect', 5, 3, 11, 5, { a: 'petrol', b: 'mustard', d: 'petrol_d' }),
-  put('boardroom_table', 6, 4, 9, 3),
-  put('glass_room', 4, 2, 13, 1, 0, { l: 1, r: 1 }),
-  put('glass_room', 4, 8, 6, 1, 0, { l: 1 }),
-  put('glass_room', 11, 8, 6, 1, 0, { r: 1 }),
-  put('glass_room', 4, 3, 1, 5, 0, { e: 1 }),
-  put('glass_room', 16, 3, 1, 5, 0, { e: 1 }),
-];
-export const GLASS_ZONES: Zone[] = [
-  { kind: 'blinds', x: 4, y: 2, w: 13, h: 1 },
-  { kind: 'blinds', x: 4, y: 8, w: 6, h: 1 },
-  { kind: 'blinds', x: 11, y: 8, w: 6, h: 1 },
-  { kind: 'blinds', x: 4, y: 3, w: 1, h: 5 },
-  { kind: 'blinds', x: 16, y: 3, w: 1, h: 5 },
-];
 
 /** Boardroom. One lap round a table that turns a quarter every time new people come in. */
 export const L5: LevelDef = {

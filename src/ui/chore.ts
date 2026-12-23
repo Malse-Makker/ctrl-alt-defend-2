@@ -32,13 +32,15 @@ export class Chore {
     readonly kind: ChoreKind,
     left: number,
     private readonly hooks: ChoreHooks,
+    /** On the other side of the room, when your desk is on the left. */
+    right = false,
   ) {
     this.t0 = Math.max(0.1, left);
     const [title, line] = TITLE[kind];
     this.bar = h('i');
     this.secs = h('span', { class: 'num' });
     const body = kind === 'projector' ? this.projector() : kind === 'nointernet' ? this.cables() : kind === 'form' ? this.form() : this.phone();
-    this.el = h('section', { class: `chore ${kind}`, role: 'dialog', 'aria-label': title }, h('header', {}, h('h3', {}, title), this.secs), h('p', {}, line), body, h('div', { class: 'left' }, this.bar));
+    this.el = h('section', { class: `chore ${kind}${right ? ' other' : ''}`, role: 'dialog', 'aria-label': title }, h('header', {}, h('h3', {}, title), this.secs), h('p', {}, line), body, h('div', { class: 'left' }, this.bar));
     root.append(this.el);
     this.step(left);
     hooks.sound('paper');

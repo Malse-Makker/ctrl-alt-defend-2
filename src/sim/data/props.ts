@@ -5,7 +5,7 @@
  */
 export const TALL: ReadonlySet<string> = new Set([
   'pillar', 'mail_slots', 'cabinets_tall', 'fridge', 'vending', 'bookcase', 'wardrobe',
-  'wall_low', 'partition', 'van', 'truck', 'lift_shaft', 'stairwell', 'stage_curtain', 'rack', 'rack_hot',
+  'wall_low', 'partition', 'paternoster', 'sorter', 'lift_core', 'van', 'truck', 'lift_shaft', 'stairwell', 'stage_curtain', 'rack', 'rack_hot',
   'tribune_back', 'kitchen_tall', 'server_wall', 'cooling_unit', 'brick_pier', 'stack_boxes',
 ]);
 

@@ -3,6 +3,7 @@ import { solid, type Bot } from '../sim/bots';
 import { TICK_RATE } from '../sim/economy';
 import { Game } from '../sim/game';
 import type { LevelDef } from '../sim/data/level-types';
+import { TOWERS } from '../sim/data/towers';
 import { LocalDriver } from '../game/driver';
 import { RoundView } from '../game/view';
 import type { App, Scene } from './app';
@@ -26,7 +27,7 @@ export class Attract implements Scene {
   }
 
   private fresh(): void {
-    const g = new Game(this.level, { seed: (Math.random() * 1e9) | 0, extraCoffee: 260 });
+    const g = new Game(this.level, { seed: (Math.random() * 1e9) | 0, extraCoffee: 420, shop: Object.keys(TOWERS) });
     this.bot = solid();
     this.bot.act(g, true);
     g.start();

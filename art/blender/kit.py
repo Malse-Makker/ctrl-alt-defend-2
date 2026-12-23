@@ -593,8 +593,35 @@ _fonts = {}
 FONT_PATH = None
 
 
+def _outline(sp, steps=3):
+    """The corners of one closed curve of a letter."""
+    from mathutils.geometry import interpolate_bezier
+    if sp.type != 'BEZIER':
+        return [(p.co.x, p.co.y) for p in sp.points]
+    out, b = [], sp.bezier_points
+    for a, z in zip(b, list(b[1:]) + [b[0]]):
+        straight = a.handle_right_type == 'VECTOR' and z.handle_left_type == 'VECTOR'
+        pts = [a.co, z.co] if straight else interpolate_bezier(a.co, a.handle_right, z.handle_left, z.co, steps + 1)
+        out += [(q.x, q.y) for q in pts[:-1]]
+    return [q for k, q in enumerate(out) if math.dist(q, out[k - 1]) > 1e-5]
+
+
+def _winding(x, y, loops):
+    """How often the curves go round a point: not zero is ink."""
+    n = 0
+    for o in loops:
+        for (x0, y0), (x1, y1) in zip(o, o[1:] + o[:1]):
+            if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
+                n += 1 if y1 > y0 else -1
+    return n
+
+
 def text_mesh(txt, size, depth, align, font=None):
+    """Letters as triangles, front and sides. Strokes of one letter may cross (the bar of an A) and
+    Blender would cut a hole there, so the ink is worked out here: everything the curves go round."""
     import bpy
+    import mathutils
+    from mathutils.geometry import delaunay_2d_cdt
     path = font or FONT_PATH
     if path and path not in _fonts:
         _fonts[path] = bpy.data.fonts.load(path)
@@ -604,23 +631,44 @@ def text_mesh(txt, size, depth, align, font=None):
     cu.body = txt
     cu.size = size
     cu.align_x = align
-    cu.extrude = depth / 2
-    cu.resolution_u = 3
     ob = bpy.data.objects.new('t', cu)
     bpy.context.scene.collection.objects.link(ob)
     dg = bpy.context.evaluated_depsgraph_get()
-    me = ob.evaluated_get(dg).to_mesh()
-    me.calc_loop_triangles()
-    P, N, I = [], [], []
-    for t in me.loop_triangles:
-        base = len(P)
-        for v in t.vertices:
-            co = me.vertices[v].co
-            P.append((co.x, co.y, co.z))
-            N.append(tuple(t.normal))
-        I.append((base, base + 1, base + 2))
+    flat = ob.evaluated_get(dg).to_curve(dg, apply_modifiers=False)
+    lines = [o for o in (_outline(sp) for sp in flat.splines) if len(o) > 2]
+    ob.to_curve_clear()
     bpy.data.objects.remove(ob)
     bpy.data.curves.remove(cu)
+    P, N, I = [], [], []
+    if not lines:
+        return P, N, I
+    pts, edges = [], []
+    for o in lines:
+        k = len(pts)
+        pts += o
+        edges += [(k + q, k + (q + 1) % len(o)) for q in range(len(o))]
+    V, _, F, *_ = delaunay_2d_cdt([mathutils.Vector(q) for q in pts], edges, [], 0, 1e-5)
+    ink = [f for f in F if _winding(sum(V[v].x for v in f) / 3, sum(V[v].y for v in f) / 3, lines)]
+    z = depth / 2
+
+    def tri(a, b, c, n):
+        base = len(P)
+        P.extend((a, b, c))
+        N.extend((n,) * 3)
+        I.append((base, base + 1, base + 2))
+
+    # Every side of a triangle that has no neighbour is an edge of the letter.
+    sides = {(f[q], f[(q + 1) % 3]) for f in ink for q in range(3)}
+    for f in ink:
+        tri(*((V[v].x, V[v].y, z) for v in f), (0.0, 0.0, 1.0))
+    for a, b in sides:
+        if (b, a) in sides:
+            continue
+        a, b = V[a], V[b]
+        d = (b - a).length or 1
+        n = ((b.y - a.y) / d, -(b.x - a.x) / d, 0.0)
+        tri((a.x, a.y, -z), (b.x, b.y, -z), (b.x, b.y, z), n)
+        tri((a.x, a.y, -z), (b.x, b.y, z), (a.x, a.y, z), n)
     return P, N, I
 
 

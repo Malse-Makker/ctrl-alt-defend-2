@@ -69,6 +69,8 @@ export interface RoomLook {
   doors: Opening[];
   /** Hours on the clock at the first wave and when the boss is due. */
   day: readonly [number, number];
+  /** No walls: only the title does this. */
+  open?: boolean;
   /** How bright the lamps are at noon (0..1); after dark they are always on. */
   lamps?: number;
   /** No daylight at all (underground, server room). */
@@ -119,6 +121,8 @@ export interface Zone extends Rect {
 export interface Belt extends Rect {
   to: 0 | 1 | 2 | 3;
   v: number;
+  /** After this many waves all of them run the other way, and after as many again they run back. */
+  flip?: number;
 }
 
 /** Everybody stops at one of these spots for a moment. With coffee they walk faster afterwards. */
@@ -197,6 +201,8 @@ export interface LevelDef {
   hazard?: HazardDef;
   /** Every wave uses all the doors at once. */
   allDoors?: boolean;
+  /** Which way the lift goes at every ride of the walkway, in the order people take them. */
+  rides?: readonly ('up' | 'down')[];
   belts?: readonly Belt[];
   stops?: readonly Stop[];
   turn?: Turntable;

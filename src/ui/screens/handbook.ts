@@ -24,7 +24,7 @@ export function handbookScreen(api: HandbookApi): Screen {
     fill(page,
       h('div', { class: 'top2' }, h('img', { src: api.face(k), alt: '' }), h('div', {}, h('h2', {}, d.name), h('p', { class: 'q' }, d.quote))),
       h('p', {}, d.what), h('p', {}, h('b', {}, 'Helps: '), d.help),
-      h('dl', { class: 'num2' }, ([['HP', d.hp], ['Speed', d.speed], ['Costs you', `${d.focus} Focus`], ...(d.shield ? [['Carries', `${d.shield} HP`]] : [])] as [string, string | number][]).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', { class: 'num' }, b)))),
+      h('dl', { class: 'num2' }, ([['HP', d.hp], ['Tiles a second', Math.round(d.speed * 10) / 10], ['Costs you', `${d.focus} Focus`], ...(d.shield ? [['Carries', `${d.shield} HP`]] : [])] as [string, string | number][]).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', { class: 'num' }, b)))),
       h('div', { class: 'pics' }, d.counters.filter((c) => TOWERS[c] && TOWERS[c].unlockLevel <= api.reach).map((c) => h('figure', {}, h('img', { src: api.towerPic(c) ?? '', alt: '' }), h('figcaption', {}, TOWERS[c].name)))));
   };
   const tower = (k: string): void => {

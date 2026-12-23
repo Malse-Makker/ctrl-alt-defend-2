@@ -7,6 +7,8 @@ export interface TitleApi {
   floor: { id: number; name: string } | null;
   resume: { floor: string; wave: number } | null;
   settings: Settings;
+  /** The name of the game is already lying on the desk, in keys. */
+  keys: boolean;
   play(): void;
   resumeDay(): void;
   lift(): void;
@@ -20,7 +22,7 @@ const cap = (word: string, tone = ''): HTMLElement => h('span', { class: `big ${
 export function titleScreen(api: TitleApi): Screen {
   const el = h(
     'main',
-    { class: 'title' },
+    { class: `title${api.keys ? ' desk' : ''}` },
     h('h1', { class: 'logo', 'aria-label': 'Ctrl Alt Defend 2' }, h('span', { class: 'row' }, cap('Ctrl'), cap('Alt')), h('span', { class: 'row' }, cap('Defend', 'red'), cap('2', 'two'))),
     h('p', { class: 'line' }, 'You have one desk, one deadline and a whole building that needs a minute of your time.'),
     h(

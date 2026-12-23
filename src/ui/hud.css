@@ -52,7 +52,7 @@
 .tk > .cap { position: relative; flex: none; height: calc(var(--k) - 8px); padding: 0; min-height: 0; overflow: visible; }
 .tk img { width: calc(var(--k) + 8px); height: calc(var(--k) + 8px); max-width: none; margin: -11px -8px -5px; pointer-events: none; filter: drop-shadow(0 2px 1px #0000003d); }
 .tk .price { height: 21px; font-size: 18px; line-height: 21px; text-align: center; color: #1d2421; }
-.tk .hk { position: absolute; left: 5px; top: 3px; font-size: 12px; line-height: 1; font-weight: 700; color: #6b6250; z-index: 1; }
+.tk .hk { position: absolute; left: 3px; top: 3px; min-width: 15px; padding: 2px 3px 1px; border-radius: 3px; background: #f6eeda; font-size: 12px; line-height: 1; font-weight: 700; text-align: center; color: #4b4638; z-index: 1; }
 .tk.poor > .cap { --top: #c9bfa8; }
 .tk.poor img { filter: saturate(.55) brightness(.92); opacity: .62; }
 .tk.poor .price { color: #7f2413; }
@@ -61,7 +61,7 @@
 .tk.special { --side: #cba35c; --top: #f3dcae; }
 /* a tower you do not have yet: no keycap, just the switch */
 .sw { width: var(--k); display: grid; place-items: center; border-radius: 7px; background: #232b28; box-shadow: 0 1px 0 #ffffff14 inset; }
-.sw i { width: 17px; height: 17px; background: linear-gradient(#b3472f, #b3472f) center/5px 100% no-repeat, linear-gradient(#b3472f, #b3472f) center/100% 5px no-repeat; opacity: .8; }
+.sw i { width: 17px; height: 17px; background: linear-gradient(#56625c, #56625c) center/5px 100% no-repeat, linear-gradient(#56625c, #56625c) center/100% 5px no-repeat; opacity: .8; }
 .sw span { font: 500 13px/1 var(--n); color: #9fa8a2; margin-top: -8px; }
 
 .cad { display: flex; gap: 3px; padding: 5px; background: #1a201e; border-radius: 9px; box-shadow: 0 2px 6px #000 inset; position: relative; border: 0; }

@@ -8,14 +8,13 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
   `docs/VOOR-MICK.md` heeft gedaan.
 - **Klaar**: 15 levels met mini-games en bazen, titel, lift, resultaat, handboek, bewaren, geluid, teams, perks, promotie,
   Endless, Boss Rush, Ctrl+Alt+Del.
-- **Net klaar (0.22)**: alle 16 torens en alle 25 collega's opnieuw ontworpen en gemodelleerd. Het ontwerp en de
+- **Klaar sinds 0.22**: alle 16 torens en alle 25 collega's opnieuw ontworpen en gemodelleerd. Het ontwerp en de
   denkregels staan in `docs/ONTWERP.md`: lees dat voordat je een toren of collega aanpast.
-- **Bezig met**: de levels opnieuw ontwerpen. Plan en stand per vloer: `docs/LEVELPLAN.md`. Vloer 2, 3, 4, 5, 7 en 8 zijn
-  klaar. Nu aan de beurt: 9, 10 en 11, daarna 12, 14 en 15.
-- **Nog zonder beeld**: mensen in de lift (`legs()` staat al in `floor.ts`, nog niet in `path_tiles` van
-  `art/blender/levels.py`), deuren (`crossings` met `kind: 'door'`), lampen met een bewegingsmelder, een gebakken band.
-- **Balans**: de bots `greedy` en `solid` halen elke vloer behalve 11 (`greedy` 0 van 3) en 15 (`greedy` 0 van 2). De bot
-  `beginner` verliest op 6, 7, 8, 9, 10, 11, 13 en 14, vaak al rond golf 7 tot 11: de eerste golven daar zijn te zwaar.
+- **Klaar sinds 0.23**: alle vloeren hebben een eigen vorm en één ding dat beweegt (`docs/LEVELPLAN.md`), en het titelscherm
+  is een bureau met drie reuzentoetsen. Dat bureau is gewoon een level met nummer 0 (`levels/title.ts`, `open: true`).
+- **Bezig met**: de balansronde. Op 6, 7, 8 en 13 verliest de bot `beginner` nog, vaak rond golf 7 tot 11: de eerste golven
+  daar zijn te zwaar. Zwaardere golven maken het niet vanzelf moeilijker, want meer collega's is ook meer Coffee: draai
+  ook aan `pay` (`PAY=0.7 npx tsx tools/waves.ts 9 tune`).
 
 ## Waar staat wat
 
@@ -27,11 +26,8 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
 
 ## Volgende stappen
 
-1. Levels verbouwen volgens `docs/LEVELPLAN.md`, elk een release.
-2. Balansronde met bots: waarde per toren, golven opnieuw schrijven (`tools/waves.ts <ids> write` kent nu zwaardere
-   mensen, `courier:42x1.5`, in plaats van steeds meer), kansen voor een beginner op verdieping 3 tot 11.
-3. Titelscherm met een eigen 3D-scene (reuzentoetsenbord).
-4. Polish: fps per level op telefoon, geluid, animatie.
+1. Balansronde met bots: vloer 6, 7, 8 en 13 vriendelijker in het begin, daarna Endless en Boss Rush.
+2. Polish: fps per level op telefoon, geluid voor de lift en de deuren, animatie, kleinere downloads.
 
 ## Hoe werk je hier
 
@@ -41,6 +37,7 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
   tijd (beelden komen dan in stoten).
 - Teams testen: `npm run mp` naast `npm run dev`, dan `npx tsx tools/team.ts uitmap` (twee browsers spelen samen een dag).
 - Modellen van dichtbij: `/tools/sheet.html?m=towers/coffee/420,people/courier`.
+- Modellen staan ingepakt op schijf (`squeeze` in `art/blender/pack.py`, `unsqueeze` in `src/render/pack.ts`).
 - Modellen bouwen: `npx tsx tools/export-levels.ts`, daarna
   `blender -b --factory-startup --python art/blender/build.py -- people towers movers items level:1`
   (`--draft` voor snel kijken).
