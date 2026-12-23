@@ -4,6 +4,9 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
+| 2026-12-23 | In een team is iedereen 10% zwaarder per extra speler | Elke speler begint met eigen Coffee. Met z'n vieren had je een kwart meer ruimte dan alleen |
+| 2026-12-23 | Boss Rush: meer Coffee om mee te beginnen, en de late bazen zijn veel zwaarder | De testspelers versloegen op de helft van de vloeren alle vijftien. Dan is er geen record meer om te verbeteren |
+| 2026-12-23 | Paperless office komt niet meer voor op vloer 6, 7 en 13, en Open day niet op 9 en 14 | Die dagen waren niet te winnen |
 | 2026-12-23 | Elke verdieping heeft een doel: zoveel zwaarder mag iedereen worden voordat de dag verloren is. Dat loopt van 1,9 op vloer 1 naar 1,15 op vloer 15 | Vloer 2, 3 en 6 waren veel te makkelijk, vloer 4 te zwaar, en vanaf vloer 8 werd het niet meer moeilijker |
 | 2026-12-23 | De golven, het geld en de levens van de baas worden afgesteld door een programma (`tools/tune.ts`, `tools/boss.ts`) dat twee soorten spelers laat spelen: iemand die een paar avonden heeft gespeeld, en iemand die het handje volgt | Met de hand ruim 300 golven gelijkmatig maken lukt niet, en na elke wijziging aan een toren moet het opnieuw kunnen |
 | 2026-12-23 | De ochtend is rustig en de middag krap. Eerst was het eerste derde van de dag het spannendst en daarna gebeurde er weinig | Je hebt tijd om op te bouwen, en het einde van de dag is het moment waar het om gaat |

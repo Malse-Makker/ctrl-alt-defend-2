@@ -27,9 +27,9 @@ export interface Twist {
 
 export const TWISTS: Record<TwistId, Twist> = {
   late: { name: 'Everybody is late', line: 'People run, but they give up sooner.', speed: 1.3, hp: 0.78 },
-  openday: { name: 'Open day', line: 'Twice as many people. Each one is easy.', count: 2, hp: 0.5, pay: 0.55 },
+  openday: { name: 'Open day', line: 'Twice as many people. Each one is easy.', count: 2, hp: 0.5, pay: 0.55, not: [9, 14] },
   heavy: { name: 'Managers only', line: 'Half as many people. Each one is strong.', count: 0.5, hp: 1.9, pay: 2 },
-  paperless: { name: 'Paperless office', line: 'Only towers with a plug.', only: 'digital', cost: 0.9, not: [1, 5, 11, 14] },
+  paperless: { name: 'Paperless office', line: 'Only towers with a plug.', only: 'digital', cost: 0.9, not: [1, 5, 6, 7, 11, 13, 14] },
   powercut: { name: 'Power cut', line: 'Only towers without a plug.', only: 'physical', cost: 0.9, not: [1, 2] },
   bonus: { name: 'Bonus day', line: 'A lot of Coffee now, less later.', coffee: 140, pay: 0.6 },
   cat: { name: 'The cat had coffee', line: 'She hardly sleeps today.', nap: 15 },
