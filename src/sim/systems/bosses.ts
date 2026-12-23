@@ -1,7 +1,6 @@
 // What bosses do besides walking.
 import { COLLEAGUES } from '../data/colleagues';
 import { TOWERS } from '../data/towers';
-import { offCord } from '../board';
 import { DT } from '../economy';
 import type { Game } from '../game';
 import { hyp } from '../math';
@@ -57,18 +56,18 @@ export function stepBosses(g: Game): void {
 function sweep(g: Game, f: Foe, { r, mop }: { r: number; mop: number }): void {
   const s = g.s;
   const away = (p: { x: number; y: number }): boolean => hyp(p.x - f.x, p.y - f.y) > r;
-  const before = s.piles.length + s.cakes.length + s.craters.length;
+  const before = s.piles.length + s.craters.length;
   s.piles = s.piles.filter(away);
-  s.cakes = s.cakes.filter(away);
   s.craters = s.craters.filter(away);
-  const n = before - s.piles.length - s.cakes.length - s.craters.length;
+  const n = before - s.piles.length - s.craters.length;
   if (n) g.emit({ t: 'swept', id: f.id, n });
   for (const t of s.towers) {
     const role = g.role(t);
-    const near = role === 'zone' ? hyp(t.x - f.x, t.y - f.y) <= g.stats(t).range + 0.2 : role === 'cord' && g.cords(t).some((l) => offCord(l, f) <= r * 0.6);
-    if (!near) continue;
+    if ((role !== 'trap' && role !== 'lure') || hyp(t.x - f.x, t.y - f.y) > r + 1.2) continue;
     if (t.mop <= 0) g.emit({ t: 'mopped', by: t.id });
     t.mop = mop;
+    // Takes the bottle along as well.
+    if (role === 'lure' && t.cd <= 0) t.pot = 0;
   }
 }
 

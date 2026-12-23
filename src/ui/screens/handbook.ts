@@ -1,13 +1,13 @@
 import { cls, fill, h } from '../dom';
 import { key, type Screen } from './kit';
 import { COLLEAGUES, COLLEAGUE_ORDER } from '../../sim/data/colleagues';
-import { TOWERS, TOWER_ORDER } from '../../sim/data/towers';
+import { FORK, TOWERS, TOWER_ORDER, modelKey, type Line } from '../../sim/data/towers';
 
 export interface HandbookApi {
   met: string[];
   reach: number;
   face(k: string): string;
-  towerPic(k: string, t?: [number, number, number]): string | undefined;
+  towerPic(k: string, model?: string): string | undefined;
   back(): void;
   click(): void;
 }
@@ -29,10 +29,13 @@ export function handbookScreen(api: HandbookApi): Screen {
   };
   const tower = (k: string): void => {
     const d = TOWERS[k];
+    const model = (key: string, m: { name: string; desc: string; cost: number }): HTMLElement => h('li', {}, h('img', { src: api.towerPic(k, key) ?? '', alt: '' }), h('div', {}, h('h4', {}, m.name, h('span', { class: 'num' }, m.cost)), h('p', {}, m.desc)));
     fill(page,
       h('div', { class: 'top2' }, h('img', { src: api.towerPic(k) ?? '', alt: '' }), h('div', {}, h('h2', {}, d.name), h('p', { class: 'q' }, d.flavour))),
-      h('p', {}, d.verb), h('p', { class: 'num2' }, `${d.base.cost} Coffee${d.damageClass ? `, ${d.damageClass.toUpperCase()}` : ''}${d.special ? ', one each' : ''}`),
-      d.paths.map((p, i) => h('div', { class: `pp p${i}` }, h('h3', {}, p.name), h('ol', {}, p.tiers.map((t) => h('li', {}, h('b', {}, t.name), ` ${t.desc} `, h('span', { class: 'num' }, t.cost)))))));
+      h('p', {}, d.verb), h('p', { class: 'num2' }, `${d.cost} Coffee${d.damageClass ? `, ${d.damageClass.toUpperCase()}` : ''}${d.special ? ', one each' : ''}`),
+      h('ul', { class: 'models' }, model('2', d.better)),
+      h('p', { class: 'num2' }, 'Then you choose one of two lines. Of every last model you can have one.'),
+      h('div', { class: 'lines' }, d.lines.map((l, i) => h('section', {}, h('h3', {}, l.name), h('p', { class: 'q' }, l.quote), h('ul', { class: 'models' }, l.models.map((m, n) => model(modelKey(FORK + n, (i + 1) as Line), m)))))));
   };
 
   const draw = (): void => {

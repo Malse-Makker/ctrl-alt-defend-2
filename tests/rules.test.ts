@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { apply, parseCommand } from '../src/sim/commands';
 import { COLLEAGUES, COLLEAGUE_ORDER } from '../src/sim/data/colleagues';
-import { TOWERS, TOWER_ORDER } from '../src/sim/data/towers';
+import { FORK, TOP, TOWERS, TOWER_ORDER, modelName, models, type Line } from '../src/sim/data/towers';
 import * as E from '../src/sim/economy';
 import { Game } from '../src/sim/game';
 import { hashText } from '../src/sim/math';
 import { computeStats } from '../src/sim/stats';
 import { parseWave } from '../src/sim/waves';
 import { L1 } from '../src/sim/data/levels/l01';
-import { build, game, put, wait } from './lab';
+import { build, game, order, put, wait } from './lab';
 
 describe('Coffee', () => {
   it('every copy costs a quarter more, up to double', () => {
@@ -23,29 +23,38 @@ describe('Coffee', () => {
 
   it('selling gives back 60% of everything you put in', () => {
     const g = game();
-    const id = build(g, 'stapler', 5, 3, [2, 0, 0]);
+    const id = build(g, 'stapler', 5, 3, 'a3');
     const before = g.coffee();
-    expect(g.tower(id)!.spent).toBe(14 + 12 + 18);
+    expect(g.tower(id)!.spent).toBe(14 + 18 + 50);
     g.sell(id);
-    expect(g.coffee() - before).toBe(26);
+    expect(g.coffee() - before).toBe(49);
   });
 
   it('colleagues pay less after wave 5, never under 40%', () => {
     expect([1, 5, 6, 10, 20, 60].map((w) => Math.round(E.damping(w) * 100))).toEqual([100, 100, 96, 80, 40, 40]);
   });
 
-  it('a pot grows every wave, stops at its cap, and pays out when claimed', () => {
+  it('a better machine brews more, and pays at the start of every wave', () => {
     const g = game({ waves: Array(9).fill('intern:1@1') });
-    const id = build(g, 'coffee', 1, 0, [0, 1, 0]);
-    g.s.wave = 1;
-    g.callWave();
-    expect(g.tower(id)!.pot).toBeCloseTo(3.3);
-    for (let i = 0; i < 5; i++) g.callWave();
+    const id = build(g, 'coffee', 1, 0, 'a3');
     const before = g.coffee();
-    const n = -g.claim(id).cost!;
-    expect(n).toBeGreaterThan(20);
-    expect(g.coffee() - before).toBe(n);
-    expect(g.claim(id).ok).toBe(false);
+    wait(g, 5.1);
+    expect(g.coffee() - before).toBeCloseTo(4);
+    g.callWave();
+    expect(g.tower(id)!.brewed).toBeCloseTo(8);
+  });
+
+  it('a Vending Machine sells everybody one thing, unless their hands are full', () => {
+    const g = game();
+    const id = build(g, 'coffee', 8, 3, 'b3');
+    const a = put(g, 'newhire', 7, 500);
+    const b = put(g, 'archivist', 7, 500);
+    const before = g.coffee();
+    wait(g, 0.3);
+    expect([a.stunT > 0, b.stunT > 0]).toEqual([true, false]);
+    wait(g, 2);
+    expect(g.tower(id)!.shots).toBe(1);
+    expect(g.coffee() - before).toBeCloseTo(0.6);
   });
 
   it('calling a wave early pays for the time you did not take', () => {
@@ -64,12 +73,12 @@ describe('building', () => {
     expect(g.canPlace('stapler', 7, 5).why).toMatch(/already standing/);
     expect(g.canPlace('stapler', 19, 4).ok).toBe(false);
     expect(g.canPlace('stapler', 4, 7).ok).toBe(true);
-    expect(g.canPlace('speaker', 4, 7).why).toMatch(/Not available/);
+    expect(g.canPlace('headphones', 4, 7).why).toMatch(/Not available/);
   });
 
   it('refuses a tower that would never reach anyone', () => {
     const g = game();
-    expect(g.canPlace('number', 5, 0).why).toMatch(/Too far/);
+    expect(g.canPlace('stamp', 5, 0).why).toMatch(/Too far/);
     expect(g.canPlace('coffee', 5, 0).ok).toBe(true);
     expect(g.canPlace('phone', 5, 0).ok).toBe(true);
   });
@@ -85,17 +94,17 @@ describe('building', () => {
       zones: [
         { kind: 'digital', x: 0, y: 0, w: 4, h: 4 },
         { kind: 'physical', x: 4, y: 0, w: 4, h: 4 },
-        { kind: 'tacks', x: 8, y: 0, w: 4, h: 4 },
+        { kind: 'wet', x: 8, y: 0, w: 4, h: 4 },
         { kind: 'nobuild', x: 12, y: 0, w: 4, h: 4 },
         { kind: 'boxes', x: 16, y: 3, w: 1, h: 1 },
       ],
     });
     expect(g.canPlace('computer', 1, 3).ok).toBe(true);
-    expect(g.canPlace('tacks', 1, 3).ok).toBe(false);
+    expect(g.canPlace('wetfloor', 1, 3).ok).toBe(false);
     expect(g.canPlace('computer', 5, 3).ok).toBe(false);
-    expect(g.canPlace('tacks', 5, 3).ok).toBe(true);
+    expect(g.canPlace('wetfloor', 5, 3).ok).toBe(true);
     expect(g.canPlace('coffee', 5, 3).ok).toBe(true);
-    expect(g.canPlace('tacks', 9, 3).ok).toBe(true);
+    expect(g.canPlace('wetfloor', 9, 3).ok).toBe(true);
     expect(g.canPlace('stapler', 9, 3).ok).toBe(false);
     expect(g.canPlace('stapler', 13, 3).ok).toBe(false);
     expect(g.canPlace('stapler', 16, 3).why).toMatch(/boxes/);
@@ -142,37 +151,110 @@ describe('sight', () => {
 });
 
 describe('towers', () => {
-  const hurt = (k: string, tiers: [number, number, number] = [0, 0, 0], who = 'newhire', seconds = 6): number => {
+  const hurt = (k: string, model = '1', who = 'newhire', seconds = 6): number => {
     const g = game();
-    const id = build(g, k, 8, 3, tiers);
-    if (TOWERS[k].role === 'mortar') g.aimAt(id, 8, 4);
-    const role = TOWERS[k].role;
-    const f = put(g, who, role === 'trap' ? 2 : role === 'fan' || role === 'cord' ? 7 : 8.5, 5000);
-    if (role !== 'trap' && role !== 'cord') f.stunT = 99;
+    const id = build(g, k, 8, 3, model);
+    const { role } = TOWERS[k];
+    if (role === 'mortar') g.aimAt(id, 8, 4);
+    const f = put(g, who, role === 'trap' ? 5 : role === 'fan' ? 7 : 8.5, 50000);
+    if (role !== 'trap') f.stunT = 99;
     wait(g, seconds);
-    return 5000 - f.hp;
+    return 50000 - f.hp;
   };
 
   it('every fighting tower hurts somebody standing next to it', () => {
     for (const k of TOWER_ORDER) {
-      const r = TOWERS[k].role;
-      if (r === 'economy' || r === 'copy' || r === 'pulse' || r === 'cake') continue;
-      expect(hurt(k), k).toBeGreaterThan(3);
+      if (['economy', 'copy', 'recall', 'lure'].includes(TOWERS[k].role)) continue;
+      expect(hurt(k), k).toBeGreaterThan(2);
     }
   });
 
-  it('every tier of every path changes something', () => {
+  it('every model has its own name, costs more than the one before, and does something else', () => {
+    const names = new Set<string>();
     for (const k of TOWER_ORDER) {
-      for (let p = 0; p < 3; p++) {
-        for (let n = 1; n <= 4; n++) {
-          const tiers = [0, 0, 0] as [number, number, number];
-          tiers[p] = n;
-          const before = [...tiers] as [number, number, number];
-          before[p]--;
-          expect(computeStats(TOWERS[k], tiers), `${k} ${p} ${n}`).not.toEqual(computeStats(TOWERS[k], before));
+      const def = TOWERS[k];
+      for (const line of [1, 2] as Line[]) {
+        for (let lv = 2; lv <= TOP; lv++) {
+          const at = `${k} ${line} ${lv}`;
+          expect(computeStats(def, lv, lv < FORK ? 0 : line), at).not.toEqual(computeStats(def, lv - 1, lv - 1 < FORK ? 0 : line));
+          const list = models(def, lv, line);
+          if (lv > FORK) expect(list.at(-1)!.cost, at).toBeGreaterThan(list.at(-2)!.cost);
+          if (lv >= FORK) names.add(modelName(def, lv, line));
         }
       }
+      names.add(modelName(def, 1, 0));
+      names.add(modelName(def, 2, 0));
     }
+    // "Direct Line" and the like: two that sound the same would be hard to talk about.
+    expect(names.size).toBe(TOWER_ORDER.length * 8);
+  });
+
+  it('what a model says it does is what it does', () => {
+    for (const k of TOWER_ORDER) {
+      const def = TOWERS[k];
+      for (const m of [def.better, ...def.lines[0].models, ...def.lines[1].models]) {
+        for (const [, n] of m.desc.matchAll(/([\d.]+) damage/g)) expect([m.set.damage, m.set.dot, m.set.burst?.damage], `${m.name}: ${n}`).toContain(Number(n));
+        for (const [, n] of m.desc.matchAll(/([\d.]+) a second/g)) expect(m.set.dot, `${m.name}: ${n}`).toBe(Number(n));
+      }
+    }
+  });
+
+  it('you choose a line at the third model, and stay with it', () => {
+    const g = game();
+    const id = build(g, 'stapler', 8, 3, '2');
+    expect(g.upgrade(id).why).toMatch(/one of the two/);
+    expect(g.upgrade(id, 2).ok).toBe(true);
+    expect(g.upgrade(id, 1).ok).toBe(true);
+    const t = g.tower(id)!;
+    expect([t.lv, t.line, modelName(TOWERS.stapler, t.lv, t.line)]).toEqual([4, 2, 'Block Stapler']);
+  });
+
+  it('there is one of every top model', () => {
+    const g = game();
+    const a = build(g, 'stapler', 8, 3, 'a5');
+    expect(g.upgrade(a).why).toMatch(/best one/);
+    const b = build(g, 'stapler', 9, 3, 'a4');
+    expect(g.upgrade(b).why).toMatch(/only one/);
+    build(g, 'stapler', 10, 3, 'b5');
+    g.sell(a);
+    expect(g.upgrade(b).ok).toBe(true);
+  });
+
+  it('good neighbours: only next to each other, and the best one counts', () => {
+    const g = game();
+    const a = g.tower(build(g, 'stapler', 8, 3))!;
+    const far = g.tower(build(g, 'stapler', 11, 3))!;
+    build(g, 'coffee', 7, 3);
+    expect(g.stats(a).interval).toBeCloseTo(0.45 * 0.9);
+    build(g, 'coffee', 9, 3, 'a4');
+    expect(g.stats(a).interval).toBeCloseTo(0.45 * 0.85);
+    build(g, 'lamp', 8, 2);
+    expect(g.stats(a).sees).toBe(true);
+    expect(g.stats(a).range).toBeCloseTo(3.2 * 1.1);
+    expect(g.stats(far).sees).toBe(false);
+    const was = g.upgradePrice(a)!;
+    build(g, 'copier', 9, 2, 'b3');
+    expect(g.stats(a).damage).toBeCloseTo(1.4 * 1.2);
+    expect(g.upgradePrice(a)).toBe(Math.round(was * 0.9));
+    expect(g.neighbours(a)).toHaveLength(4);
+  });
+
+  it('Employee of the Month: every five waves whoever did the most works harder', () => {
+    const g = game({ waves: Array(12).fill('intern:1@1') });
+    const a = g.tower(build(g, 'stapler', 8, 3))!;
+    const b = g.tower(build(g, 'stapler', 12, 3))!;
+    a.dmg = 50;
+    b.dmg = 20;
+    g.s.wave = 5;
+    g.callWave();
+    expect([a.stars, b.stars]).toEqual([1, 0]);
+    expect(g.stats(a).damage).toBeCloseTo(1.4 * 1.1);
+    // What you did last month does not count any more.
+    a.dmg += 5;
+    b.dmg += 30;
+    g.s.wave = 10;
+    g.callWave();
+    expect([a.stars, b.stars]).toEqual([1, 1]);
   });
 
   it('putting Coffee into one Stapler beats spreading it over copies', () => {
@@ -181,25 +263,56 @@ describe('towers', () => {
       for (let i = 0; i < n; i++) cost += E.placePrice(TOWERS.stapler, i);
       return cost;
     };
-    // 14 + 7 + 12 + 12 + 18 = 63 for a 2-2-0; three copies cost 53, four 78.
-    expect(copies(3)).toBe(53);
-    expect(hurt('stapler', [2, 2, 0])).toBeGreaterThan(hurt('stapler') * 4);
+    // 14 + 18 + 50 = 82 for the Electric one; four copies cost 78.
+    expect(copies(4)).toBe(78);
+    expect(hurt('stapler', 'a3')).toBeGreaterThan(hurt('stapler') * 4);
   });
 
-  it('the Loudspeaker makes people stop, and bosses get used to it', () => {
+  it('Headphones: everybody close by, box or plant or not', () => {
     const g = game();
-    build(g, 'speaker', 8, 3);
-    const a = put(g, 'newhire', 7, 500);
-    const b = put(g, 'headofcomms', 7);
-    wait(g, 0.2);
-    expect(a.stunT).toBeGreaterThan(0.35);
-    expect(b.stunT).toBeLessThan(0.25);
-    expect(a.hp).toBe(500);
+    build(g, 'headphones', 8, 3);
+    const f = ['newhire', 'archivist', 'ficus'].map((k) => put(g, k, 8, 500));
+    for (const o of f) o.stunT = 99;
+    wait(g, 0.1);
+    expect(f.map((o) => o.hp < 500)).toEqual([true, true, true]);
+    expect(f[1].shield).toBe(30);
   });
 
-  it('Thumbtacks run out', () => {
+  it('a stamp comes down on people, through their box, and the big one sends the weak home', () => {
+    const g = game();
+    const id = build(g, 'stamp', 8, 3);
+    const box = put(g, 'archivist', 8.5, 500);
+    box.stunT = 99;
+    wait(g, 0.1);
+    expect(box.shield).toBe(21);
+    order(g, id, 'a5');
+    const weak = put(g, 'newhire', 8.5, 2000);
+    weak.hp = 480;
+    g.tower(id)!.cd = 0;
+    wait(g, 0.1);
+    expect(weak.gone).toBe(true);
+    expect(box.gone).toBe(false);
+  });
+
+  it('a note: more damage from every tower, and the next one goes to somebody without', () => {
+    const g = game();
+    const id = build(g, 'notes', 8, 3);
+    const f = [8, 8.4].map((x) => put(g, 'newhire', x, 500));
+    for (const o of f) o.stunT = 99;
+    wait(g, 1);
+    expect(f.every((o) => o.vulT > 0)).toBe(true);
+    expect(f[0].vul).toBe(0.25);
+    g.sell(id);
+    const before = f[0].hp;
+    f[1].gone = true;
+    build(g, 'stapler', 9, 3);
+    wait(g, 0.1);
+    expect(before - f[0].hp).toBeCloseTo(1.4 * 1.25);
+  });
+
+  it('a puddle dries up after so many people', () => {
     const h = game();
-    build(h, 'tacks', 8, 3);
+    build(h, 'wetfloor', 8, 3);
     wait(h, 5);
     expect(h.s.piles.length).toBeGreaterThan(1);
     for (let i = 0; i < 30; i++) put(h, 'intern', 4 + i * 0.1);
@@ -207,83 +320,69 @@ describe('towers', () => {
     expect(h.s.totals.kills.intern ?? 0).toBeGreaterThan(0);
   });
 
-  it('nobody walks past cake until it is gone', () => {
+  it('a shredder eats a box three times as fast, and confetti gets everybody close', () => {
     const g = game();
-    const id = build(g, 'cake', 8, 3, [0, 0, 2]);
-    const a = put(g, 'newhire', 7, 500);
-    const b = put(g, 'courier', 5, 500);
-    wait(g, 1.5);
-    const [c] = g.s.cakes;
-    expect(a.wait).toBe(id);
-    expect(b.wait).toBe(id);
-    expect(Math.max(a.d, b.d)).toBeLessThanOrEqual(c.d + 0.1);
-    expect(c.hp).toBeLessThan(c.max);
-    wait(g, 5);
-    expect(g.s.cakes).toHaveLength(0);
-    expect(a.wait).toBe(0);
-    expect(a.slowT).toBeGreaterThan(0);
+    build(g, 'shredder', 8, 3);
+    const f = put(g, 'archivist', 8.5, 500);
+    f.stunT = 99;
+    wait(g, 1);
+    expect(30 - f.shield).toBeCloseTo(27, 0);
+    const h = game();
+    build(h, 'shredder', 8, 3, 'a3');
+    put(h, 'newhire', 8.6).stunT = 99;
+    const o = put(h, 'newhire', 8.2, 500);
+    o.stunT = 99;
+    wait(h, 1.5);
+    expect(h.s.foes.length).toBe(1);
+    expect(500 - o.hp).toBeGreaterThan(13);
   });
 
-  it('a cake with fireworks goes off when it is finished', () => {
+  it('nobody walks past a water cooler until the bottle is empty', () => {
     const g = game();
-    build(g, 'cake', 8, 3, [3, 0, 0]);
-    const f = Array.from({ length: 12 }, () => put(g, 'newhire', 7, 500));
-    wait(g, 5);
-    expect(f[0].hp).toBeLessThan(440);
+    const id = build(g, 'cooler', 8, 3);
+    const f = [6, 5.5].map((x) => put(g, 'newhire', x, 500));
+    wait(g, 3);
+    expect(f.map((o) => o.wait)).toEqual([id, id]);
+    wait(g, 20);
+    expect(g.tower(id)!.pot).toBe(0);
+    expect(f.every((o) => o.wait === 0)).toBe(true);
+    wait(g, 3);
+    expect(g.tower(id)!.pot).toBe(55);
   });
 
-  it('a drawer hits everyone in front of it, and a second one opens at the back', () => {
+  it('a calendar sends people back to the door, twice at most, and a boss a few tiles', () => {
     const g = game();
-    const id = build(g, 'cabinet', 8, 3);
-    expect(g.tower(id)!.dir).toBe(1);
-    const all = [7.8, 8.5, 9.2].map((x) => put(g, 'newhire', x, 500));
-    for (const f of all) f.stunT = 99;
-    wait(g, 0.1);
-    expect(all.map((f) => f.hp)).toEqual([492, 492, 492]);
-    g.turn(id, 3);
-    wait(g, 4);
-    expect(all[1].hp).toBe(492);
-    for (let i = 0; i < 3; i++) g.upgrade(id, 1);
-    wait(g, 4);
-    expect(all[1].hp).toBeLessThan(492);
-  });
-
-  it('decaf: everybody who comes past takes one cup, unless their hands are full', () => {
-    const g = game();
-    const id = build(g, 'coffee', 8, 3, [0, 0, 3]);
-    const a = put(g, 'newhire', 6.5, 500);
-    const b = put(g, 'archivist', 6.5, 500);
+    const id = build(g, 'calendar', 8, 3);
+    const f = put(g, 'newhire', 8, 500);
     wait(g, 0.5);
-    expect(a.stunT).toBeGreaterThan(0);
-    expect(b.stunT).toBe(0);
-    wait(g, 2);
-    expect(a.stunT).toBe(0);
-    expect(a.slow).toBe(0.5);
-    expect(g.tower(id)!.shots).toBe(1);
-  });
-
-  it('a Mainframe helps the DIGITAL towers around it, and nobody else', () => {
-    const g = game();
-    build(g, 'computer', 8, 3, [0, 0, 4]);
-    const a = build(g, 'speaker', 7, 3);
-    const b = build(g, 'stapler', 9, 3);
+    expect(f.back).toBe(0);
+    expect(f.dx).toBeLessThan(0);
+    wait(g, 3);
+    expect(f.back).toBe(-1);
+    expect(f.d).toBeLessThan(3);
+    f.sent = 2;
+    f.d = 9.5;
+    g.tower(id)!.cd = 0;
+    wait(g, 0.2);
+    expect(f.back).toBe(-1);
+    const boss = put(g, 'headofcomms', 8);
+    const d = boss.d;
     wait(g, 0.1);
-    expect(g.tower(a)!.rate).toBe(0.66);
-    expect(g.tower(b)!.rate).toBe(1);
+    expect(d - boss.back).toBeCloseTo(3, 0);
   });
 
-  it('a mail is passed on, and All Staff goes to everyone at once', () => {
+  it('a mail is passed on, and the Mainframe replies to everyone at once', () => {
     const g = game();
     const id = build(g, 'computer', 8, 3);
     const f = [8, 8.6, 9.2, 9.8].map((x) => put(g, 'newhire', x, 500));
     for (const o of f) o.stunT = 99;
     wait(g, 0.1);
     expect(f.filter((o) => o.hp < 500)).toHaveLength(2);
-    for (let i = 0; i < 4; i++) g.upgrade(id, 1);
+    order(g, id, 'a5');
     for (const o of f) o.hp = 500;
     g.tower(id)!.cd = 0;
     wait(g, 0.1);
-    expect(f.map((o) => 500 - o.hp)).toEqual([13, 13, 13, 13]);
+    expect(f.map((o) => 500 - o.hp)).toEqual([24, 24, 24, 24]);
   });
 
   it('the Telephone reaches everybody everywhere, except with their hands full or behind a plant', () => {
@@ -296,49 +395,6 @@ describe('towers', () => {
     const f = put(g, 'newhire', 10, 500);
     wait(g, 3.2);
     expect(f.hp).toBeLessThan(500);
-  });
-
-  it('Take a Number: three wait, the rest walks on, everybody once', () => {
-    const g = game();
-    const id = build(g, 'number', 8, 3);
-    const f = Array.from({ length: 5 }, (_, i) => put(g, 'newhire', 6.8 - i * 0.1, 500));
-    wait(g, 0.9);
-    expect(f.map((o) => o.wait === id)).toEqual([true, true, true, false, false]);
-    expect(f[4].x).toBeGreaterThan(f[2].x);
-    wait(g, 4);
-    expect(f.slice(0, 3).map((o) => o.hp)).toEqual([495, 495, 495]);
-    expect(f.every((o) => o.wait === 0)).toBe(true);
-    const boss = put(g, 'headofcomms', 8);
-    wait(g, 0.5);
-    expect(boss.wait).toBe(0);
-  });
-
-  it('the tape catches whoever steps on it, and lets go again', () => {
-    const g = game();
-    const id = build(g, 'tape', 8, 3);
-    const t = g.tower(id)!;
-    expect(t.ay).toBeGreaterThan(4.5);
-    expect(g.aimAt(id, 20, 4).why).toMatch(/not that long/);
-    expect(g.aimAt(id, 8, 6).ok).toBe(true);
-    const f = put(g, 'newhire', 7, 500);
-    wait(g, 8);
-    expect(f.hp).toBe(496);
-    expect(f.x).toBeGreaterThan(10);
-    // Even with the best glue and the freshest strip nobody is stuck there forever.
-    const h = game();
-    build(h, 'tape', 8, 3, [0, 2, 4]);
-    const p = put(h, 'newhire', 7, 5000);
-    wait(h, 20);
-    expect(p.x).toBeGreaterThan(9.5);
-  });
-
-  it('Red Tape runs strips to your other dispensers', () => {
-    const g = game();
-    const a = build(g, 'tape', 6, 3);
-    build(g, 'tape', 10, 5);
-    expect(g.cords(g.tower(a)!)).toHaveLength(1);
-    for (let i = 0; i < 4; i++) g.upgrade(a, 1);
-    expect(g.cords(g.tower(a)!)).toHaveLength(2);
   });
 
   it('the Desk Fan slows whoever walks into the wind and clears smoke', () => {
@@ -382,10 +438,10 @@ describe('towers', () => {
     expect(g.canPlace('copier', 8, 3).why).toMatch(/next to/);
     const a = build(g, 'stapler', 8, 3);
     const c = g.tower(build(g, 'copier', 9, 3))!;
-    expect(g.role(c)).toBe('damage');
+    expect(g.role(c)).toBe('shoot');
     expect(g.stats(c).damage).toBeCloseTo(1.4 * 0.6);
-    g.upgrade(a, 0);
-    expect(g.stats(c).damage).toBeCloseTo(2.4 * 0.6);
+    g.upgrade(a);
+    expect(g.stats(c).damage).toBeCloseTo(2.6 * 0.6);
     const f = put(g, 'newhire', 9, 5000);
     f.stunT = 99;
     wait(g, 2);
@@ -397,46 +453,9 @@ describe('towers', () => {
     expect(c.dmg).toBe(was);
   });
 
-  it('fish stays in your clothes, and an egg goes off now and then', () => {
-    const g = game();
-    const id = build(g, 'microwave', 8, 3, [0, 3, 0]);
-    const f = put(g, 'newhire', 8, 500);
-    f.stunT = 0.5;
-    wait(g, 0.4);
-    expect(f.worm).toBe(2);
-    g.sell(id);
-    const hp = f.hp;
-    wait(g, 2);
-    expect(f.hp).toBeLessThan(hp - 1);
-    const h = game();
-    build(h, 'microwave', 8, 3, [0, 0, 1]);
-    put(h, 'newhire', 8, 500).stunT = 99;
-    let pops = 0;
-    h.run(11, () => {
-      pops += h.events.filter((e) => e.t === 'pop').length;
-      h.events.length = 0;
-    });
-    expect(pops).toBe(2);
-  });
-
-  it('a jingle jumps to whoever they walk next to, and dies out', () => {
-    const g = game();
-    build(g, 'speaker', 8, 3, [0, 0, 3]);
-    const a = put(g, 'newhire', 7, 500);
-    wait(g, 0.2);
-    const b = put(g, 'newhire', a.x - 0.4, 500);
-    b.stunT = 1;
-    wait(g, 1);
-    expect(b.worm).toBe(1);
-    g.s.towers = [];
-    wait(g, 7);
-    expect(a.worm + b.worm).toBe(0);
-    expect(500 - b.hp).toBeGreaterThan(5);
-  });
-
   it('the chair rolls out, knocks people back and comes home', () => {
     const g = game();
-    const id = build(g, 'chair', 8, 3, [0, 0, 0]);
+    const id = build(g, 'chair', 8, 3);
     expect(g.tower(id)!.dir).toBe(1);
     g.turn(id, 0);
     expect(g.tower(id)!.dir).toBe(0);
@@ -451,24 +470,24 @@ describe('towers', () => {
 });
 
 describe('colleagues', () => {
-  it('a box: staples bounce off, a smell goes past it, a drawer breaks it', () => {
+  it('a box: staples bounce off, music goes past it, a stamp breaks it', () => {
     const g = game();
     build(g, 'stapler', 8, 3);
     const f = put(g, 'archivist', 9.1, 500);
     f.stunT = 99;
     wait(g, 5);
     expect([f.shield, f.hp]).toEqual([30, 500]);
-    const m = build(g, 'microwave', 9, 3);
+    const m = build(g, 'headphones', 9, 3);
     wait(g, 2);
     expect(f.shield).toBe(30);
     expect(f.hp).toBeLessThan(500);
     g.sell(m);
-    build(g, 'cabinet', 8, 5);
+    build(g, 'stamp', 9, 5);
     wait(g, 9);
     expect(f.shield).toBe(0);
   });
 
-  it('hidden people are safe from aim until a microwave gives them away', () => {
+  it('hidden people are safe from aim, except next to a lamp', () => {
     const g = game();
     const id = build(g, 'stapler', 8, 3);
     const f = put(g, 'ficus', 8.5, 500);
@@ -476,7 +495,7 @@ describe('colleagues', () => {
     wait(g, 3);
     expect(f.hp).toBe(500);
     expect(g.tower(id)!.idle).toBe('hidden');
-    build(g, 'microwave', 9, 3);
+    build(g, 'lamp', 9, 3);
     wait(g, 1);
     expect(g.tower(id)!.dmg).toBeGreaterThan(0);
   });
@@ -496,11 +515,11 @@ describe('colleagues', () => {
     expect(lost('stapler', 'oldhand') / lost('stapler', 'newhire')).toBeCloseTo(1);
   });
 
-  it('the IT Guy turns DIGITAL towers off, unless there are batteries', () => {
-    const quiet = (k: string, tiers: [number, number, number] | null = null): string | null => {
+  it('the IT Guy turns DIGITAL towers off, unless you wear headphones', () => {
+    const quiet = (k: string, calm = false): string | null => {
       const g = game();
       const id = build(g, k, 8, 3);
-      if (tiers) build(g, 'speaker', 9, 3, tiers);
+      if (calm) build(g, 'headphones', 9, 3);
       const f = put(g, 'itguy', 8, 5000);
       g.step();
       f.stunT = 0;
@@ -509,12 +528,12 @@ describe('colleagues', () => {
     };
     expect(quiet('computer')).toBe('off');
     expect(quiet('stapler')).toBe(null);
-    expect(quiet('computer', [0, 0, 2])).toBe(null);
+    expect(quiet('computer', true)).toBe(null);
   });
 
   it('a Long Coat turns out to be two Interns', () => {
     const g = game();
-    build(g, 'cabinet', 7, 3, [1, 0, 0]);
+    build(g, 'stamp', 7, 3, '2');
     put(g, 'longcoat', 7, 10);
     wait(g, 0.2);
     expect(g.s.foes.map((f) => f.k)).toEqual(['intern', 'intern']);
@@ -589,20 +608,19 @@ describe('bosses', () => {
   it('the Facilities Manager lets two towers trade places', () => {
     const { g } = boss('facilities');
     const a = g.tower(build(g, 'stapler', 8, 3))!;
-    const b = g.tower(build(g, 'cabinet', 12, 5))!;
-    expect(b.dir).toBe(3);
+    const b = g.tower(build(g, 'fan', 12, 5))!;
     wait(g, 9.2);
     expect([a.tx, a.ty, b.tx, b.ty]).toEqual([12, 5, 8, 3]);
-    expect(b.dir).toBe(1);
   });
 
-  it('the Cleaner takes everything off the floor and airs the microwave', () => {
+  it('the Cleaner takes everything off the floor and empties the water cooler', () => {
     const { g } = boss('cleaner');
-    build(g, 'tacks', 8, 3);
-    const z = build(g, 'microwave', 9, 3);
+    build(g, 'wetfloor', 8, 3);
+    const z = build(g, 'cooler', 9, 3);
     wait(g, 1);
     expect(g.s.piles.filter((p) => Math.abs(p.x - 9) < 0.5).length).toBe(0);
     expect(g.tower(z)!.mop).toBeGreaterThan(0);
+    expect(g.tower(z)!.pot).toBe(0);
   });
 
   it('the Consultant covers for the rest, and they fall apart without him', () => {
@@ -689,7 +707,7 @@ describe('things that happen', () => {
   it('no internet: DIGITAL towers wait, PHYSICAL ones do not care', () => {
     const g = game({ hazard: { kind: 'nointernet', first: 1, every: 60, time: 15, reward: 5 } });
     const a = build(g, 'computer', 5, 3);
-    const b = build(g, 'tacks', 6, 3);
+    const b = build(g, 'wetfloor', 6, 3);
     wait(g, 1.2);
     expect(g.tower(a)!.quiet).toBe('net');
     expect(g.tower(b)!.quiet).toBe(null);
@@ -754,7 +772,7 @@ describe('a team', () => {
   it('everybody has their own wallet and towers, and income is split', () => {
     const g = game({}, { players: 4 });
     g.s.wallets = [100, 100, 100, 100];
-    const id = build(g, 'stapler', 5, 3, [0, 0, 0], 1);
+    const id = build(g, 'stapler', 5, 3, '1', 1);
     expect(g.s.wallets).toEqual([100, 86, 100, 100]);
     expect(g.upgrade(id, 0, 0).why).toMatch(/not your tower/);
     g.earn(8);
@@ -768,7 +786,7 @@ describe('a team', () => {
 describe('the same round twice', () => {
   const script = (g: Game): void => {
     g.s.wallets[0] = 400;
-    build(g, 'stapler', 4, 7, [2, 0, 0]);
+    build(g, 'stapler', 4, 7, 'a3');
     build(g, 'stapler', 10, 7);
     g.start();
   };
@@ -794,6 +812,6 @@ describe('what comes in from outside', () => {
 
   it('commands with junk are dropped', () => {
     expect(parseCommand({ c: 'place', k: 'coffee', tx: 1, ty: 2, extra: 1 })).toEqual({ c: 'place', k: 'coffee', tx: 1, ty: 2 });
-    for (const bad of [null, 5, {}, { c: 'place', k: 'coffee', tx: 1.5, ty: 2 }, { c: 'upgrade', id: 1, path: 3 }, { c: 'gift', to: 1, n: -5 }, { c: 'mode', id: 1, mode: 'x' }]) expect(parseCommand(bad)).toBeNull();
+    for (const bad of [null, 5, {}, { c: 'place', k: 'coffee', tx: 1.5, ty: 2 }, { c: 'upgrade', id: 1, line: 3 }, { c: 'gift', to: 1, n: -5 }, { c: 'mode', id: 1, mode: 'x' }]) expect(parseCommand(bad)).toBeNull();
   });
 });

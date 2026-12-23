@@ -1,31 +1,30 @@
-// Towers are things from an office, and each of them does what that thing does in a real office,
-// only far too well (docs/ONTWERP.md). Distances are tiles, intervals are seconds.
+// Everybody in the building wants a minute of your time. Every tower is something from an office that
+// says "not now" for you (docs/ONTWERP.md). Distances are tiles, intervals are seconds.
 //
-// Upgrades: three paths of four tiers. A path is a part of the thing, an upgrade is something you can
-// see on it. One path may go to tier 4, a second to tier 2, the third stays shut (4-2-0, 2-0-4 ...).
-// Tier 3 makes the tower do something new, tier 4 overdoes it.
+// Upgrades come out of the office catalogue. You order a better model of the same thing: 1, then 2,
+// and at 3 you pick one of two lines and stay with it up to 5. Every model is another thing to look at.
+// The two top models are one of a kind: one of each per player.
 //
-// BALANCE RULE: damage per Coffee rises the further you upgrade, so investing in one tower beats
-// buying a second copy. Range barely grows, so a second tower is still needed to cover a second
-// stretch of the floor.
+// BALANCE RULE: damage per Coffee stays about level up to model 4 and rises at 5, while copies of the
+// same tower get dearer. Range barely grows, so you still need a second tower for a second stretch.
 
-/** DIGITAL has a line or a chip in it. Everything else is PHYSICAL. */
+/** DIGITAL: a message or a sound, through a wire. Everything else is PHYSICAL. */
 export type DamageClass = 'digital' | 'physical';
 /**
- * damage: shoots. pulse: everyone in range stops to listen. zone: works on everyone standing in it.
- * trap: drops piles on the walkway that hit whoever walks over them. drawer: slams open along a short
- * lane. cake: puts something on the walkway nobody walks past. chair: rolls down a straight lane and
- * back. mortar: lobs at a tile the player picks, over everything in between. queue: people take a
- * number and wait. cord: a line across the floor that catches people. fan: wind along a lane. beam: a
- * light that heats up on one person. copy: does what the tower it faces does.
+ * shoot: sends something at people. pulse: a ring of sound around it. slam: comes down on whoever is
+ * next to it. trap: puts something on the walkway. mortar: lobs at a tile the player picks. shred: grinds
+ * whoever is close. fan: wind along a lane. beam: a light that heats up on one person. recall: sends
+ * people back to the door. copy: does what the tower it faces does. lure: people stop there by
+ * themselves. chair: rolls down a straight lane and back.
  */
-export type TowerRole = 'economy' | 'damage' | 'pulse' | 'zone' | 'trap' | 'drawer' | 'cake' | 'chair' | 'mortar' | 'queue' | 'cord' | 'fan' | 'beam' | 'copy';
+export type TowerRole = 'economy' | 'shoot' | 'pulse' | 'slam' | 'trap' | 'mortar' | 'shred' | 'fan' | 'beam' | 'recall' | 'copy' | 'lure' | 'chair';
 export type TargetMode = 'first' | 'last' | 'closest' | 'farthest' | 'strongest' | 'weakest';
-export type Tiers = [number, number, number];
+/** Which page of the catalogue: none yet, left or right. */
+export type Line = 0 | 1 | 2;
 
-export const MAX_TIER = 4;
-/** The second path may go this far once another path is past it. */
-export const SECOND_PATH_MAX = 2;
+/** The first model you have to choose a line for, and the last one there is. */
+export const FORK = 3;
+export const TOP = 5;
 
 export const TARGET_MODES: readonly TargetMode[] = ['first', 'last', 'closest', 'farthest', 'strongest', 'weakest'];
 
@@ -47,7 +46,7 @@ export const TARGET_HELP: Record<TargetMode, string> = {
   weakest: 'Whoever has the least HP left.',
 };
 
-/** Thumbtacks do not aim: the mode picks which part of the walkway in range gets the piles. */
+/** A bucket does not aim: the mode picks which part of the walkway in range gets wet. */
 export const TRAP_TARGET_MODES: readonly TargetMode[] = ['first', 'last', 'closest', 'farthest', 'strongest'];
 
 export const TRAP_TARGET_LABELS: Partial<Record<TargetMode, string>> = {
@@ -59,210 +58,148 @@ export const TRAP_TARGET_LABELS: Partial<Record<TargetMode, string>> = {
 };
 
 export const TRAP_TARGET_HELP: Partial<Record<TargetMode, string>> = {
-  first: 'Piles land on the stretch of its range closest to your desk.',
-  last: 'Piles land on the stretch of its range closest to the door.',
-  closest: 'Piles land right next to it.',
-  farthest: 'Piles land as far away as it reaches.',
-  strongest: 'Piles land anywhere in range.',
+  first: 'Mops the stretch of its range closest to your desk.',
+  last: 'Mops the stretch of its range closest to the door.',
+  closest: 'Mops right next to itself.',
+  farthest: 'Mops as far away as it reaches.',
+  strongest: 'Mops anywhere in range.',
 };
 
-/** What an upgrade changes. Adds are applied before multipliers; later tiers stack on earlier ones. */
-export interface Effect {
-  damageAdd?: number;
-  damageMult?: number;
-  intervalMult?: number;
-  rangeMult?: number;
-  /** Extra tiles: for lanes, wind and strips. */
-  rangeAdd?: number;
-  targetsAdd?: number;
-  /** Extra colleagues hit who stand right behind the target. */
-  splash?: number;
-  /** The mail is passed on to this many more people. */
-  bounce?: number;
-  /** And jumps this much further. */
-  bounceRangeMult?: number;
-  /** Everyone within this distance of the target is hit too (highest counts), and a wider circle. */
-  aoe?: number;
-  aoeMult?: number;
-  /** Hits everyone in range at once, and nobody needs to pass it on. */
-  everyone?: boolean;
-  seesHidden?: boolean;
-  /** Whoever it hits stays visible to every tower from then on. */
-  exposes?: boolean;
-  /** Smashes boxes: for things that are heavy enough. */
-  breaksBoxes?: boolean;
-  /** Damage multiplier against bosses (the highest one owned counts). */
-  bossMult?: number;
-  /** Pushes colleagues back this many tiles (bosses a fifth; highest counts). */
-  knockback?: number;
-  /** Each hit stops the target for this long (bosses resist). */
-  stunOnHit?: number;
-  /** Each hit slows the target for a moment. */
-  slowOnHit?: { mult: number; time: number };
-  /** Whoever it holds up takes this much more damage from everything (2 = double). */
-  stunnedTakes?: number;
-  /** Coffee for every colleague this tower deals with. */
-  killCoffee?: number;
-  // The Coffee Machine
-  coffeeAdd?: number;
-  coffeeMult?: number;
-  /** Coffee at the start of every wave, for the owner. */
-  waveIncome?: number;
-  /** Brewing goes into a tin with interest instead of straight to you. claimBonus: emptying it pays this share on top. */
-  bank?: { interest: number; cap: number; perWave: number; claimAll?: boolean; claimBonus?: number };
-  /** Everyone who walks past takes one cup: they stop to drink it, and then it kicks in. */
-  serve?: { stop: number; slow: number; time: number };
-  // The Loudspeaker
-  /** Everyone in range stops for this many seconds (highest counts). */
-  stun?: number;
-  /** Listeners take this much extra damage from every hit. */
-  vulnerableAdd?: number;
-  /** A tune that sticks: damage a second for this long, and it jumps to whoever they walk next to. */
-  worm?: { dps: number; time: number };
-  /** The IT Guy cannot switch this tower off, or any tower in its range. */
-  battery?: boolean;
-  // The Microwave
-  dotAdd?: number;
-  dotMult?: number;
-  /** The smell stays in their clothes this long, and rubs off on whoever they walk next to. */
-  clothes?: number;
-  /** Something goes off inside every few seconds: a hit for everyone in range. */
-  pop?: { every: number; damage: number; stun?: number };
-  // Thumbtacks
-  /** More tacks in every pile: each tack hits one colleague. */
-  pierceAdd?: number;
-  pileLifeMult?: number;
-  /** Extra piles per drop. */
-  pilesAdd?: number;
-  // The Filing Cabinet
-  /** Drawers on this many sides. */
-  sides?: 2 | 4;
-  // The cake
-  slicesAdd?: number;
-  slicesMult?: number;
-  cakeTimeAdd?: number;
-  /** Damage a second for whoever is eating (highest counts). */
-  candles?: number;
-  /** When it is finished it goes off: damage for everyone close by (highest counts). */
-  bang?: number;
-  // The catapult
-  /** Two shots, one after the other. The cake: two cakes. */
-  double?: boolean;
-  /** The impact leaves a scalding puddle: damage per second for this many seconds (highest counts). */
-  crater?: { time: number; dps: number };
-  // The office chair
-  bumpsAdd?: number;
-  bumpsMult?: number;
-  speedMult?: number;
-  /** It also hits colleagues on the way back. */
-  rollBack?: boolean;
-  /** Half the width of its lane (highest counts). */
-  wide?: number;
-  // Take a Number
-  seatsAdd?: number;
-  /** After this many seconds somebody has to take a new number. */
-  again?: number;
-  // The Tape Dispenser
-  rearmMult?: number;
-  /** When one sticks, everyone this close to the strip is hit too. */
-  party?: number;
-  /** A strip also runs to the owner's other dispensers this close. */
-  network?: number;
-  // The Desk Fan
-  /** Walking into the wind goes at this speed (lowest counts). */
-  headwind?: number;
-  gust?: { every: number; tiles: number };
-  allRound?: boolean;
-  // The Desk Lamp
-  rampMult?: number;
-  heatMax?: number;
-  /** The share of the heat it keeps when it moves on to somebody else (highest counts). */
-  heatKept?: number;
-  // The Copier
-  shareAdd?: number;
-  // For the towers in its range (the best one around counts)
-  /** They deal this much more damage (1.15 = +15%). */
-  auraDamage?: number;
-  /** Their upgrades cost this share less (0.15 = 15% off). */
+/** What a good neighbour does for the towers on the eight tiles around it. Of each kind the best one counts. */
+export interface Near {
+  /** They work this much faster (0.9 = a tenth less waiting). */
+  speed?: number;
+  range?: number;
+  damage?: number;
+  /** They see who is hiding. */
+  sees?: boolean;
+  /** Nobody can switch them off or cry them quiet. */
+  calm?: boolean;
+  /** Ordering a better model costs this share less. */
   discount?: number;
-  /** The DIGITAL ones fire this much faster (0.8 = 20% shorter reload). */
-  buffDigital?: number;
 }
 
-export interface UpgradeDef {
+/** Everything a tower can do, as plain numbers. A model lists only what is different from the one before. */
+export interface Stats {
+  range: number;
+  interval: number;
+  damage: number;
+  /** How many people at a time. */
+  targets: number;
+  /** Hits everyone in range at once. */
+  everyone: boolean;
+  /** Damage a second, for things that never stop. */
+  dot: number;
+  /** Damage times this against bosses. */
+  boss: number;
+  /** Reaches the whole floor. */
+  global: boolean;
+  /** Needs no view of anybody: it calls them. */
+  calls: boolean;
+  sees: boolean;
+  /** Whoever it hits stays visible to every tower. */
+  exposes: boolean;
+  /** Everybody in range is visible to every tower. */
+  reveals: boolean;
+  /** Smashes a box, or does not care about one. */
+  breaks: boolean;
+  past: boolean;
+  /** Damage times this against the box itself. */
+  boxes: number;
+  /** The circle around the place where it lands. */
+  aoe: number;
+  /** People it is passed on to, how far that jumps, and people right behind who get it too. */
+  hops: number;
+  hopRange: number;
+  pierce: number;
+  /** Seconds they stand still, and the damage they take from everything while they do. */
+  hold: number;
+  held: number;
+  slow: { mult: number; time: number } | null;
+  /** Tiles back. Bosses a fifth. */
+  push: number;
+  /** They take this much more from every tower for a while (0.25 = a quarter more). */
+  mark: { more: number; time: number } | null;
+  /** Whoever has less than this share of their HP left is sent away at once. No bosses. */
+  finish: number;
+  near: Near | null;
+  // The Coffee Machine
+  coffee: number;
+  brew: number;
+  perWave: number;
+  /** People who walk past buy something: what that pays, and how long they stand there. */
+  sells: { pay: number; stop: number } | null;
+  // The Rubber Stamp: places at a time. The Paper Bin: things at a time, and how far apart.
+  spots: number;
+  scatter: number;
+  /** What stays on the floor where it lands. */
+  litter: { time: number; mult: number; dps: number } | null;
+  // The Wet Floor Sign: people per puddle, seconds it stays wet, puddles at a time
+  steps: number;
+  wet: number;
+  puddles: number;
+  // The Paper Shredder: what flies around when somebody is done, and the pace of people in range
+  burst: { damage: number; r: number } | null;
+  drag: number;
+  // The Desk Fan
+  headwind: number;
+  gust: { every: number; tiles: number } | null;
+  around: boolean;
+  // The Desk Lamp: heat gained a second (1 = the base damage again), and the most it gets
+  ramp: number;
+  heat: number;
+  // The Calendar: how far back a boss goes, what the walk does to people, and a meeting for everyone in range
+  back: number;
+  nap: { mult: number; time: number } | null;
+  /** Share of their HP they forget on the way. */
+  forget: number;
+  meet: number;
+  // The Copier
+  share: number;
+  /** For a copy: how much faster and further than the original. */
+  hurry: number;
+  reach: number;
+  // The Water Cooler: how much is in the bottle, and seconds to put a new one on
+  water: number;
+  fill: number;
+  // The Office Chair
+  bumps: number;
+  roll: number;
+  both: boolean;
+  wide: number;
+}
+
+export interface ModelDef {
   name: string;
   /** What it does, in one plain line. */
   desc: string;
   cost: number;
-  effect: Effect;
+  set: Partial<Stats>;
 }
 
-export interface PathDef {
+export interface LineDef {
   name: string;
   quote: string;
-  tiers: readonly [UpgradeDef, UpgradeDef, UpgradeDef, UpgradeDef];
-}
-
-export interface TowerBase {
-  cost: number;
-  range: number;
-  damage?: number;
-  interval?: number;
-  /** Reaches the whole floor. */
-  global?: boolean;
-  /** Needs no view of anybody: it calls them. */
-  calls?: boolean;
-  /** A box is no help against it: a smell, a light in your face, something under your shoe. */
-  pastBox?: boolean;
-  /** Smashes it. */
-  breaksBoxes?: boolean;
-  /** People the first one passes it on to. */
-  bounce?: number;
-  /** The circle around the place where it lands. */
-  aoe?: number;
-  stunOnHit?: number;
-  knockback?: number;
-  coffeeAmount?: number;
-  coffeeInterval?: number;
-  /** Loudspeaker: everyone in range stops this long. */
-  stun?: number;
-  /** Damage per second for everyone inside, in the wind or in the light. */
-  dot?: number;
-  /** Trap: tacks per pile, and how long a pile stays on the floor. */
-  pierce?: number;
-  pileLife?: number;
-  /** Take a Number: how many can wait. */
-  seats?: number;
-  /** Tape: the strip leaves people alone for this long after. */
-  rearm?: number;
-  /** Desk Fan: the speed of somebody walking into the wind. */
-  headwind?: number;
-  /** Desk Lamp: heat gained per second (1 = base damage again), and the most it gets. */
-  ramp?: number;
-  heatMax?: number;
-  /** Copier: how strong the copy is. */
-  share?: number;
-  /** Cake: slices, and how long it stays. */
-  slices?: number;
-  cakeTime?: number;
-  /** Office chair: how many people it bumps into per run, and how fast it rolls (tiles/s). */
-  bumps?: number;
-  rollSpeed?: number;
+  models: readonly [ModelDef, ModelDef, ModelDef];
 }
 
 export interface TowerDef {
   id: string;
   name: string;
   flavour: string;
-  /** What it does, and why that stops anybody. */
+  /** What it does, and why that keeps anybody away from you. */
   verb: string;
   /** The briefing and the shop strip: what it does in a few words. */
   short: string;
+  /** What it does for the towers next to it, if anything. */
+  neighbour?: string;
   role: TowerRole;
   damageClass?: DamageClass;
   unlockLevel: number;
-  base: TowerBase;
-  paths: readonly [PathDef, PathDef, PathDef];
+  cost: number;
+  base: Partial<Stats> & { range: number };
+  better: ModelDef;
+  lines: readonly [LineDef, LineDef];
   /** A special: everyone gets one of these at most. */
   special?: boolean;
 }
@@ -272,40 +209,31 @@ export const TOWERS: Record<string, TowerDef> = {
     id: 'coffee',
     name: 'Coffee Machine',
     flavour: "It's something.",
-    verb: 'Makes Coffee every 5 seconds once the day has started. Stops nobody.',
-    short: 'Brews Coffee every few seconds. Stops nobody.',
+    verb: 'Makes Coffee every 5 seconds once the day has started. It stops nobody, but everything next to it works a tenth faster.',
+    short: 'Brews Coffee. Towers next to it work faster.',
+    neighbour: 'Towers next to it work faster.',
     role: 'economy',
     unlockLevel: 1,
-    base: { cost: 20, range: 2.5, coffeeAmount: 1, coffeeInterval: 5 },
-    paths: [
+    cost: 20,
+    base: { range: 1.5, coffee: 1, brew: 5, near: { speed: 0.9 } },
+    better: { name: 'Bigger Pot', desc: '2 Coffee per brew.', cost: 18, set: { coffee: 2 } },
+    lines: [
       {
-        name: 'BEANS',
+        name: 'Espresso bar',
         quote: "Aaah, that's better.",
-        tiers: [
-          { name: 'Bigger Pot', desc: '+1 Coffee per brew.', cost: 15, effect: { coffeeAdd: 1 } },
-          { name: 'Second Spout', desc: 'Brews 25% faster.', cost: 20, effect: { intervalMult: 0.8 } },
-          { name: 'Espresso Machine', desc: 'Twice the Coffee per brew, and 5 at the start of every wave.', cost: 60, effect: { coffeeMult: 2, waveIncome: 5 } },
-          { name: 'Roastery', desc: 'Twice the Coffee again.', cost: 170, effect: { coffeeMult: 2 } },
+        models: [
+          { name: 'Espresso Machine', desc: '4 Coffee per brew, and 4 at the start of every wave.', cost: 50, set: { coffee: 4, perWave: 4 } },
+          { name: 'Barista Bar', desc: '8 per brew and 8 every wave. Towers next to it work 15% faster.', cost: 100, set: { coffee: 8, perWave: 8, near: { speed: 0.85 } } },
+          { name: 'The Roastery', desc: '18 per brew and 18 every wave. Towers next to it work a quarter faster.', cost: 205, set: { coffee: 18, perWave: 18, near: { speed: 0.75 } } },
         ],
       },
       {
-        name: 'COFFEE FUND',
-        quote: 'Everybody pays in. Nobody admits how much.',
-        tiers: [
-          { name: 'Coffee Tin', desc: 'Coffee goes into a tin instead: +3 and 10% interest every wave, up to 60. You empty it yourself.', cost: 25, effect: { bank: { interest: 0.1, cap: 60, perWave: 3 } } },
-          { name: 'Cash Box', desc: 'The tin holds 140 and gets +5 and 15% interest every wave.', cost: 30, effect: { bank: { interest: 0.15, cap: 140, perWave: 5 } } },
-          { name: 'Safe', desc: 'It holds 300 and gets +8 and 20% interest. Emptying it pays a quarter extra.', cost: 45, effect: { bank: { interest: 0.2, cap: 300, perWave: 8, claimBonus: 0.25 } } },
-          { name: 'Vault', desc: 'It holds 700 and gets +12 and 25% interest. Emptying one empties all of yours, a quarter extra.', cost: 120, effect: { bank: { interest: 0.25, cap: 700, perWave: 12, claimAll: true, claimBonus: 0.25 } } },
-        ],
-      },
-      {
-        name: 'DECAF',
-        quote: 'Do not tell them.',
-        tiers: [
-          { name: 'Paper Cups', desc: 'Everyone who walks past takes a cup, once, and stops half a second to drink it.', cost: 14, effect: { serve: { stop: 0.5, slow: 0.85, time: 2 } } },
-          { name: 'Decaf', desc: 'They walk 30% slower for 4 seconds after it.', cost: 24, effect: { serve: { stop: 0.7, slow: 0.7, time: 4 }, rangeMult: 1.1 } },
-          { name: 'Warm Milk', desc: 'They stop a whole second, and walk at half speed for 6 seconds after it.', cost: 60, effect: { serve: { stop: 1, slow: 0.5, time: 6 } } },
-          { name: 'Camomile', desc: 'They doze off for 2.5 seconds, take double damage while they do, and shuffle on for 9 seconds.', cost: 160, effect: { serve: { stop: 2.5, slow: 0.4, time: 9 }, stunnedTakes: 2, rangeMult: 1.2 } },
+        name: 'Vending',
+        quote: 'Exact change only.',
+        models: [
+          { name: 'Vending Machine', desc: 'Whoever walks past buys something, once. That pays 0.6 Coffee, and they stand still for half a second.', cost: 40, set: { range: 2.2, sells: { pay: 0.6, stop: 0.5 } } },
+          { name: 'Snack Machine', desc: 'Every customer pays 1.2 and needs a whole second to choose.', cost: 80, set: { range: 2.4, sells: { pay: 1.2, stop: 1 } } },
+          { name: 'The Canteen Wall', desc: 'Every customer pays 2.5, and has to walk past everything first: 2 seconds.', cost: 180, set: { range: 2.8, sells: { pay: 2.5, stop: 2 } } },
         ],
       },
     ],
@@ -314,41 +242,31 @@ export const TOWERS: Record<string, TowerDef> = {
     id: 'stapler',
     name: 'Stapler',
     flavour: 'Who took my stapler?',
-    verb: 'Shoots staples at one person at a time. Cheap, quick and steady. Staples bounce off boxes.',
+    verb: 'Fires staples at one person at a time. Cheap, quick and steady. Staples bounce off boxes.',
     short: 'Staples one person at a time. Cheap and quick.',
-    role: 'damage',
+    role: 'shoot',
     damageClass: 'physical',
     unlockLevel: 1,
-    base: { cost: 14, range: 3.2, interval: 0.45, damage: 1.4 },
-    paths: [
+    cost: 14,
+    base: { range: 3.2, interval: 0.45, damage: 1.4 },
+    better: { name: 'Long-Arm Stapler', desc: '2.6 damage a staple, and it reaches a little further.', cost: 18, set: { damage: 2.6, range: 3.6 } },
+    lines: [
       {
-        name: 'STAPLES',
-        quote: 'Ow. That actually stung.',
-        tiers: [
-          { name: 'Longer Staples', desc: '+1 damage per staple.', cost: 12, effect: { damageAdd: 1 } },
-          { name: 'Steel Staples', desc: '+1 damage, and the staple goes through into whoever walks right behind.', cost: 18, effect: { damageAdd: 1, splash: 1 } },
-          { name: 'Heavy Duty Stapler', desc: '+4 damage, and it goes straight through boxes.', cost: 55, effect: { damageAdd: 4, breaksBoxes: true } },
-          { name: 'Nail Gun', desc: '+13 damage, through two people behind the first.', cost: 150, effect: { damageAdd: 13, splash: 1 } },
+        name: 'Electric',
+        quote: 'It stops when you let go. Probably.',
+        models: [
+          { name: 'Electric Stapler', desc: 'Plugged in: five staples a second, 2.8 damage each.', cost: 50, set: { interval: 0.2, damage: 2.8 } },
+          { name: 'Double Header', desc: 'Two heads: it staples two people at once.', cost: 85, set: { targets: 2, damage: 3.8 } },
+          { name: 'The Bindery', desc: 'Four heads on one table, six staples a second each.', cost: 205, set: { targets: 4, damage: 6.5, interval: 0.16, range: 3.8 } },
         ],
       },
       {
-        name: 'SPRING',
-        quote: 'Clack clack clack clack.',
-        tiers: [
-          { name: 'New Spring', desc: 'Staples half again as fast.', cost: 7, effect: { intervalMult: 0.65 } },
-          { name: 'Double Spring', desc: 'Staples half again as fast, again.', cost: 12, effect: { intervalMult: 0.65 } },
-          { name: 'Electric Stapler', desc: '+1 damage, and it staples two people at a time.', cost: 60, effect: { damageAdd: 1, targetsAdd: 1 } },
-          { name: 'Binding Machine', desc: '+1 damage. Five people at a time, and a third faster.', cost: 150, effect: { damageAdd: 1, targetsAdd: 3, intervalMult: 0.75 } },
-        ],
-      },
-      {
-        name: 'ARM',
-        quote: 'Hold still. This is for the file.',
-        tiers: [
-          { name: 'Long Arm', desc: 'Reaches 20% further.', cost: 8, effect: { rangeMult: 1.2 } },
-          { name: 'Reading Glasses', desc: 'Reaches 10% further, and sees who is hiding behind a plant.', cost: 15, effect: { rangeMult: 1.1, seesHidden: true } },
-          { name: 'Trouser Staples', desc: '+2 damage. It staples trouser legs together: they walk 40% slower. Double damage to bosses.', cost: 45, effect: { damageAdd: 2, slowOnHit: { mult: 0.6, time: 1.2 }, bossMult: 2 } },
-          { name: 'Carpet Stapler', desc: '+8 damage. It staples their shoes to the carpet for a moment. Four times the damage to bosses.', cost: 120, effect: { damageAdd: 8, stunOnHit: 0.25, bossMult: 4 } },
+        name: 'Heavy duty',
+        quote: 'Up to 200 pages. Or one shoe.',
+        models: [
+          { name: 'Heavy-Duty Stapler', desc: '9 damage, and it goes straight through a box.', cost: 50, set: { interval: 0.7, damage: 9, breaks: true } },
+          { name: 'Block Stapler', desc: '20 damage. The staple goes on into the two people behind.', cost: 90, set: { damage: 20, pierce: 2 } },
+          { name: 'The Annual Report', desc: '78 damage, half more against bosses, and four people behind get it too.', cost: 205, set: { interval: 0.75, damage: 78, pierce: 4, boss: 1.5, range: 4 } },
         ],
       },
     ],
@@ -356,257 +274,231 @@ export const TOWERS: Record<string, TowerDef> = {
   computer: {
     id: 'computer',
     name: 'Computer',
-    flavour: 'You have mail.',
-    verb: 'Mails somebody, and that person passes it on to the next. Nobody reads mail with a box in their hands.',
-    short: 'Mails one person, who passes it on to the next.',
-    role: 'damage',
+    flavour: 'I am currently out of the office.',
+    verb: 'Mails people an out-of-office reply. Whoever gets it forwards it to the next person. You need free hands to read a mail, so a box stops it.',
+    short: 'Out-of-office mails that people pass on.',
+    role: 'shoot',
     damageClass: 'digital',
     unlockLevel: 2,
-    base: { cost: 20, range: 3.3, interval: 1.1, damage: 3, bounce: 1 },
-    paths: [
+    cost: 20,
+    base: { range: 3.3, interval: 1.1, damage: 3, hops: 1, hopRange: 2 },
+    better: { name: 'Colour Screen', desc: '4.5 damage, and the mail is forwarded twice.', cost: 22, set: { damage: 4.5, hops: 2, range: 3.5 } },
+    lines: [
       {
-        name: 'ATTACHMENTS',
-        quote: 'Please find attached.',
-        tiers: [
-          { name: 'Attachment', desc: '+2 damage per mail.', cost: 13, effect: { damageAdd: 2 } },
-          { name: 'Spreadsheet', desc: '+4 damage per mail.', cost: 24, effect: { damageAdd: 4 } },
-          { name: 'Forty Slides', desc: '+12 damage, and everyone who gets it stops for a moment to open it.', cost: 70, effect: { damageAdd: 12, stunOnHit: 0.4 } },
-          { name: 'Reply Needed Today', desc: '+45 damage, and bosses take double.', cost: 185, effect: { damageAdd: 45, bossMult: 2 } },
+        name: 'Reply all',
+        quote: 'Please take me off this list.',
+        models: [
+          { name: 'Mailing List', desc: 'The mail is forwarded five times.', cost: 55, set: { damage: 5.5, hops: 5, hopRange: 2.3 } },
+          { name: 'Tape Drive', desc: '10 damage, forwarded seven times.', cost: 90, set: { damage: 10, hops: 7, hopRange: 2.6 } },
+          { name: 'The Mainframe', desc: 'Replies to all: 24 damage for everyone in range, every time.', cost: 205, set: { everyone: true, damage: 24, interval: 0.9, range: 4.2 } },
         ],
       },
       {
-        name: 'MAILING LIST',
-        quote: 'Please take me off this thread.',
-        tiers: [
-          { name: 'Cc', desc: 'Every mail is passed on to one more person.', cost: 12, effect: { bounce: 1 } },
-          { name: 'Fwd: Fwd: Fwd:', desc: 'Passed on to three more, and it travels further.', cost: 24, effect: { bounce: 3, bounceRangeMult: 1.3 } },
-          { name: 'Reply All', desc: '+3 damage, and every mail reaches everyone standing around the first.', cost: 68, effect: { damageAdd: 3, aoe: 1.2 } },
-          { name: 'All Staff', desc: '+7 damage, and everyone in range gets every mail.', cost: 180, effect: { damageAdd: 7, everyone: true } },
-        ],
-      },
-      {
-        name: 'NETWORK',
-        quote: 'Have you checked your spam folder?',
-        tiers: [
-          { name: 'Fast Modem', desc: 'Mails 30% faster.', cost: 12, effect: { intervalMult: 0.77 } },
-          { name: 'Address Book', desc: 'Knows who is behind the plant, and whoever it mails stays visible to every tower.', cost: 20, effect: { seesHidden: true, exposes: true, rangeMult: 1.1 } },
-          { name: 'Server', desc: '+5 damage, 40% faster, and it reaches 20% further.', cost: 65, effect: { damageAdd: 5, intervalMult: 0.7, rangeMult: 1.2 } },
-          { name: 'Mainframe', desc: '+14 damage, and every DIGITAL tower in range works half again as fast.', cost: 170, effect: { damageAdd: 14, buffDigital: 0.66 } },
+        name: 'Long mails',
+        quote: 'See below.',
+        models: [
+          { name: 'Read Receipt', desc: '8 damage, and they stand still for half a second to confirm it.', cost: 55, set: { damage: 8, hold: 0.5 } },
+          { name: 'Dot Printer', desc: 'It prints the attachment as well: 18 damage, and 0.8 seconds of reading.', cost: 95, set: { damage: 18, hold: 0.8 } },
+          { name: 'Terms and Conditions', desc: 'Three people at once read for 2 seconds, and take double damage while they do.', cost: 205, set: { damage: 34, targets: 3, hold: 2, held: 2, range: 3.8 } },
         ],
       },
     ],
   },
-  speaker: {
-    id: 'speaker',
-    name: 'Loudspeaker',
-    flavour: 'Bing bong.',
-    verb: 'Every few seconds it makes an announcement, and everyone in range stops to listen. It does no damage itself.',
-    short: 'An announcement. Everyone in range stops to listen.',
+  headphones: {
+    id: 'headphones',
+    name: 'Headphones',
+    flavour: 'I can see your lips moving.',
+    verb: 'Everybody knows what headphones mean. Every beat hits everyone close by, box or no box, seen or unseen. Nothing next to it can be switched off.',
+    short: 'Hits everyone close by, again and again.',
+    neighbour: 'Towers next to it cannot be switched off.',
     role: 'pulse',
     damageClass: 'digital',
     unlockLevel: 2,
-    base: { cost: 20, range: 3, interval: 3.5, stun: 0.6 },
-    paths: [
+    cost: 24,
+    base: { range: 2.1, interval: 1.3, damage: 2.4, past: true, near: { calm: true } },
+    better: { name: 'Padded Headphones', desc: '4 damage a beat, in a wider circle.', cost: 24, set: { damage: 4, range: 2.4 } },
+    lines: [
       {
-        name: 'MESSAGE',
-        quote: 'Would the owner of the red car please move it.',
-        tiers: [
-          { name: 'Longer Message', desc: 'Everyone stops for 0.9 seconds.', cost: 22, effect: { stun: 0.9 } },
-          { name: 'Read Out Twice', desc: 'Everyone stops for 1.2 seconds.', cost: 35, effect: { stun: 1.2 } },
-          { name: 'Nobody Understood That', desc: 'They stop for 1.8 seconds, and listeners take half again the damage.', cost: 80, effect: { stun: 1.8, intervalMult: 0.85, stunnedTakes: 1.5 } },
-          { name: 'A Word From the Director', desc: 'They stop for 2.5 seconds, and listeners take double damage.', cost: 200, effect: { stun: 2.5, stunnedTakes: 2 } },
+        name: 'Louder',
+        quote: 'What?',
+        models: [
+          { name: 'Hi-Fi Amplifier', desc: '7.5 damage a beat, and a faster song.', cost: 60, set: { damage: 7.5, interval: 1.1 } },
+          { name: 'Record Player', desc: '15 damage a beat for everyone close by.', cost: 100, set: { damage: 15, range: 2.6 } },
+          { name: 'The Wall of Sound', desc: '36 damage a beat, and the bass pushes people back.', cost: 220, set: { damage: 36, interval: 0.9, range: 3, push: 0.15 } },
         ],
       },
       {
-        name: 'VOLUME',
-        quote: 'Is this thing on?',
-        tiers: [
-          { name: 'Bigger Horn', desc: 'Reaches 20% further.', cost: 15, effect: { rangeMult: 1.2 } },
-          { name: 'Second Horn', desc: 'An announcement 33% more often.', cost: 25, effect: { intervalMult: 0.75 } },
-          { name: 'Subwoofer', desc: 'The bass pushes everyone back half a tile.', cost: 70, effect: { knockback: 0.5 } },
-          { name: 'Festival Stack', desc: 'Half again the range, far more often, and a full tile back.', cost: 180, effect: { rangeMult: 1.5, intervalMult: 0.6, knockback: 1 } },
-        ],
-      },
-      {
-        name: 'JINGLE',
-        quote: 'It has been in my head since Tuesday.',
-        tiers: [
-          { name: 'Radio', desc: 'People who listen take +1 damage from every hit for a few seconds.', cost: 12, effect: { vulnerableAdd: 1 } },
-          { name: 'Batteries', desc: 'The IT Guy cannot switch it off, or any tower in its range.', cost: 20, effect: { battery: true } },
-          { name: 'Catchy Jingle', desc: 'It gets stuck in their heads: 2.5 damage a second for 5 seconds. They hum it to whoever they walk next to.', cost: 60, effect: { worm: { dps: 2.5, time: 5 } } },
-          { name: 'Number One Hit', desc: 'It sticks for 8 seconds and does 8 damage a second.', cost: 160, effect: { worm: { dps: 8, time: 8 } } },
+        name: 'Quieter',
+        quote: 'Ssst.',
+        models: [
+          { name: 'Noise Cancelling', desc: '5 damage, and whoever hears it walks a third slower.', cost: 55, set: { damage: 5, slow: { mult: 0.66, time: 1.6 } } },
+          { name: 'Listening Booth', desc: 'People close by walk at half speed and take 25% more damage from everything.', cost: 95, set: { damage: 7.5, range: 2.7, slow: { mult: 0.5, time: 1.6 }, mark: { more: 0.25, time: 1.6 } } },
+          { name: 'The Pod', desc: 'Every 2 seconds everyone in a wide circle falls silent and stands still for 0.7 of them. They take half more damage.', cost: 205, set: { damage: 22, interval: 2, range: 3.3, hold: 0.7, slow: { mult: 0.45, time: 2.2 }, mark: { more: 0.5, time: 2.2 } } },
         ],
       },
     ],
   },
-  cabinet: {
-    id: 'cabinet',
-    name: 'Filing Cabinet',
-    flavour: 'Filed under: ouch.',
-    verb: 'Put it right next to the walkway. Its drawer slams open and hits everyone in front of it, hard. Heavy enough to smash a box.',
-    short: 'A drawer slams open and hits everyone in front of it.',
-    role: 'drawer',
+  stamp: {
+    id: 'stamp',
+    name: 'Rubber Stamp',
+    flavour: 'Denied.',
+    verb: 'Slams down on whoever walks right next to it, and stamps their request DENIED. Slow, heavy, and it goes through any box. It does not need to see anybody.',
+    short: 'Slams DENIED on whoever walks next to it.',
+    role: 'slam',
     damageClass: 'physical',
     unlockLevel: 3,
-    base: { cost: 22, range: 1.9, interval: 1.9, damage: 8, knockback: 0.3, breaksBoxes: true },
-    paths: [
+    cost: 24,
+    base: { range: 1.8, interval: 1.9, damage: 9, aoe: 0.75, breaks: true },
+    better: { name: 'Fresh Ink', desc: '15 damage, and a bigger stamp.', cost: 24, set: { damage: 15, aoe: 0.85 } },
+    lines: [
       {
-        name: 'CONTENTS',
-        quote: 'What is in here, bricks?',
-        tiers: [
-          { name: 'Full Drawer', desc: '+5 damage per slam.', cost: 14, effect: { damageAdd: 5 } },
-          { name: 'Hanging Files', desc: '+9 damage per slam.', cost: 26, effect: { damageAdd: 9 } },
-          { name: 'Encyclopedia', desc: '+22 damage, and whoever is hit sits down for half a second.', cost: 78, effect: { damageAdd: 22, stunOnHit: 0.5 } },
-          { name: 'Gold Reserve', desc: '+95 damage, and bosses take three times as much.', cost: 210, effect: { damageAdd: 95, bossMult: 3 } },
+        name: 'Denied',
+        quote: 'Have you read the policy?',
+        models: [
+          { name: 'Brass Stamp', desc: '32 damage, and they go back half a tile to rethink it.', cost: 60, set: { damage: 32, push: 0.5 } },
+          { name: 'Final Notice', desc: '74 damage, half more against bosses, and a whole tile back.', cost: 100, set: { damage: 74, push: 1, boss: 1.5 } },
+          { name: 'The Big No', desc: '225 damage, double against bosses. Whoever has less than a quarter left goes home at once.', cost: 220, set: { damage: 225, aoe: 1.2, boss: 2, push: 1.4, finish: 0.25, range: 2 } },
         ],
       },
       {
-        name: 'RAILS',
-        quote: 'Somebody oil that drawer.',
-        tiers: [
-          { name: 'Oiled Rails', desc: 'Slams 30% more often.', cost: 12, effect: { intervalMult: 0.77 } },
-          { name: 'Long Drawer', desc: 'Reaches a tile further.', cost: 24, effect: { rangeAdd: 1 } },
-          { name: 'Drawers on Both Sides', desc: '+8 damage, and a second drawer that slams open at the back.', cost: 66, effect: { sides: 2, damageAdd: 8 } },
-          { name: 'Four-Sided Cabinet', desc: '+24 damage. Drawers in all four directions, and they slam half again as often.', cost: 180, effect: { sides: 4, intervalMult: 0.65, damageAdd: 24 } },
-        ],
-      },
-      {
-        name: 'SPRING',
-        quote: 'Stand clear.',
-        tiers: [
-          { name: 'Strong Spring', desc: 'Knocks everyone back a tile.', cost: 12, effect: { knockback: 1 } },
-          { name: 'Sharp Corner', desc: 'Everyone it hits limps for 2 seconds.', cost: 24, effect: { slowOnHit: { mult: 0.6, time: 2 } } },
-          { name: 'Tie Catcher', desc: 'The drawer shuts on their ties: they are stuck for a second and take half again the damage.', cost: 72, effect: { stunOnHit: 1, stunnedTakes: 1.5 } },
-          { name: 'Loaded Spring', desc: '+45 damage, and it knocks everyone back four tiles.', cost: 180, effect: { damageAdd: 45, knockback: 4 } },
+        name: 'In triplicate',
+        quote: 'And the pink copy is for you.',
+        models: [
+          { name: 'Self-Inking Stamp', desc: 'Twice as fast, 17 damage.', cost: 55, set: { interval: 0.95, damage: 17 } },
+          { name: 'Date Stamp', desc: 'Two stamps: it comes down in two places at once.', cost: 100, set: { spots: 2, damage: 24, interval: 0.85 } },
+          { name: 'The Registry', desc: 'Four stamps, 38 damage each, twice a second.', cost: 215, set: { spots: 4, damage: 38, interval: 0.55, range: 2.2 } },
         ],
       },
     ],
   },
-  number: {
-    id: 'number',
-    name: 'Take a Number',
-    flavour: 'Now serving 47.',
-    verb: 'Whoever walks in takes a number and waits. When it comes up they get a form to fill in, and most people give up. Three can wait at a time, everybody waits once. Bosses do not take numbers, and neither does somebody with their hands full.',
-    short: 'People take a number and wait until it comes up.',
-    role: 'queue',
-    damageClass: 'digital',
-    unlockLevel: 3,
-    base: { cost: 24, range: 1.9, interval: 1.1, damage: 5, seats: 3 },
-    paths: [
-      {
-        name: 'FORMS',
-        quote: 'You need the other form.',
-        tiers: [
-          { name: 'In Block Capitals', desc: '+4 damage per form.', cost: 14, effect: { damageAdd: 4 } },
-          { name: 'In Triplicate', desc: '+7 damage per form.', cost: 26, effect: { damageAdd: 7 } },
-          { name: 'Wrong Counter', desc: '+18 damage, and they are sent back two tiles.', cost: 75, effect: { damageAdd: 18, knockback: 2 } },
-          { name: 'Form 27-B', desc: '+90 damage, and they are sent back five tiles.', cost: 200, effect: { damageAdd: 90, knockback: 5 } },
-        ],
-      },
-      {
-        name: 'WAITING ROOM',
-        quote: 'Please have a seat.',
-        tiers: [
-          { name: 'Extra Chair', desc: 'Four can wait.', cost: 12, effect: { seatsAdd: 1 } },
-          { name: 'Old Magazines', desc: 'Six can wait, and it reaches a bit further.', cost: 26, effect: { seatsAdd: 2, rangeMult: 1.15 } },
-          { name: 'Piped Music', desc: 'Eight can wait, and whoever waits takes half again the damage from everything.', cost: 70, effect: { seatsAdd: 2, stunnedTakes: 1.5 } },
-          { name: 'Lunch Break', desc: 'Fourteen can wait, they take double damage, and after a while they need a new number.', cost: 190, effect: { seatsAdd: 6, stunnedTakes: 2, again: 9 } },
-        ],
-      },
-      {
-        name: 'WINDOWS',
-        quote: 'Ten questions or fewer.',
-        tiers: [
-          { name: 'Second Window', desc: 'Serves 25% faster.', cost: 12, effect: { intervalMult: 0.8 } },
-          { name: 'Identity Check', desc: 'People behind a plant take a number too, and everyone it serves stays visible.', cost: 22, effect: { seesHidden: true, exposes: true } },
-          { name: 'Three Windows', desc: '+5 damage. Serves three at a time, and everyone it deals with pays 1 Coffee extra.', cost: 70, effect: { damageAdd: 5, targetsAdd: 2, killCoffee: 1 } },
-          { name: 'Closing Time', desc: 'Serves everyone who is waiting at once, for +30 damage.', cost: 180, effect: { targetsAdd: 20, damageAdd: 30 } },
-        ],
-      },
-    ],
-  },
-  microwave: {
-    id: 'microwave',
-    name: 'Microwave',
-    flavour: 'Two minutes. Full power.',
-    verb: 'Somebody is heating up fish. Everyone in the smell keeps losing HP. Nobody stays behind a plant in that, and a box does not help.',
-    short: 'Heats up fish. Everyone in the smell loses HP.',
-    role: 'zone',
+  notes: {
+    id: 'notes',
+    name: 'Sticky Notes',
+    flavour: 'BACK IN 5 MIN.',
+    verb: 'Sticks a note on people. Whoever wears one takes a quarter more damage from every tower and walks a bit slower, reading it. It picks someone without a note first.',
+    short: 'Sticks notes on people. They take more damage.',
+    role: 'shoot',
     damageClass: 'physical',
-    unlockLevel: 4,
-    base: { cost: 30, range: 2.2, dot: 1.3, pastBox: true },
-    paths: [
+    unlockLevel: 3,
+    cost: 18,
+    base: { range: 3, interval: 0.8, damage: 1.2, mark: { more: 0.25, time: 4 }, slow: { mult: 0.85, time: 2 } },
+    better: { name: 'Neon Pad', desc: 'Two people at a time. They take a third more damage.', cost: 20, set: { targets: 2, damage: 1.8, mark: { more: 0.33, time: 5 } } },
+    lines: [
       {
-        name: 'FISH',
-        quote: 'It was only two minutes.',
-        tiers: [
-          { name: 'Mackerel', desc: '+0.8 damage a second.', cost: 22, effect: { dotAdd: 0.8 } },
-          { name: 'Kipper', desc: '+1.4 damage a second.', cost: 36, effect: { dotAdd: 1.4 } },
-          { name: 'Tin From Sweden', desc: '+4 damage a second. Hold your breath.', cost: 95, effect: { dotAdd: 4 } },
-          { name: 'Left In Since Friday', desc: 'Three times the damage.', cost: 240, effect: { dotMult: 3 } },
+        name: 'To do',
+        quote: 'URGENT. No, the other urgent.',
+        models: [
+          { name: 'Urgent', desc: 'Red notes: half more damage from every tower.', cost: 50, set: { damage: 3, mark: { more: 0.5, time: 5 } } },
+          { name: 'Kick Me', desc: 'Three people at a time, 75% more damage, and every tower sees them from then on.', cost: 85, set: { targets: 3, damage: 5, exposes: true, mark: { more: 0.75, time: 6 } } },
+          { name: 'The Planning Wall', desc: 'Everyone in range gets a note, and takes double damage from every tower.', cost: 190, set: { everyone: true, damage: 9, interval: 1.2, range: 3.7, mark: { more: 1, time: 6 } } },
         ],
       },
       {
-        name: 'SMELL',
-        quote: 'Can somebody open a window?',
-        tiers: [
-          { name: 'Open Door', desc: 'The smell reaches 15% further.', cost: 16, effect: { rangeMult: 1.15 } },
-          { name: 'Kitchen Fan', desc: 'It reaches 15% further again.', cost: 28, effect: { rangeMult: 1.15 } },
-          { name: 'In Your Clothes', desc: 'It stays with them for 4 seconds, and rubs off on whoever they walk next to.', cost: 85, effect: { clothes: 4, dotAdd: 0.8 } },
-          { name: 'The Whole Floor', desc: 'It reaches half again as far, stays for 8 seconds, and does +3 damage a second.', cost: 220, effect: { rangeMult: 1.45, clothes: 8, dotAdd: 3 } },
-        ],
-      },
-      {
-        name: 'NOT IN THE MICROWAVE',
-        quote: 'What is that noise?',
-        tiers: [
-          { name: 'Soup Without a Lid', desc: 'It splatters every 5 seconds: 5 damage to everyone in range.', cost: 18, effect: { pop: { every: 5, damage: 5 } } },
-          { name: 'Whole Egg', desc: 'It bursts every 4 seconds: 10 damage.', cost: 32, effect: { pop: { every: 4, damage: 10 } } },
-          { name: 'Fork', desc: 'Sparks every 4 seconds: 28 damage, and everyone jumps.', cost: 95, effect: { pop: { every: 4, damage: 28, stun: 0.5 } } },
-          { name: 'Tin Foil', desc: 'Lightning every 3 seconds: 70 damage, and everyone stops for a second.', cost: 240, effect: { pop: { every: 3, damage: 70, stun: 1 } } },
+        name: 'Super sticky',
+        quote: 'You have something on your shoe.',
+        models: [
+          { name: 'Super Sticky', desc: 'On the soles of their shoes: 40% slower for 3 seconds.', cost: 45, set: { damage: 3, slow: { mult: 0.6, time: 3 } } },
+          { name: 'Both Shoes', desc: 'Three people at a time, and they walk at less than half speed.', cost: 80, set: { targets: 3, damage: 6, slow: { mult: 0.45, time: 4 } } },
+          { name: 'Head to Toe', desc: 'Five people at a time are covered in notes: they stand still for a second, then shuffle on.', cost: 185, set: { targets: 5, damage: 17, interval: 1, hold: 1, slow: { mult: 0.35, time: 5 }, range: 3.4 } },
         ],
       },
     ],
   },
-  tacks: {
-    id: 'tacks',
-    name: 'Thumbtacks',
-    flavour: 'Somebody dropped the box.',
-    verb: 'Drops piles of tacks on the walkway. Every tack goes into one shoe, and a pile stays until it is used up or gets old. It does not matter who is hiding, or behind what.',
-    short: 'Piles of tacks on the walkway. Also for whoever hides.',
+  wetfloor: {
+    id: 'wetfloor',
+    name: 'Wet Floor Sign',
+    flavour: 'Caution.',
+    verb: 'Mops a stretch of walkway. Whoever steps in the puddle goes down, with or without a box, and needs a moment to get up. A puddle is good for five people.',
+    short: 'Puddles on the walkway. People slip.',
     role: 'trap',
     damageClass: 'physical',
     unlockLevel: 4,
-    base: { cost: 22, range: 2, interval: 1.7, damage: 2, pierce: 5, pileLife: 22, pastBox: true },
-    paths: [
+    cost: 22,
+    base: { range: 2, interval: 2, damage: 2, hold: 0.25, steps: 5, wet: 22, past: true },
+    better: { name: 'Mop and Bucket', desc: '3 damage, and a puddle is good for eight people.', cost: 22, set: { damage: 3, steps: 8 } },
+    lines: [
       {
-        name: 'POINT',
-        quote: 'Mind your step.',
-        tiers: [
-          { name: 'Brass Tacks', desc: '+1 damage per tack.', cost: 10, effect: { damageAdd: 1 } },
-          { name: 'Longer Pins', desc: '+1.5 damage per tack.', cost: 26, effect: { damageAdd: 1.5 } },
-          { name: 'Upholstery Nails', desc: '+6 damage per tack.', cost: 72, effect: { damageAdd: 6 } },
-          { name: 'Paper Spikes', desc: '+26 damage per tack, and piles last twice as long.', cost: 220, effect: { damageAdd: 26, pileLifeMult: 2 } },
+        name: 'Slippery',
+        quote: 'It was fine a minute ago.',
+        models: [
+          { name: 'Green Soap', desc: '6 damage, and they slide back more than half a tile.', cost: 55, set: { damage: 6, push: 0.6 } },
+          { name: 'Floor Polisher', desc: 'Two puddles at a time, 10 damage, a whole tile back.', cost: 95, set: { damage: 10, push: 1, puddles: 2, range: 2.3 } },
+          { name: 'Freshly Waxed', desc: 'Three at a time, good for 16 people, 24 damage and a tile and a half back.', cost: 205, set: { damage: 24, push: 1.6, puddles: 3, steps: 16, interval: 1.5, range: 2.6 } },
         ],
       },
       {
-        name: 'BOX',
-        quote: 'Who ordered ten thousand?',
-        tiers: [
-          { name: 'Full Box', desc: '+2 tacks in every pile.', cost: 10, effect: { pierceAdd: 2 } },
-          { name: 'Second Box', desc: 'Drops 33% faster.', cost: 24, effect: { intervalMult: 0.75 } },
-          { name: 'Bulk Order', desc: 'Every drop is two piles, 25% faster.', cost: 65, effect: { pilesAdd: 1, intervalMult: 0.8 } },
-          { name: 'Dropped the Crate', desc: 'Every drop is three piles, twice as fast, with +3 tacks each.', cost: 200, effect: { pilesAdd: 1, intervalMult: 0.5, pierceAdd: 3 } },
+        name: 'Loose wires',
+        quote: 'Who put a plug there?',
+        models: [
+          { name: 'Extension Cord', desc: 'There is a plug in the puddle: 9 damage.', cost: 55, set: { damage: 9, hold: 0.4 } },
+          { name: 'Socket Tower', desc: '18 damage, and everyone standing close gets the same shock.', cost: 100, set: { damage: 18, aoe: 0.9 } },
+          { name: 'Short Circuit', desc: 'Two puddles at a time. 42 damage in a wider circle, and they stand there for 0.8 seconds.', cost: 215, set: { damage: 42, aoe: 1.3, hold: 0.8, puddles: 2, range: 2.4 } },
+        ],
+      },
+    ],
+  },
+  bin: {
+    id: 'bin',
+    name: 'Paper Bin',
+    flavour: 'Read it. Filed it.',
+    verb: 'Lobs crumpled paper over walls and people to a place you choose, anywhere on the floor. Everyone close to where it lands gets hit. Paper bounces off boxes.',
+    short: 'Lobs paper anywhere on the floor you like.',
+    role: 'mortar',
+    damageClass: 'physical',
+    unlockLevel: 4,
+    cost: 26,
+    base: { range: 99, global: true, interval: 2.5, damage: 13, aoe: 1.1 },
+    better: { name: 'Full Bin', desc: '22 damage in a wider circle.', cost: 24, set: { damage: 22, aoe: 1.25 } },
+    lines: [
+      {
+        name: 'Bigger things',
+        quote: 'That was not paper.',
+        models: [
+          { name: 'Phone Books', desc: 'Throws phone books: 46 damage, and they go through any box.', cost: 60, set: { damage: 46, breaks: true } },
+          { name: 'Typewriters', desc: 'Throws typewriters: 105 damage, and whoever is hit sits down for half a second.', cost: 100, set: { damage: 105, aoe: 1.35, hold: 0.5 } },
+          { name: 'The Office Safe', desc: 'Throws the safe: 360 damage, half more against bosses, and a second to get up.', cost: 230, set: { damage: 360, aoe: 1.6, interval: 3, hold: 1, boss: 1.5 } },
         ],
       },
       {
-        name: 'SHOES',
-        quote: 'Nobody filled in the risk assessment.',
-        tiers: [
-          { name: 'Good Throw', desc: 'Drops piles 25% further away.', cost: 10, effect: { rangeMult: 1.25 } },
-          { name: 'Chewing Gum', desc: 'Whoever steps in it walks slower for a second.', cost: 22, effect: { slowOnHit: { mult: 0.6, time: 1 } } },
-          { name: 'Upturned Plug', desc: '+3 damage. Every step stops them for a moment, and bosses take double.', cost: 60, effect: { damageAdd: 3, stunOnHit: 0.3, bossMult: 2 } },
-          { name: 'Toy Bricks', desc: '+10 damage, bosses take four times as much, and everyone hops on one leg for longer.', cost: 180, effect: { damageAdd: 10, bossMult: 4, stunOnHit: 0.5 } },
+        name: 'More paper',
+        quote: 'The paperless office is coming any day now.',
+        models: [
+          { name: 'Three at Once', desc: 'Three balls that land around the place you picked, 20 damage each.', cost: 55, set: { spots: 3, scatter: 0.8, damage: 20 } },
+          { name: 'Overflow', desc: 'Four balls, and the paper stays lying there for 4 seconds: people wade through it at half speed.', cost: 100, set: { spots: 4, scatter: 0.9, damage: 24, litter: { time: 4, mult: 0.5, dps: 4 } } },
+          { name: 'Paper Avalanche', desc: 'Eight balls every 2 seconds, and paper up to their knees.', cost: 220, set: { spots: 8, scatter: 1.4, damage: 30, interval: 2, litter: { time: 5, mult: 0.4, dps: 12 } } },
+        ],
+      },
+    ],
+  },
+  shredder: {
+    id: 'shredder',
+    name: 'Paper Shredder',
+    flavour: 'Was that the original?',
+    verb: 'Pulls the papers out of the hands of whoever is close and eats them, without a break. A box goes three times as fast.',
+    short: 'Eats what people carry. Three times faster on boxes.',
+    role: 'shred',
+    damageClass: 'physical',
+    unlockLevel: 5,
+    cost: 26,
+    base: { range: 1.7, dot: 9, breaks: true, boxes: 3 },
+    better: { name: 'Sharper Teeth', desc: '15 damage a second.', cost: 24, set: { dot: 15 } },
+    lines: [
+      {
+        name: 'Confetti',
+        quote: 'Happy fiscal year!',
+        models: [
+          { name: 'Cross-Cut', desc: '24 a second, and whoever is done goes up in confetti: 18 damage for everyone close.', cost: 60, set: { dot: 24, burst: { damage: 18, r: 1.2 } } },
+          { name: 'Party Shredder', desc: '46 a second, and the confetti does 50 damage.', cost: 100, set: { dot: 46, burst: { damage: 50, r: 1.4 } } },
+          { name: 'Ticker Tape', desc: 'Two people at a time, 90 a second each, and confetti for 150 damage in a wide circle.', cost: 220, set: { dot: 90, targets: 2, burst: { damage: 150, r: 1.9 }, range: 1.9 } },
+        ],
+      },
+      {
+        name: 'Industrial',
+        quote: 'Mind your tie.',
+        models: [
+          { name: 'Wide Slot', desc: 'Two people at a time, 18 a second each.', cost: 55, set: { targets: 2, dot: 18 } },
+          { name: 'Archive Shredder', desc: 'Three at a time, 32 a second. It pulls: everyone close by walks a quarter slower.', cost: 100, set: { targets: 3, dot: 32, drag: 0.75 } },
+          { name: 'The Disposal Unit', desc: 'Six at a time, 52 a second, and nobody close by gets past at more than half speed.', cost: 220, set: { targets: 6, dot: 52, drag: 0.5, range: 2.2 } },
         ],
       },
     ],
@@ -614,87 +506,33 @@ export const TOWERS: Record<string, TowerDef> = {
   chair: {
     id: 'chair',
     name: 'Office Chair',
-    flavour: 'Wheee.',
-    verb: 'Special, one each. Rolls in a straight line you choose, into everyone on the way. After eight bumps, or at the end of its lane, it rolls back and goes again.',
-    short: 'Rolls down a straight lane you pick, into everyone.',
+    flavour: 'Wheeeee.',
+    verb: 'Rolls down a straight lane and bumps into everyone in it, eight people a run. You decide which way it goes. One each.',
+    short: 'Rolls through everyone in a straight lane.',
     role: 'chair',
     damageClass: 'physical',
     unlockLevel: 5,
     special: true,
-    base: { cost: 45, range: 5, interval: 1.8, damage: 9, bumps: 8, rollSpeed: 6, breaksBoxes: true },
-    paths: [
+    cost: 45,
+    base: { range: 5, interval: 1.6, damage: 14, bumps: 8, roll: 6, breaks: true, wide: 0.5 },
+    better: { name: 'New Wheels', desc: '22 damage, 12 people a run.', cost: 35, set: { damage: 22, bumps: 12 } },
+    lines: [
       {
-        name: 'SEAT',
-        quote: 'Coming through.',
-        tiers: [
-          { name: 'Gas Lift', desc: '+4 damage per bump.', cost: 20, effect: { damageAdd: 4 } },
-          { name: 'Armrests', desc: '+7 damage per bump.', cost: 35, effect: { damageAdd: 7 } },
-          { name: 'Executive Chair', desc: '+14 damage, and it knocks everyone back a tile.', cost: 80, effect: { damageAdd: 14, knockback: 1 } },
-          { name: 'Massage Chair', desc: '+60 damage, three times as much to bosses.', cost: 220, effect: { damageAdd: 60, bossMult: 3 } },
+        name: 'Executive',
+        quote: 'Genuine leather. Allegedly.',
+        models: [
+          { name: 'Executive Chair', desc: '48 damage, and it knocks people back half a tile.', cost: 70, set: { damage: 48, push: 0.5 } },
+          { name: 'Leather Recliner', desc: '110 damage, half more against bosses.', cost: 125, set: { damage: 110, boss: 1.5, wide: 0.65 } },
+          { name: 'The Chairman', desc: '330 damage, double against bosses, in a lane twice as wide. Everybody it hits goes back more than a tile.', cost: 250, set: { damage: 330, boss: 2, wide: 1, push: 1.2, bumps: 20 } },
         ],
       },
       {
-        name: 'CASTORS',
-        quote: 'Who waxed the floor?',
-        tiers: [
-          { name: 'Smooth Castors', desc: '+2 tiles of lane.', cost: 15, effect: { rangeAdd: 2 } },
-          { name: 'Rubber Wheels', desc: '+2 tiles of lane, and it rolls faster.', cost: 30, effect: { rangeAdd: 2, speedMult: 1.3 } },
-          { name: 'Bumper', desc: 'It bounces off the end and bumps into everyone on the way back too.', cost: 85, effect: { rollBack: true } },
-          { name: 'Fire Extinguisher', desc: 'Strapped to the back: +4 tiles, half again as fast, and half the rest between runs.', cost: 200, effect: { rangeAdd: 4, speedMult: 1.5, intervalMult: 0.5 } },
-        ],
-      },
-      {
-        name: 'FRAME',
-        quote: 'Built to last a reorganisation.',
-        tiers: [
-          { name: 'Cushion', desc: 'Four more bumps per run.', cost: 15, effect: { bumpsAdd: 4 } },
-          { name: 'Steel Frame', desc: 'Six more bumps per run, +3 damage.', cost: 30, effect: { bumpsAdd: 6, damageAdd: 3 } },
-          { name: 'Two-Seater', desc: 'Eight more bumps, +6 damage, and it is twice as wide.', cost: 80, effect: { bumpsAdd: 8, damageAdd: 6, wide: 0.95 } },
-          { name: 'Sofa Bed', desc: 'Twice as many bumps, +20 damage, and everyone it hits sits down for a second.', cost: 210, effect: { bumpsMult: 2, damageAdd: 20, stunOnHit: 1 } },
-        ],
-      },
-    ],
-  },
-  cake: {
-    id: 'cake',
-    name: 'Birthday Cake',
-    flavour: 'Is there a corner piece?',
-    verb: 'Special, one each. Rolls out a cake onto the walkway. Nobody walks past cake: everyone stops for a slice until it is gone.',
-    short: 'Puts a cake on the walkway. Nobody walks past until it is gone.',
-    role: 'cake',
-    damageClass: 'physical',
-    unlockLevel: 5,
-    special: true,
-    base: { cost: 55, range: 2.4, interval: 9, slices: 34, cakeTime: 5, pastBox: true },
-    paths: [
-      {
-        name: 'CANDLES',
-        quote: 'Make a wish. Not that one.',
-        tiers: [
-          { name: 'Candles', desc: 'Whoever takes a slice burns their fingers: 4 damage a second.', cost: 28, effect: { candles: 4 } },
-          { name: 'Sparklers', desc: '9 damage a second.', cost: 42, effect: { candles: 9 } },
-          { name: 'Fireworks', desc: 'When the cake is finished it goes off: 60 damage to everyone close by.', cost: 95, effect: { bang: 60 } },
-          { name: 'One for Every Year', desc: '22 damage a second for whoever is eating, and 220 when it goes off.', cost: 240, effect: { candles: 22, bang: 220 } },
-        ],
-      },
-      {
-        name: 'LAYERS',
-        quote: 'I will just have a small piece.',
-        tiers: [
-          { name: 'Second Layer', desc: '16 more slices.', cost: 18, effect: { slicesAdd: 16 } },
-          { name: 'Third Layer', desc: '24 more slices, and it stays 2 seconds longer.', cost: 34, effect: { slicesAdd: 24, cakeTimeAdd: 2 } },
-          { name: 'Wedding Cake', desc: 'Twice the slices, and it stays 3 seconds longer.', cost: 88, effect: { slicesMult: 2, cakeTimeAdd: 3 } },
-          { name: 'Buffet', desc: 'Three times the slices, and it stays 6 seconds longer.', cost: 215, effect: { slicesMult: 3, cakeTimeAdd: 6 } },
-        ],
-      },
-      {
-        name: 'RECIPE',
-        quote: 'It is only half the sugar.',
-        tiers: [
-          { name: 'Second Oven', desc: 'A new cake 25% sooner.', cost: 15, effect: { intervalMult: 0.8 } },
-          { name: 'Whipped Cream', desc: 'After a slice they walk 30% slower for 3 seconds.', cost: 32, effect: { slowOnHit: { mult: 0.7, time: 3 } } },
-          { name: 'Sugar Crash', desc: 'They walk at half speed for 5 seconds, and take half again the damage while they eat.', cost: 90, effect: { slowOnHit: { mult: 0.5, time: 5 }, stunnedTakes: 1.5 } },
-          { name: 'One for Every Department', desc: 'Two cakes at a time, half again as often, and double damage while they eat.', cost: 230, effect: { double: true, intervalMult: 0.66, stunnedTakes: 2 } },
+        name: 'Chair race',
+        quote: 'Accounting is ahead by a lamp.',
+        models: [
+          { name: 'Swivel Chair', desc: 'Hits people on the way back too, 25 damage.', cost: 70, set: { both: true, damage: 25, interval: 1, bumps: 20 } },
+          { name: 'Racing Stripes', desc: 'Nearly twice as fast, 38 damage.', cost: 115, set: { roll: 10, damage: 38, interval: 0.5, bumps: 40 } },
+          { name: 'The Grand Prix', desc: 'Never stops: up and down, 62 damage for everyone, both ways.', cost: 235, set: { roll: 13, damage: 62, interval: 0.05, bumps: 99, wide: 0.7, range: 6 } },
         ],
       },
     ],
@@ -703,41 +541,31 @@ export const TOWERS: Record<string, TowerDef> = {
     id: 'phone',
     name: 'Telephone',
     flavour: 'It is for you.',
-    verb: 'Calls somebody, wherever they are on the floor. They stop to pick up, and it is never good news. It needs no view, only a number, and a free hand to pick up. Slow to dial.',
-    short: 'Calls anybody, anywhere on the floor. Bad news.',
-    role: 'damage',
+    verb: 'Calls somebody, wherever they are. They stop to pick up, and then you have them on the line. With a box in your arms you cannot answer.',
+    short: 'Calls one person, anywhere on the floor.',
+    role: 'shoot',
     damageClass: 'digital',
     unlockLevel: 6,
-    base: { cost: 28, range: 99, interval: 3, damage: 14, stunOnHit: 0.4, global: true, calls: true },
-    paths: [
+    cost: 28,
+    base: { range: 99, global: true, calls: true, interval: 3, damage: 14, hold: 0.4 },
+    better: { name: 'Speed Dial', desc: 'A call every 2.2 seconds, 18 damage.', cost: 26, set: { interval: 2.2, damage: 18 } },
+    lines: [
       {
-        name: 'LINE',
-        quote: 'Are you sitting down?',
-        tiers: [
-          { name: 'Trunk Call', desc: '+16 damage per call.', cost: 26, effect: { damageAdd: 16 } },
-          { name: 'Collect Call', desc: '+22 damage per call. They pay.', cost: 40, effect: { damageAdd: 22 } },
-          { name: 'Red Phone', desc: '+60 damage, and bosses take double.', cost: 90, effect: { damageAdd: 60, bossMult: 2 } },
-          { name: 'Hotline', desc: '+260 damage, and bosses take three times as much.', cost: 235, effect: { damageAdd: 260, bossMult: 3 } },
-        ],
-      },
-      {
-        name: 'DIAL',
-        quote: 'Press nine for an outside line.',
-        tiers: [
-          { name: 'Push Buttons', desc: 'Dials 40% faster.', cost: 16, effect: { intervalMult: 0.7 } },
-          { name: 'Speed Dial', desc: 'Dials 40% faster again.', cost: 28, effect: { intervalMult: 0.7 } },
-          { name: 'Second Receiver', desc: 'Calls three people at once.', cost: 80, effect: { targetsAdd: 2 } },
-          { name: 'Switchboard', desc: 'Calls six people at once, a third faster.', cost: 215, effect: { targetsAdd: 3, intervalMult: 0.72 } },
-        ],
-      },
-      {
-        name: 'ON HOLD',
+        name: 'Please hold',
         quote: 'Your call is important to us.',
-        tiers: [
-          { name: 'Please Hold', desc: 'Whoever picks up is on the phone for a full second.', cost: 16, effect: { stunOnHit: 1 } },
-          { name: 'Phone Book', desc: 'It also calls people who hide behind a plant, and they stay visible.', cost: 24, effect: { seesHidden: true, exposes: true } },
-          { name: 'Hold Music', desc: 'On the phone for 2 seconds, and they take half again the damage from everything.', cost: 70, effect: { stunOnHit: 2, stunnedTakes: 1.5, damageAdd: 8 } },
-          { name: 'Conference Call', desc: 'Everyone standing around has to join, and they all take double damage.', cost: 190, effect: { aoe: 1.7, stunnedTakes: 2, damageAdd: 16 } },
+        models: [
+          { name: 'On Hold', desc: 'They stand there for 1.4 seconds, waiting.', cost: 55, set: { hold: 1.4, damage: 24 } },
+          { name: 'Hold Music', desc: 'Two calls at once, 2 seconds each. They take half more damage while they listen.', cost: 100, set: { targets: 2, hold: 2, held: 1.5, damage: 32 } },
+          { name: 'The Switchboard', desc: 'Six calls at once, 48 damage. Everybody on hold takes double damage.', cost: 220, set: { targets: 6, hold: 2.2, held: 2, damage: 48 } },
+        ],
+      },
+      {
+        name: 'Direct line',
+        quote: 'He is in a meeting. Shall I put you through?',
+        models: [
+          { name: 'Direct Line', desc: '46 damage, double against bosses.', cost: 60, set: { damage: 46, boss: 2 } },
+          { name: 'Long Distance', desc: '112 damage, double against bosses.', cost: 105, set: { damage: 112 } },
+          { name: 'The Red Phone', desc: '390 damage, and two and a half times that against bosses. Nobody ever calls back.', cost: 235, set: { damage: 390, boss: 2.5, interval: 2.4 } },
         ],
       },
     ],
@@ -745,85 +573,32 @@ export const TOWERS: Record<string, TowerDef> = {
   fan: {
     id: 'fan',
     name: 'Desk Fan',
-    flavour: 'Speed three, all day.',
-    verb: 'Blows in the direction you turn it. Walking into the wind is hard work, and people on wheels go backwards. It blows smoke away too.',
-    short: 'Turn it against the crowd: walking into the wind is slow.',
+    flavour: 'Is it warm in here?',
+    verb: 'Blows down a lane you choose. Whoever walks into the wind goes at less than half speed. It clears smoke too.',
+    short: 'Headwind: people get nowhere fast.',
     role: 'fan',
     damageClass: 'physical',
     unlockLevel: 7,
-    base: { cost: 26, range: 4, headwind: 0.45, dot: 0.8 },
-    paths: [
+    cost: 26,
+    base: { range: 4, headwind: 0.45, dot: 0.8 },
+    better: { name: 'Three Speeds', desc: 'Blows a tile further, and harder.', cost: 24, set: { range: 5, headwind: 0.36, dot: 1.8 } },
+    lines: [
       {
-        name: 'MOTOR',
-        quote: 'Hold on to your papers.',
-        tiers: [
-          { name: 'Speed Two', desc: 'Into the wind they walk at 35%.', cost: 14, effect: { headwind: 0.35 } },
-          { name: 'Speed Three', desc: 'At 27%, and it blows a tile further.', cost: 28, effect: { headwind: 0.27, rangeAdd: 1 } },
-          { name: 'Turbo Button', desc: 'Every 4 seconds a gust blows them back a tile and a half.', cost: 75, effect: { gust: { every: 4, tiles: 1.5 } } },
-          { name: 'Aircraft Engine', desc: 'A gust every 2.5 seconds, three tiles back.', cost: 200, effect: { gust: { every: 2.5, tiles: 3 }, headwind: 0.2 } },
+        name: 'Storm',
+        quote: 'Hold on to your badge.',
+        models: [
+          { name: 'Floor Fan', desc: 'A gust every 5 seconds blows everyone more than a tile back.', cost: 55, set: { gust: { every: 5, tiles: 1.2 }, dot: 3 } },
+          { name: 'Wind Machine', desc: 'A gust every 4 seconds, two tiles back. Into the wind they walk at a quarter of their speed.', cost: 100, set: { gust: { every: 4, tiles: 2 }, headwind: 0.25, range: 6, dot: 5 } },
+          { name: 'The Hurricane', desc: 'Blows in all four directions, with a gust every 3.5 seconds.', cost: 215, set: { around: true, gust: { every: 3.5, tiles: 2.4 }, headwind: 0.18, dot: 11 } },
         ],
       },
       {
-        name: 'LOOSE PAPER',
-        quote: 'That was the only copy.',
-        tiers: [
-          { name: 'Paper Tray', desc: 'Loose sheets in the wind: +0.7 damage a second.', cost: 14, effect: { dotAdd: 0.7 } },
-          { name: 'Sharp Edges', desc: 'Paper cuts: +1 damage a second.', cost: 28, effect: { dotAdd: 1 } },
-          { name: 'Ring Binders', desc: '+2.6 damage a second, and they are heavy enough for boxes.', cost: 80, effect: { dotAdd: 2.6, breaksBoxes: true } },
-          { name: 'Annual Report', desc: 'Three times the damage. It is a thick report.', cost: 210, effect: { dotMult: 3 } },
-        ],
-      },
-      {
-        name: 'GRILLE',
-        quote: 'Who touched the thermostat?',
-        tiers: [
-          { name: 'Longer Blades', desc: 'Blows a tile and a half further.', cost: 12, effect: { rangeAdd: 1.5 } },
-          { name: 'Leaf Blower', desc: 'It blows the leaves off: nobody stays hidden behind a plant.', cost: 20, effect: { seesHidden: true } },
-          { name: 'Bucket of Ice', desc: 'Everyone in the wind is cold and takes +2 damage from every hit.', cost: 70, effect: { vulnerableAdd: 2 } },
-          { name: 'Ceiling Fan', desc: 'Blows in all four directions at once, and the cold does +2 more.', cost: 190, effect: { allRound: true, vulnerableAdd: 2 } },
-        ],
-      },
-    ],
-  },
-  catapult: {
-    id: 'catapult',
-    name: 'Ruler Catapult',
-    flavour: 'Duck.',
-    verb: 'A ruler over the edge of a desk, with a mug on the end. It lands on a tile you pick, anywhere on the floor, over walls and furniture. Heavy enough for boxes.',
-    short: 'Flicks a mug over the walls, onto a tile you pick.',
-    role: 'mortar',
-    damageClass: 'physical',
-    unlockLevel: 8,
-    base: { cost: 26, range: 99, interval: 3, damage: 9, aoe: 1, global: true, breaksBoxes: true },
-    paths: [
-      {
-        name: 'AMMUNITION',
-        quote: 'That was my good mug.',
-        tiers: [
-          { name: 'Full Mug', desc: '+4 damage.', cost: 22, effect: { damageAdd: 4 } },
-          { name: 'Paperweight', desc: '+7 damage, and it hits 20% wider.', cost: 34, effect: { damageAdd: 7, aoeMult: 1.2 } },
-          { name: 'Thermos Flask', desc: 'It breaks: a scalding puddle for 3 seconds, 11 damage a second.', cost: 100, effect: { crater: { time: 3, dps: 11 } } },
-          { name: 'Coffee Urn', desc: 'Two and a half times the damage, and the puddle stays 5 seconds, 30 damage a second.', cost: 270, effect: { damageMult: 2.5, crater: { time: 5, dps: 30 } } },
-        ],
-      },
-      {
-        name: 'RULER',
-        quote: 'Twang.',
-        tiers: [
-          { name: 'Bendy Ruler', desc: 'Fires 25% more often.', cost: 20, effect: { intervalMult: 0.8 } },
-          { name: 'Steel Ruler', desc: 'Fires 25% more often again.', cost: 32, effect: { intervalMult: 0.8 } },
-          { name: 'Two Rulers', desc: '+5 damage, and two shots, one after the other.', cost: 95, effect: { double: true, damageAdd: 5 } },
-          { name: 'Drawing Table', desc: 'Fires two thirds more often, for +22 damage.', cost: 240, effect: { intervalMult: 0.6, damageAdd: 22 } },
-        ],
-      },
-      {
-        name: 'BOUNCE',
-        quote: 'It is good for your back.',
-        tiers: [
-          { name: 'Rubber Bands', desc: 'Hits 25% wider.', cost: 18, effect: { aoeMult: 1.25 } },
-          { name: 'Stress Ball', desc: 'Everyone it hits stops for a moment.', cost: 30, effect: { stunOnHit: 0.4 } },
-          { name: 'Football', desc: '+8 damage, and everyone it hits is pushed back a tile.', cost: 85, effect: { knockback: 1, damageAdd: 8 } },
-          { name: 'Exercise Ball', desc: '+24 damage. They sit down for over a second, roll back further, and it hits wider.', cost: 220, effect: { stunOnHit: 1.2, knockback: 1.6, aoeMult: 1.3, damageAdd: 24 } },
+        name: 'Paper storm',
+        quote: 'That was in order.',
+        models: [
+          { name: 'Loose Papers', desc: 'Somebody left a pile in front of it: 7 damage a second in the wind.', cost: 55, set: { dot: 7 } },
+          { name: 'Quarterly Figures', desc: '18 damage a second, a tile further.', cost: 100, set: { dot: 18, range: 6 } },
+          { name: 'The Archive, Airborne', desc: '55 damage a second for everyone in the lane, and they take 30% more from other towers.', cost: 220, set: { dot: 55, headwind: 0.3, mark: { more: 0.3, time: 0.5 } } },
         ],
       },
     ],
@@ -831,85 +606,98 @@ export const TOWERS: Record<string, TowerDef> = {
   lamp: {
     id: 'lamp',
     name: 'Desk Lamp',
-    flavour: 'Where were you on Friday?',
-    verb: 'Shines in one face and stays there. The longer the light is on somebody, the hotter it gets, up to five times as much. The next one starts cold. In the dark it is its own light.',
-    short: 'Shines on one person, hotter and hotter.',
+    flavour: 'Can you come back when it is dark?',
+    verb: 'Shines in somebody\'s face, and it gets hotter the longer they stand in it. A box does not help. Everything next to it sees who is hiding, and reaches further.',
+    short: 'A light in your face that keeps getting hotter.',
+    neighbour: 'Towers next to it see who is hiding.',
     role: 'beam',
     damageClass: 'physical',
-    unlockLevel: 9,
-    base: { cost: 32, range: 3.6, dot: 3, ramp: 0.7, heatMax: 5, pastBox: true },
-    paths: [
+    unlockLevel: 8,
+    cost: 32,
+    base: { range: 3.6, dot: 4, ramp: 0.7, heat: 5, past: true, sees: true, near: { sees: true, range: 1.1 } },
+    better: { name: '100 Watt', desc: '6.5 damage a second to begin with, and it reaches a bit further.', cost: 30, set: { dot: 6.5, range: 3.9 } },
+    lines: [
       {
-        name: 'BULB',
-        quote: 'Do not look straight into it.',
-        tiers: [
-          { name: '100 Watts', desc: '+1.5 damage a second, before the heat.', cost: 16, effect: { dotAdd: 1.5 } },
-          { name: 'Halogen', desc: 'Heats up half again as fast.', cost: 30, effect: { rampMult: 1.5 } },
-          { name: 'No Shade', desc: '+8 damage a second.', cost: 85, effect: { dotAdd: 8 } },
-          { name: 'Stadium Light', desc: 'Twice the damage, and it gets up to nine times as hot.', cost: 220, effect: { dotMult: 2, heatMax: 9 } },
+        name: 'Third degree',
+        quote: 'Where were you on Friday at 4:55?',
+        models: [
+          { name: 'Interrogation Lamp', desc: '11 a second, and whoever is in the light walks 40% slower.', cost: 60, set: { dot: 11, slow: { mult: 0.6, time: 0.3 } } },
+          { name: 'Studio Lamp', desc: '20 a second, up to six times as hot, half more against bosses.', cost: 105, set: { dot: 20, heat: 6, boss: 1.5 } },
+          { name: 'The Spotlight', desc: '46 a second, up to eight times as hot, double against bosses. Everyone in range is seen by every tower.', cost: 230, set: { dot: 46, heat: 8, ramp: 1.1, boss: 2, reveals: true, range: 4.4 } },
         ],
       },
       {
-        name: 'ARMS',
-        quote: 'Many hands, light work.',
-        tiers: [
-          { name: 'Extension Arm', desc: 'Reaches 20% further.', cost: 12, effect: { rangeMult: 1.2 } },
-          { name: 'Second Lamp', desc: 'Shines on two people.', cost: 34, effect: { targetsAdd: 1 } },
-          { name: 'Chandelier', desc: 'Shines on four people.', cost: 85, effect: { targetsAdd: 2, dotAdd: 0.6 } },
-          { name: 'Mirror Ball', desc: 'Shines on ten people, and reaches further again.', cost: 210, effect: { targetsAdd: 6, rangeMult: 1.15, dotAdd: 1 } },
-        ],
-      },
-      {
-        name: 'INTERROGATION',
-        quote: 'And who can confirm that?',
-        tiers: [
-          { name: 'Loose Hinge', desc: 'Keeps a third of its heat when it moves on.', cost: 14, effect: { heatKept: 0.34 } },
-          { name: 'Searchlight', desc: 'Sees who is behind a plant, and they stay visible. Keeps two thirds of its heat.', cost: 28, effect: { heatKept: 0.67, seesHidden: true, exposes: true } },
-          { name: 'Good Cop', desc: '+2 damage a second. Whoever is in the light walks at half speed, and bosses take double.', cost: 80, effect: { dotAdd: 2, slowOnHit: { mult: 0.5, time: 0.3 }, bossMult: 2 } },
-          { name: 'Bad Cop', desc: '+6 damage a second. Never cools down, and bosses take four times as much.', cost: 210, effect: { heatKept: 1, bossMult: 4, dotAdd: 6 } },
+        name: 'More light',
+        quote: 'Who needs a window?',
+        models: [
+          { name: 'Twin Lamp', desc: 'Shines on two people at once, 7 a second each.', cost: 55, set: { targets: 2, dot: 7 } },
+          { name: 'Four Arms', desc: 'Four people at once, 9 a second each.', cost: 100, set: { targets: 4, dot: 9 } },
+          { name: 'The Ceiling', desc: 'A whole office ceiling of lights: ten people at once, 15 a second each. Towers next to it reach a fifth further.', cost: 230, set: { targets: 10, dot: 15, range: 4.6, near: { sees: true, range: 1.2 } } },
         ],
       },
     ],
   },
-  tape: {
-    id: 'tape',
-    name: 'Tape Dispenser',
-    flavour: 'Where does this end?',
-    verb: 'Sticks a strip of tape across the walkway, to a place you choose. Whoever steps on it is stuck for a moment, and pulling loose hurts. The more often the walkway crosses the strip, the better.',
-    short: 'A sticky strip across the walkway. Pulling loose hurts.',
-    role: 'cord',
-    damageClass: 'physical',
+  cooler: {
+    id: 'cooler',
+    name: 'Water Cooler',
+    flavour: 'So, did you hear about Marketing?',
+    verb: 'Nobody walks past a water cooler. People stop for a chat until the bottle is empty, and then somebody has to put a new one on. Big shots drink faster. One each.',
+    short: 'People stop for a chat until it is empty.',
+    role: 'lure',
+    unlockLevel: 9,
+    special: true,
+    cost: 48,
+    base: { range: 2, water: 55, fill: 10 },
+    better: { name: 'Full Bottle', desc: 'Half again as much water.', cost: 38, set: { water: 85 } },
+    lines: [
+      {
+        name: 'Gossip',
+        quote: 'You did not hear this from me.',
+        models: [
+          { name: 'Office Gossip', desc: 'Whoever stands there talking takes half more damage.', cost: 70, set: { held: 1.5, water: 100 } },
+          { name: 'Did You Hear', desc: 'Double damage, and the talk itself takes 6 a second.', cost: 120, set: { held: 2, dot: 6, water: 125 } },
+          { name: 'The Scandal', desc: 'Everybody has to hear this: a wider circle, two and a half times the damage, and 22 a second.', cost: 235, set: { held: 2.5, dot: 22, water: 180, range: 2.5 } },
+        ],
+      },
+      {
+        name: 'Free drinks',
+        quote: 'It is somebody\'s birthday. Probably.',
+        models: [
+          { name: 'Two Taps', desc: 'A lot more water, and a new bottle after 8 seconds.', cost: 70, set: { water: 150, fill: 8 } },
+          { name: 'Lemonade', desc: 'Afterwards they walk 40% slower for 5 seconds. It sloshes.', cost: 115, set: { water: 220, slow: { mult: 0.6, time: 5 } } },
+          { name: 'The Punch Bowl', desc: 'Holds enough for the whole building, and after it people walk at a third of their speed.', cost: 235, set: { water: 450, fill: 6, range: 2.5, slow: { mult: 0.34, time: 6 } } },
+        ],
+      },
+    ],
+  },
+  calendar: {
+    id: 'calendar',
+    name: 'Calendar',
+    flavour: 'Can we do this next week?',
+    verb: 'Every 7 seconds it gives somebody close by another date. They turn round and walk back to the door. Nobody falls for it more than twice, and a boss only goes back three tiles.',
+    short: 'Sends people back to the door.',
+    role: 'recall',
     unlockLevel: 10,
-    base: { cost: 24, range: 4.5, damage: 4, stunOnHit: 0.4, rearm: 1.4, pastBox: true },
-    paths: [
+    cost: 30,
+    base: { range: 2.6, interval: 7, back: 3 },
+    better: { name: 'Fully Booked', desc: 'Another date every 5 seconds, and it reaches further.', cost: 28, set: { interval: 5, range: 2.9 } },
+    lines: [
       {
-        name: 'TAPE',
-        quote: 'This is going to sting.',
-        tiers: [
-          { name: 'Parcel Tape', desc: '+3 damage for pulling loose.', cost: 14, effect: { damageAdd: 3 } },
-          { name: 'Carpet Tape', desc: '+5 damage.', cost: 26, effect: { damageAdd: 5 } },
-          { name: 'Duct Tape', desc: '+13 damage, and bosses take double.', cost: 75, effect: { damageAdd: 13, bossMult: 2 } },
-          { name: 'Wax Strip', desc: '+48 damage, and bosses take three times as much.', cost: 200, effect: { damageAdd: 48, bossMult: 3 } },
+        name: 'Another time',
+        quote: 'Let me check. No.',
+        models: [
+          { name: 'Next Week', desc: 'Two people at a time, and they come back 25% slower.', cost: 60, set: { targets: 2, nap: { mult: 0.75, time: 14 } } },
+          { name: 'Next Quarter', desc: 'Three people at a time, every 4 seconds.', cost: 105, set: { targets: 3, interval: 4, back: 5 } },
+          { name: 'Next Year', desc: 'Five people every 3.5 seconds, and on the way they forget half of what they wanted.', cost: 220, set: { targets: 5, interval: 3.5, forget: 0.5, back: 8, range: 3.3 } },
         ],
       },
       {
-        name: 'ROLL',
-        quote: 'I had the end a second ago.',
-        tiers: [
-          { name: 'Full Roll', desc: 'The strip can be a tile and a half longer.', cost: 12, effect: { rangeAdd: 1.5 } },
-          { name: 'Fresh Strip', desc: 'It catches the same person again twice as soon.', cost: 24, effect: { rearmMult: 0.5 } },
-          { name: 'Double-Sided', desc: 'People stick to each other: everyone close to whoever is caught gets the same hit.', cost: 70, effect: { party: 1.3 } },
-          { name: 'Red Tape', desc: '+6 damage, and a strip runs to every other Tape Dispenser of yours within 8 tiles.', cost: 170, effect: { network: 8, damageAdd: 6 } },
-        ],
-      },
-      {
-        name: 'GLUE',
-        quote: 'Do not touch your face.',
-        tiers: [
-          { name: 'Fresh Glue', desc: 'They are stuck for 0.7 seconds.', cost: 14, effect: { stunOnHit: 0.7 } },
-          { name: 'Fingerprints', desc: 'Whoever was stuck stays visible to every tower.', cost: 18, effect: { exposes: true } },
-          { name: 'Fly Paper', desc: 'Stuck for 1.2 seconds, and half of it stays on their shoes: slower for 3 seconds.', cost: 65, effect: { stunOnHit: 1.2, slowOnHit: { mult: 0.55, time: 3 } } },
-          { name: 'Superglue', desc: 'Stuck for 2.2 seconds, and until they are loose they take double damage.', cost: 180, effect: { stunOnHit: 2.2, stunnedTakes: 2 } },
+        name: 'Meetings',
+        quote: 'This could have been an e-mail.',
+        models: [
+          { name: 'Stand-Up', desc: 'Every time, everyone else in range has a meeting: they stand still for 1.5 seconds.', cost: 60, set: { meet: 1.5 } },
+          { name: 'Weekly Meeting', desc: '2 seconds, and people in a meeting take 40% more damage.', cost: 100, set: { meet: 2, mark: { more: 0.4, time: 2.5 } } },
+          { name: 'The All-Hands', desc: 'A wide circle, 3 seconds, 80% more damage.', cost: 220, set: { meet: 3, mark: { more: 0.8, time: 3.5 }, range: 3.8 } },
         ],
       },
     ],
@@ -918,68 +706,61 @@ export const TOWERS: Record<string, TowerDef> = {
     id: 'copier',
     name: 'Copier',
     flavour: 'PC LOAD LETTER.',
-    verb: 'Copies the tower it faces and does exactly what that one does, at 60% strength. Upgrade the original and the copy gets better too. It does not copy coffee, specials or another copier.',
+    verb: 'Copies the tower it faces and does exactly what that one does, at 60% strength. Order a better original and the copy gets better too. It does not copy coffee, specials or another copier.',
     short: 'Copies the tower next to it, at 60% strength.',
     role: 'copy',
     unlockLevel: 11,
-    base: { cost: 34, range: 1.5, share: 0.6 },
-    paths: [
+    cost: 34,
+    base: { range: 1.5, share: 0.6 },
+    better: { name: 'Fresh Toner', desc: 'Copies at 75% strength.', cost: 28, set: { share: 0.75 } },
+    lines: [
       {
-        name: 'TONER',
+        name: 'Enlarge',
         quote: 'It says cyan. It is black and white.',
-        tiers: [
-          { name: 'Fresh Toner', desc: 'Copies at 75% strength.', cost: 20, effect: { shareAdd: 0.15 } },
-          { name: 'Best Quality', desc: 'Copies at 95% strength.', cost: 40, effect: { shareAdd: 0.2 } },
-          { name: 'Enlarge', desc: 'Copies at 130% strength.', cost: 100, effect: { shareAdd: 0.35 } },
-          { name: 'Better Than the Original', desc: 'Copies at 220% strength.', cost: 260, effect: { shareAdd: 0.9 } },
+        models: [
+          { name: 'Colour Copies', desc: 'As good as the original.', cost: 70, set: { share: 1 } },
+          { name: 'Enlarger', desc: 'Copies at 150% strength.', cost: 115, set: { share: 1.5 } },
+          { name: 'Better Than the Original', desc: 'Copies at 270% strength.', cost: 235, set: { share: 2.7 } },
         ],
       },
       {
-        name: 'PAPER',
+        name: 'Print shop',
         quote: 'Tray 2 is empty. It is always tray 2.',
-        tiers: [
-          { name: 'Full Tray', desc: 'The copy works 15% faster than the original.', cost: 18, effect: { intervalMult: 0.87 } },
-          { name: 'A3 Paper', desc: 'The copy reaches 15% further than the original.', cost: 30, effect: { rangeMult: 1.15 } },
-          { name: 'Fast Draft', desc: 'The copy works half again as fast.', cost: 90, effect: { intervalMult: 0.7 } },
-          { name: 'Duplex Unit', desc: 'The copy works twice as fast again.', cost: 240, effect: { intervalMult: 0.5 } },
-        ],
-      },
-      {
-        name: 'MANUALS',
-        quote: 'Page 40 is missing.',
-        tiers: [
-          { name: 'Spare Parts List', desc: 'Upgrades for towers around it cost 10% less.', cost: 20, effect: { discount: 0.1 } },
-          { name: 'Enlarged Eye Chart', desc: 'The copy sees who is hiding behind a plant.', cost: 30, effect: { seesHidden: true } },
-          { name: 'User Manual', desc: 'Towers around it hit 20% harder, and their upgrades cost 20% less.', cost: 85, effect: { auraDamage: 1.2, discount: 0.2 } },
-          { name: 'The Engineer Stays', desc: 'Towers around it hit 45% harder, the original included.', cost: 210, effect: { auraDamage: 1.45 } },
+        models: [
+          { name: 'User Manuals', desc: 'Towers next to it hit 20% harder, and better models cost 10% less there.', cost: 70, set: { near: { damage: 1.2, discount: 0.1 } } },
+          { name: 'Print Shop', desc: 'Towers next to it hit 35% harder. Copies at 90%.', cost: 115, set: { share: 0.9, near: { damage: 1.35, discount: 0.15 } } },
+          { name: 'The Engineer Stays', desc: 'Towers next to it hit 70% harder and work 15% faster. Copies at 120%.', cost: 230, set: { share: 1.2, near: { damage: 1.7, speed: 0.85, discount: 0.2 } } },
         ],
       },
     ],
   },
 };
 
-/** Why a path cannot go up (or null if it can). Pure, so the UI and the server agree. */
-export function pathBlock(tiers: Tiers, path: number): string | null {
-  if (tiers[path] >= MAX_TIER) return 'This path is complete.';
-  const next = [...tiers] as Tiers;
-  next[path]++;
-  if (next.filter((t) => t > 0).length > 2) return 'Two paths are already in use on this tower.';
-  if (next.filter((t) => t > SECOND_PATH_MAX).length > 1) return `Only one path can go past tier ${SECOND_PATH_MAX}.`;
-  return null;
-}
-
-/** All upgrades bought so far, in path order, each tier once. */
-export function boughtEffects(def: TowerDef, tiers: Tiers): Effect[] {
-  const out: Effect[] = [];
-  def.paths.forEach((p, i) => {
-    for (let t = 0; t < tiers[i]; t++) out.push(p.tiers[t].effect);
-  });
+/** The models of a tower up to and including this one, in the order you order them. */
+export function models(def: TowerDef, lv: number, line: Line): ModelDef[] {
+  const out: ModelDef[] = [];
+  if (lv >= 2) out.push(def.better);
+  if (lv >= FORK && line) out.push(...def.lines[line - 1].models.slice(0, lv - 2));
   return out;
 }
 
+/** What you get when you order the next one. At the fork `line` says which. Null when there is nothing left. */
+export function nextModel(def: TowerDef, lv: number, line: Line): ModelDef | null {
+  if (lv >= TOP) return null;
+  if (lv === 1) return def.better;
+  return line ? def.lines[line - 1].models[lv - 2] : null;
+}
+
+/** What it is called now. */
+export function modelName(def: TowerDef, lv: number, line: Line): string {
+  return models(def, lv, line).at(-1)?.name ?? def.name;
+}
+
+/** `1`, `2`, `a3` … `b5`: how a model is called in the files, the saves and the reports. */
+export const modelKey = (lv: number, line: Line): string => (lv < FORK ? String(lv) : `${line === 2 ? 'b' : 'a'}${lv}`);
 
 /** Unlock order, which is also the order of the keys. */
 export const TOWER_ORDER: readonly string[] = [
-  'coffee', 'stapler', 'computer', 'speaker', 'cabinet', 'number', 'microwave', 'tacks',
-  'phone', 'fan', 'catapult', 'lamp', 'tape', 'copier', 'chair', 'cake',
+  'coffee', 'stapler', 'computer', 'headphones', 'stamp', 'notes', 'wetfloor', 'bin',
+  'shredder', 'phone', 'fan', 'lamp', 'calendar', 'copier', 'chair', 'cooler',
 ];

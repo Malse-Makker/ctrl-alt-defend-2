@@ -1,24 +1,23 @@
 // A day at the office from the player's side: pointing, building, upgrading, and everything the
 // interface shows. The rules are in src/sim, the picture is in view.ts.
 import type { Command } from '../sim/commands';
-import { DIRS, T, offCord } from '../sim/board';
-import { trackAt } from '../sim/path';
-import { CORD_R, DRAWER_R, WIND_R, drawers } from '../sim/systems/towers';
+import { DIRS, T } from '../sim/board';
+import { WIND_R } from '../sim/systems/towers';
 import { COLLEAGUES } from '../sim/data/colleagues';
-import { TARGET_HELP, TARGET_LABELS, TARGET_MODES, TOWERS, TOWER_ORDER, TRAP_TARGET_HELP, TRAP_TARGET_LABELS, TRAP_TARGET_MODES, pathBlock, type TargetMode } from '../sim/data/towers';
-import { BOX_COST, EARLY_PER_COFFEE, TICK_RATE } from '../sim/economy';
+import { TARGET_HELP, TARGET_LABELS, TARGET_MODES, TOWERS, TOWER_ORDER, TRAP_TARGET_HELP, TRAP_TARGET_LABELS, TRAP_TARGET_MODES, FORK, TOP, modelKey, modelName, models, nextModel, type Line, type TargetMode, type TowerDef } from '../sim/data/towers';
+import { BOX_COST, EARLY_PER_COFFEE, STAR_BONUS, TICK_RATE } from '../sim/economy';
 import type { Ev, Tower } from '../sim/state';
 import { bossOf } from '../sim/modes';
 import type { App } from '../app/app';
 import type { Room } from '../render/room';
 import { C } from '../render/fx';
-import { Hud, type HudView } from '../ui/hud';
+import { Hud, type HudView, type OrderPage } from '../ui/hud';
 import { Notes } from '../ui/notes';
 import { cls, h, text } from '../ui/dom';
 import type { Driver } from './driver';
 import { Reach } from './overlay';
-import { RoundView } from './view';
-import { HAZARD_LINE, QUIET, facts, traits } from './facts';
+import { HELP, RoundView } from './view';
+import { HAZARD_LINE, QUIET, facts, favour, traits } from './facts';
 import { Chore } from '../ui/chore';
 import { CrewPanel } from '../ui/crew';
 import { CALLS } from '../net/protocol';
@@ -26,6 +25,8 @@ import { PLAYER } from './colours';
 import type { HazardDef } from '../sim/data/level-types';
 
 export const HOTKEYS = '1234567890QWERYU';
+
+const pct = (v: number): string => `${Math.round(v * 100)}%`;
 
 export interface RoundHooks {
   /** The day is over and the dust has settled. */
@@ -55,7 +56,7 @@ export class Round {
   private askYes!: HTMLButtonElement;
   private picked: number | null = null;
   private hover: Tile | null = null;
-  /** Choosing where the tomatoes land. */
+  /** Choosing where the paper lands. */
   private aiming: number | null = null;
   private touch = false;
   private last = { x: 0, y: 0 };
@@ -111,7 +112,7 @@ export class Round {
     this.hud.setShop(
       TOWER_ORDER.map((id, i) => {
         const t = TOWERS[id];
-        return { id, name: t.name, short: t.short, price: t.base.cost, hotkey: HOTKEYS[i], special: t.special, lockedUntil: g.shop.includes(id) ? undefined : t.unlockLevel, image: app.towerPic(id) };
+        return { id, name: t.name, short: t.short, price: t.cost, hotkey: HOTKEYS[i], special: t.special, lockedUntil: g.shop.includes(id) ? undefined : t.unlockLevel, image: app.towerPic(id) };
       }),
     );
     this.ask = h(
@@ -430,7 +431,7 @@ export class Round {
     else if (k === 'F') this.faster();
     else if (k === 'M') this.app.toggleSound();
     else if (k === 'Delete' || k === 'Backspace') this.cad();
-    else if (this.picked !== null && 'ASD'.includes(k)) this.buy('ASD'.indexOf(k));
+    else if (this.picked !== null && 'AS'.includes(k)) this.buy(('AS'.indexOf(k) + 1) as Line);
     else if (this.picked !== null && k === 'X') this.sell();
     else if (this.picked !== null && k === 'T') this.aimMode(1);
     else {
@@ -523,12 +524,15 @@ export class Round {
     this.aside = id !== null;
   }
 
-  private buy(path: number): void {
+  /** Order the next model. The line only matters where there are two. */
+  private buy(line: Line): void {
     if (this.picked === null) return;
     const t = this.g.tower(this.picked);
-    if (!t) return;
+    if (!t || t.lv >= TOP) return;
+    // One page means one button: only the first letter does something.
+    if (t.lv !== FORK - 1) line = t.lv < FORK ? (line === 2 ? 1 : 0) : t.line;
     const at = this.app.stage.project(t.x, 1, t.y);
-    this.send({ c: 'upgrade', id: t.id, path }, at.x, at.y);
+    this.send({ c: 'upgrade', id: t.id, line }, at.x, at.y);
   }
 
   private sell(): void {
@@ -547,7 +551,7 @@ export class Round {
 
   private modes(t: Tower): readonly TargetMode[] | null {
     const r = this.g.role(t);
-    return r === 'trap' ? TRAP_TARGET_MODES : ['damage', 'beam', 'cake'].includes(r) ? TARGET_MODES : null;
+    return r === 'trap' ? TRAP_TARGET_MODES : ['shoot', 'beam', 'slam', 'shred', 'recall'].includes(r) && !this.g.stats(t).everyone ? TARGET_MODES : null;
   }
 
   private next(): void {
@@ -660,6 +664,13 @@ export class Round {
           if (this.crew && this.hand) this.look();
           if (this.picked === e.by) this.select(null);
           break;
+        case 'star': {
+          const t = g.tower(e.by);
+          if (!t) break;
+          const own = g.s.players < 2 || t.owner === this.me ? '' : ` of ${this.driver.crew?.info.players[t.owner]?.name ?? 'a colleague'}`;
+          this.notes.announce('Employee of the Month', `${modelName(TOWERS[t.k], t.lv, t.line)}${own}: ${pct(e.n * STAR_BONUS)} more damage from now on.`, { img: app.towerPic(t.k, modelKey(t.lv, t.line)), sec: 2.8 });
+          break;
+        }
         case 'gift':
           if (e.to === this.me) this.notes.announce(`${e.n} Coffee for you`, '', { sec: 1.6 });
           break;
@@ -716,7 +727,7 @@ export class Round {
       [this.touch ? 'Everybody wants something from you. Drag the Stapler onto the floor, next to the walkway.' : 'Everybody wants something from you. Take the Stapler and put it next to the walkway.', () => mine.length > 0, '[data-id="stapler"]'],
       ['A Coffee Machine pays for the rest. Put one anywhere you like, or save up for another Stapler.', () => g.s.towers.length > 1 || g.s.phase !== 'plan', '[data-id="coffee"]'],
       ['Ready? Clock in and the first people walk through the door.', () => g.s.phase !== 'plan', '.go'],
-      ['Tap a tower to upgrade it. One upgraded tower does more than two plain ones.', () => g.s.totals.upgrades > 0],
+      ['Tap a tower to order a better model. One good tower does more than two plain ones.', () => g.s.totals.upgrades > 0],
       ['Too many at once? Ctrl Alt Del freezes the whole floor and closes the worst one.', () => g.s.totals.cad > 0 || g.s.wave >= 7, '.cad'],
     ];
     while (this.coachStep < steps.length && steps[this.coachStep][1]()) this.coachStep++;
@@ -798,7 +809,7 @@ export class Round {
     this.marks = this.marks.filter((m) => m.t < 4.5);
     for (const w of this.wanted) {
       w.t += 1 / 60;
-      pup.add(`towers/${w.k}/000`, { x: w.tx + 0.5, y: board.tops[w.ty * board.w + w.tx] + 0.02, z: w.ty + 0.5, turn: 0, spin: 0, fade: 0.4 });
+      pup.add(`towers/${w.k}/1`, { x: w.tx + 0.5, y: board.tops[w.ty * board.w + w.tx] + 0.02, z: w.ty + 0.5, turn: 0, spin: 0, fade: 0.4 });
     }
     this.wanted = this.wanted.filter((w) => w.t < 2 && !g.towerAt(w.tx, w.ty));
     if (this.hand) {
@@ -816,15 +827,11 @@ export class Round {
       let turn = 0;
       fx.now('tile', x, top + 0.02, y, 1.04, good ? C.leaf : C.tomato, 0.95, { flat: true });
       const col = good ? C.cream : C.tomato;
-      if (def.role === 'chair' || def.role === 'fan' || def.role === 'drawer') {
+      if (def.role === 'chair' || def.role === 'fan') {
         reach.hide();
-        const way = this.plan(at, () => (def.role === 'fan' ? g.bestWind(at.tx, at.ty, st.range).dir : g.bestLane(at.tx, at.ty, st.range, def.role === 'drawer' ? DRAWER_R : undefined).dir));
-        this.lane(x, y, way, board.lane(at.tx, at.ty, way, st.range), col, def.role === 'fan' ? WIND_R : def.role === 'drawer' ? DRAWER_R : 0);
+        const way = this.plan(at, () => (def.role === 'fan' ? g.bestWind(at.tx, at.ty, st.range).dir : g.bestLane(at.tx, at.ty, st.range).dir));
+        this.lane(x, y, way, board.lane(at.tx, at.ty, way, st.range), col, def.role === 'fan' ? WIND_R : 0);
         turn = Math.atan2(DIRS[way][0], DIRS[way][1]);
-      } else if (def.role === 'cord') {
-        reach.hide();
-        const end = this.plan(at, () => g.bestCord(at.tx, at.ty, st.range).end);
-        this.cord(x, y, end.ax, end.ay, col);
       } else if (def.role === 'copy') {
         reach.hide();
         const way = g.neighbour(at.tx, at.ty);
@@ -836,8 +843,12 @@ export class Round {
         reach.show(board, at.tx, at.ty, st.range, { sight: g.aims(this.hand), c: col, blinds: g.blindsDown });
         if (def.role !== 'economy') this.covers(at, st.range, g.aims(this.hand), false);
       }
-      const turned = def.role === 'chair' || def.role === 'drawer';
-      pup.add(`towers/${this.hand}/000`, { x, y: top + 0.06 + 0.03 * Math.sin(this.time * 5), z: y, turn: turned ? turn : 0, aim: turned ? 0 : turn, spin: this.time, fade: 0.12, flash: good ? 0.08 : 0 });
+      // Who would help it, and whom would it help?
+      const seat = { x, y, tx: at.tx, ty: at.ty };
+      for (const n of g.neighbours({ id: 0, ...at })) this.view.cord(n.from, seat, HELP(n.near), n.from.id);
+      const { near } = def.base;
+      if (near) for (const o of g.s.towers) if (Math.max(Math.abs(o.tx - at.tx), Math.abs(o.ty - at.ty)) === 1) this.view.cord(seat, o, HELP(near), o.id);
+      pup.add(`towers/${this.hand}/1`, { x, y: top + 0.06 + 0.03 * Math.sin(this.time * 5), z: y, turn: 0, aim: turn, spin: this.time, fade: 0.12, flash: good ? 0.08 : 0 });
       if (this.touch && !this.drag) {
         const q = stage.project(x, 0, y + (stage.view === 'wide' ? 0.6 : 0));
         this.ask.style.left = `${Math.max(100, Math.min(innerWidth - 100, q.x))}px`;
@@ -853,11 +864,6 @@ export class Round {
       const t = g.tower(this.aiming);
       const at = this.hover;
       if (t && at && TOWERS[t.k].role === 'mortar') fx.now('ring', at.tx + 0.5, 0.03, at.ty + 0.5, g.stats(t).aoe * 2, C.tomato, 0.95, { flat: true });
-      else if (t && TOWERS[t.k].role === 'cord') {
-        const r = g.stats(t).range;
-        for (let i = 0; i < 36; i++) fx.line([0, 0.5, 1].flatMap((k) => [t.x + r * Math.cos(((i + k * 0.55) * Math.PI) / 18), 0.03, t.y + r * Math.sin(((i + k * 0.55) * Math.PI) / 18)]), 0.06, C.cream, 0.9, { flat: true });
-        if (at) this.cord(t.x, t.y, at.tx + 0.5, at.ty + 0.5, Math.hypot(at.tx + 0.5 - t.x, at.ty + 0.5 - t.y) <= r ? C.cream : C.tomato);
-      }
       return;
     }
     const id = this.picked ?? (this.hover ? (g.towerAt(this.hover.tx, this.hover.ty)?.id ?? null) : null);
@@ -869,15 +875,9 @@ export class Round {
     if (role === 'chair') {
       reach.hide();
       this.lane(t.x, t.y, t.dir, g.laneOf(t), C.cream);
-    } else if (role === 'drawer') {
-      reach.hide();
-      for (const dir of drawers(g.facing(t), st.sides)) this.lane(t.x, t.y, dir, g.laneOf(t, st.range, dir), C.cream, DRAWER_R);
     } else if (role === 'fan') {
       reach.hide();
-      for (const dir of st.allRound ? [0, 1, 2, 3] : [g.facing(t)]) this.lane(t.x, t.y, dir, g.laneOf(t, st.range, dir), C.cream, WIND_R);
-    } else if (role === 'cord') {
-      reach.hide();
-      for (const [x, y, ax, ay] of g.cords(t)) this.cord(x, y, ax, ay, C.cream);
+      for (const dir of st.around ? [0, 1, 2, 3] : [g.facing(t)]) this.lane(t.x, t.y, dir, g.laneOf(t, st.range, dir), C.cream, WIND_R);
     } else if (role === 'copy') reach.hide();
     else if (role === 'mortar') {
       reach.hide();
@@ -902,28 +902,6 @@ export class Round {
     }
     if (!wide) return;
     for (const w of [-wide, wide]) fx.line([x + dx * 0.4 - dy * w, 0.03, y + dy * 0.4 + dx * w, x + dx * len - dy * w, 0.03, y + dy * len + dx * w], 0.05, c, 0.8, { flat: true });
-  }
-
-  /** Where a strip runs, and every place somebody would step on it. */
-  private cord(x: number, y: number, ax: number, ay: number, c: (typeof C)[keyof typeof C]): void {
-    const { fx } = this.app;
-    const { board } = this.g;
-    const len = Math.hypot(ax - x, ay - y);
-    if (len < 0.3) return;
-    for (let k = 0.45; k < len; k += 0.28) fx.now('disc', x + ((ax - x) * k) / len, 0.05, y + ((ay - y) * k) / len, 0.13, c, 0.95, { flat: true });
-    fx.now('ring', ax, 0.05, ay, 0.62, c, 0.95, { flat: true });
-    const beat = 0.75 + 0.25 * Math.sin(this.time * 6);
-    const p = { x: 0, y: 0, dx: 0, dy: 0 };
-    for (const t of board.tracks.slice(0, board.routes)) {
-      let last = -9;
-      for (let d = 0; d <= t.len; d += 0.2) {
-        trackAt(t, d, p);
-        if (d - last < 1.6 || !this.g.onFloor(p) || offCord([x, y, ax, ay], p) > CORD_R * 0.6) continue;
-        last = d;
-        fx.now('bang', p.x, 0.5, p.y, 0.5 * beat, C.mustard, 1);
-        fx.now('ring', p.x, 0.04, p.y, 0.8 * beat, C.mustard, 0.9, { flat: true });
-      }
-    }
   }
 
   private copyOf(x: number, y: number, dir: number): void {
@@ -973,19 +951,19 @@ export class Round {
     const def = TOWERS[t.k];
     const role = g.role(t);
     const copied = g.original(t);
-    const costs = [0, 1, 2].map((p) => (pathBlock(t.tiers, p) ? null : g.upgradePrice(t, p)));
     const coffee = g.coffee(this.me);
     const mine = g.mayTouch(t, this.me);
-    const claim = g.claimValue(t);
-    const key = [t.id, copied?.id, copied?.tiers, t.tiers, t.mode, t.quiet, t.dir, mine, costs, costs.map((c) => c !== null && coffee >= c), claim > 0].join('|');
+    const lines: Line[] = t.lv >= TOP || !mine ? [] : t.lv === FORK - 1 ? [1, 2] : [t.line];
+    const costs = lines.map((l) => g.upgradePrice(t, l)!);
+    const near = g.neighbours(t);
     const st = g.stats(t);
+    const helps = st.near ? g.s.towers.filter((o) => o !== t && Math.max(Math.abs(o.tx - t.tx), Math.abs(o.ty - t.ty)) === 1).length : 0;
+    const key = [t.id, t.lv, t.line, t.stars, copied?.id, copied?.lv, copied?.line, t.mode, t.quiet, t.dir, mine, helps, near.map((n) => `${n.from.id}.${n.from.lv}`), costs, costs.map((c) => coffee >= c), lines.map((l) => g.modelWhy(t, l))].join('|');
     this.factsT -= dt;
     if (key === this.sheetKey) {
       if (this.factsT <= 0) {
         this.factsT = 0.25;
         hud.sheetFacts(facts(def, st, t, copied), g.sellValue(t));
-        const pot = document.querySelector('.sheet .pot .num');
-        if (pot) text(pot, claim);
       }
       return;
     }
@@ -993,29 +971,32 @@ export class Round {
     const modes = this.modes(t);
     const trap = role === 'trap';
     const tags = traits(copied ? TOWERS[copied.k] : def, st);
-    const turns = ({ chair: 'Turn the chair', fan: 'Turn the fan', drawer: 'Turn the cabinet', copy: 'Turn the copier' } as Partial<Record<string, string>>)[def.role];
-    const aims = ({ mortar: 'Choose where it lands', cord: 'Lay the tape' } as Partial<Record<string, string>>)[def.role];
+    const turns = ({ chair: 'Turn the chair', fan: 'Turn the fan', copy: 'Turn the copier' } as Partial<Record<string, string>>)[def.role];
     const extra = h(
       'div',
       { class: 'extra' },
       tags.length ? h('p', { class: 'tags' }, tags.join(' · ')) : null,
       t.quiet ? h('p', { class: 'quiet' }, QUIET[t.quiet]) : null,
+      t.stars ? h('p', { class: 'stars' }, `Employee of the Month${t.stars > 1 ? `, ${t.stars} times` : ''}: ${pct(t.stars * STAR_BONUS)} more damage.`) : null,
+      near.map((n) => h('p', { class: 'mode' }, `${modelName(TOWERS[n.from.k], n.from.lv, n.from.line)} next door: ${favour(n.near)}.`)),
+      st.near ? h('p', { class: 'mode' }, helps ? `Whoever stands next to it ${favour(st.near)}. ${helps === 1 ? 'One tower does.' : `${helps} towers do.`}` : `Put towers next to it: whoever stands there ${favour(st.near)}.`) : null,
       modes ? h('p', { class: 'mode' }, trap ? (TRAP_TARGET_HELP[t.mode] ?? '') : TARGET_HELP[t.mode]) : null,
-      st.bank ? h('button', { class: 'key petrol pot', type: 'button', 'data-k': 'pot', disabled: claim <= 0, onclick: () => this.send({ c: 'claim', id: t.id }) }, h('span', { class: 'cap' }, 'Empty the tin', h('span', { class: 'num' }, claim))) : null,
-      turns && !(role === 'fan' && st.allRound && !copied) && !(role === 'drawer' && st.sides === 4 && !copied) ? h('button', { class: 'key', type: 'button', 'data-k': 'turn', onclick: () => this.send({ c: 'turn', id: t.id, dir: (t.dir + 1) % 4 }) }, h('span', { class: 'cap' }, turns)) : null,
-      aims ? h('button', { class: 'key', type: 'button', 'data-k': 'aim', onclick: () => { this.aiming = t.id; this.notes.say(def.role === 'cord' ? 'Tap where the strip ends.' : 'Tap where it should land.', innerWidth / 2, innerHeight / 2, false); } }, h('span', { class: 'cap' }, aims)) : null,
+      turns && !(role === 'fan' && st.around && !copied) ? h('button', { class: 'key', type: 'button', 'data-k': 'turn', onclick: () => this.send({ c: 'turn', id: t.id, dir: (t.dir + 1) % 4 }) }, h('span', { class: 'cap' }, turns)) : null,
+      def.role === 'mortar' ? h('button', { class: 'key', type: 'button', 'data-k': 'aim', onclick: () => { this.aiming = t.id; this.notes.say('Tap where it should land.', innerWidth / 2, innerHeight / 2, false); } }, h('span', { class: 'cap' }, 'Choose where it lands')) : null,
     );
     const at = this.app.stage.project(t.x, 0.6, t.y);
     hud.showSheet({
-      def,
-      tiers: t.tiers,
-      image: this.app.towerPic(t.k, t.tiers) ?? '',
+      name: modelName(def, t.lv, t.line),
+      model: t.lv > 1 ? `${def.name}, model ${t.lv} of ${TOP}` : `Model 1 of ${TOP}`,
+      quote: t.line ? def.lines[t.line - 1].quote : def.flavour,
+      image: this.app.towerPic(t.k, modelKey(t.lv, t.line)) ?? '',
       facts: facts(def, st, t, copied),
-      costs: costs.map((c) => (mine ? c : null)),
+      pages: lines.map((l, i) => this.page(t, def, l, costs[i])),
+      end: t.lv >= TOP ? 'The last page of the catalogue. There is no better one.' : undefined,
       coffee,
       sell: g.sellValue(t),
       target: modes && mine ? { label: (trap ? TRAP_TARGET_LABELS[t.mode] : null) ?? TARGET_LABELS[t.mode], prev: () => this.aimMode(-1), next: () => this.aimMode(1) } : null,
-      buy: (p) => this.buy(p),
+      buy: (l) => this.buy(l),
       sellIt: () => this.sell(),
       close: () => this.select(null),
       extra: extra.childElementCount ? extra : null,
@@ -1025,6 +1006,30 @@ export class Round {
       this.aside = false;
       this.makeRoom(at.x, at.y);
     }
+  }
+
+  /** One page of the catalogue: the next model, and a look at what it leads to. */
+  private page(t: Tower, def: TowerDef, line: Line, cost: number): OrderPage {
+    const pic = (lv: number, l: Line): string => this.app.towerPic(def.id, modelKey(lv, l)) ?? '';
+    const lv = t.lv + 1;
+    const m = nextModel(def, t.lv, line)!;
+    const fork = lv === FORK;
+    const later =
+      lv < FORK
+        ? { title: 'After that you choose:', list: ([1, 2] as const).map((l) => ({ name: def.lines[l - 1].name, image: pic(FORK, l) })) }
+        : { list: models(def, TOP, line).slice(lv - 1).map((x, i) => ({ name: x.name, image: pic(lv + 1 + i, line) })) };
+    return {
+      line,
+      head: fork ? def.lines[line - 1] : undefined,
+      name: m.name,
+      desc: m.desc,
+      image: pic(lv, line),
+      cost,
+      why: this.g.modelWhy(t, line),
+      hotkey: line === 2 && fork ? 'S' : 'A',
+      later,
+      note: lv === TOP ? 'You can have one of these.' : undefined,
+    };
   }
 
   /** On a phone the sheet covers half the floor: slide the floor until the tower is in the other half. */

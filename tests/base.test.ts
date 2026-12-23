@@ -2,8 +2,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { makeTrack, trackAt } from '../src/sim/path';
 import { LEVELS, READY } from '../src/sim/data/levels';
-import { TOWERS, TOWER_ORDER, pathBlock, type Tiers } from '../src/sim/data/towers';
-import { shown } from '../src/render/puppets';
+import { TOWERS, TOWER_ORDER } from '../src/sim/data/towers';
 import { Pack } from '../src/render/pack';
 
 const pack = (n: string): Pack => {
@@ -51,27 +50,35 @@ describe('floors', () => {
 });
 
 describe('towers', () => {
-  it('follow the 4-2-0 rule', () => {
-    expect(pathBlock([4, 2, 0], 2)).not.toBeNull();
-    expect(pathBlock([2, 2, 0], 0)).toBeNull();
-    expect(pathBlock([3, 2, 0], 1)).not.toBeNull();
-  });
+  const MODELS = ['1', '2', 'a3', 'a4', 'a5', 'b3', 'b4', 'b5'];
   it('are all on a key', () => {
     expect([...TOWER_ORDER].sort()).toEqual(Object.keys(TOWERS).sort());
   });
-  it('look different after every upgrade', () => {
+  it('have a model of their own for every page of the catalogue', () => {
     const p = pack('towers');
-    for (const [name, m] of p.meshes) {
-      if (name.endsWith('.glass')) continue;
+    for (const k of TOWER_ORDER) {
       const seen = new Map<string, string>();
-      for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) for (let c = 0; c <= 4; c++) {
-        const t: Tiers = [a, b, c];
-        if (t.filter((x) => x > 0).length > 2 || t.filter((x) => x > 2).length > 1) continue;
-        const k = m.parts.filter((q) => shown(q.show, t)).map((q) => q.name + q.show).join('|') + (Math.max(...t) >= 3 ? `#${t.indexOf(Math.max(...t))}${Math.max(...t)}` : '');
-        expect(seen.get(k), `${name} ${t} looks like ${seen.get(k)}`).toBeUndefined();
-        seen.set(k, String(t));
+      for (const m of MODELS) {
+        const mesh = p.meshes.get(`${k}.${m}`);
+        expect(mesh, `${k} ${m}`).toBeDefined();
+        const print = `${mesh!.v},${mesh!.i},${mesh!.lo},${mesh!.span}`;
+        expect(seen.get(print), `${k} ${m} looks like ${seen.get(print)}`).toBeUndefined();
+        seen.set(print, m);
       }
-      expect(seen.size).toBe(49);
+    }
+  });
+  it('fit on their tile and get taller, never smaller than the first one', () => {
+    const p = pack('towers');
+    for (const k of TOWER_ORDER) {
+      const high = (m: string): number => p.meshes.get(`${k}.${m}`)!.lo[1] + p.meshes.get(`${k}.${m}`)!.span[1];
+      for (const m of MODELS) {
+        const { lo, span } = p.meshes.get(`${k}.${m}`)!;
+        for (const c of [0, 2]) {
+          expect(lo[c], `${k} ${m} sticks out`).toBeGreaterThan(-0.85);
+          expect(lo[c] + span[c], `${k} ${m} sticks out`).toBeLessThan(0.85);
+        }
+        expect(high(m), `${k} ${m}`).toBeGreaterThan(high('1') * 0.7);
+      }
     }
   });
 });

@@ -3,14 +3,13 @@
 import { DIRS, T, inLane } from './board';
 import { COLLEAGUES, weight } from './data/colleagues';
 import type { LevelDef } from './data/level-types';
-import { TOWERS, pathBlock, type TowerDef } from './data/towers';
+import { FORK, TOP, TOWERS, modelKey, nextModel, type Line, type TowerDef } from './data/towers';
 import { DT, TICK_RATE } from './economy';
 import { Game, type Options } from './game';
 import type { State, Tower } from './state';
 import { CHAIR_R, canCopy, computeStats, needsSight, type Stats } from './stats';
 import { trackAt } from './path';
 import { answerPhone, hazardOpen, solve, takePizza } from './systems/hazards';
-import { DRAWER_R, drawers } from './systems/towers';
 
 export interface Bot {
   name: string;
@@ -53,7 +52,7 @@ export function spotsFor(g: Game, k: string, range = TOWERS[k].base.range): Spot
         if (g.tileWhy(k, tx, ty) || g.towerAt(tx, ty)) continue;
         const dir = g.neighbour(tx, ty);
         const o = dir < 0 ? undefined : g.towerAt(tx + DIRS[dir][0], ty + DIRS[dir][1]);
-        if (!o || o.k === 'speaker') continue;
+        if (!o) continue;
         const st = g.stats(o);
         out.push({ tx, ty, cover: o.spent * Math.min(1, g.board.cover(tx, ty, st.range, { sight: g.aims(o.k, o), anywhere: st.global }).tiles / 4) });
       }
@@ -66,13 +65,9 @@ export function spotsFor(g: Game, k: string, range = TOWERS[k].base.range): Spot
       const reach = def.base.global ? 99 : range * (g.isDark(tx, ty) ? 0.6 : 1) * (g.board.has(tx, ty, T.raised) ? 1.25 : 1);
       const c = g.board.cover(tx, ty, reach, { sight, anywhere: def.base.global });
       let less = 1;
-      if (def.role === 'drawer' || def.role === 'chair') {
-        const n = laneTiles(g, tx, ty, reach, 1, def.role === 'chair' ? CHAIR_R : DRAWER_R);
+      if (def.role === 'chair') {
+        const n = laneTiles(g, tx, ty, reach, CHAIR_R);
         if (n > 0) out.push({ tx, ty, cover: n, per: c.per });
-        continue;
-      }
-      if (def.role === 'cord') {
-        if (c.tiles > 0) out.push({ tx, ty, cover: g.bestCord(tx, ty, reach).trips * 2.2, per: c.per });
         continue;
       }
       if (def.role === 'fan') {
@@ -115,6 +110,8 @@ interface Need {
   boss: number;
   /** HP of a typical colleague: light hits on heavy people are fine, heavy hits on light ones are waste. */
   hp: number;
+  /** Damage a second from all the other towers in one place, more or less: what holding somebody up is worth. */
+  team: number;
 }
 
 function ahead(g: Game): Need {
@@ -141,96 +138,114 @@ function ahead(g: Game): Need {
     peakBox = Math.max(peakBox, (box - before.box) / Math.max(1, hp - before.hp));
     peakHidden = Math.max(peakHidden, (hidden - before.hidden) / Math.max(1, hp - before.hp));
   }
-  if (!hp) return { crowd: 1, box: 0, hidden: 0, boss: 0, hp: 8 };
-  return { crowd: Math.min(5, 0.9 + (n / Math.max(1, time)) * 0.9), box: Math.max(box / hp, peakBox * 0.7), hidden: Math.max(hidden / hp, peakHidden * 0.8), boss: boss / hp, hp: hp / n };
+  const team = 1.5 + g.s.towers.reduce((sum, t) => sum + (TOWERS[t.k].role === 'economy' ? 0 : t.spent), 0) * 0.07;
+  if (!hp) return { crowd: 1, box: 0, hidden: 0, boss: 0, hp: 8, team };
+  return { crowd: Math.min(5, 0.9 + (n / Math.max(1, time)) * 0.9), box: Math.max(box / hp, peakBox * 0.7), hidden: Math.max(hidden / hp, peakHidden * 0.8), boss: boss / hp, hp: hp / n, team };
 }
 
-/** Tiles of walkway in front of its drawers, or under the wheels. */
-function laneTiles(g: Game, tx: number, ty: number, range: number, sides: Stats['sides'], wide = DRAWER_R): number {
+/** Tiles of walkway under the wheels. */
+function laneTiles(g: Game, tx: number, ty: number, range: number, wide: number): number {
   const { dir } = g.bestLane(tx, ty, range, wide);
-  const lanes = drawers(dir, sides).map((d) => [d, g.board.lane(tx, ty, d, range)] as const);
+  const len = g.board.lane(tx, ty, dir, range);
   const p = { x: 0, y: 0, dx: 0, dy: 0 };
   let n = 0;
-  for (const t of g.board.tracks.slice(0, g.board.routes)) for (let d = 0; d <= t.len; d += 0.25) if (lanes.some(([way, len]) => inLane(tx + 0.5, ty + 0.5, way, len, trackAt(t, d, p), wide))) n += 0.25;
+  for (const t of g.board.tracks.slice(0, g.board.routes)) for (let d = 0; d <= t.len; d += 0.25) if (inLane(tx + 0.5, ty + 0.5, dir, len, trackAt(t, d, p), wide)) n += 0.25;
   return n;
 }
 
-const EYES = new Set(['zone', 'trap', 'mortar', 'chair', 'drawer', 'cake', 'cord', 'fan']);
+/** Towers that hit whoever is there, seen or not. */
+const EYES = new Set(['pulse', 'slam', 'trap', 'mortar', 'shred', 'chair', 'fan', 'recall', 'lure']);
+/** Of those, the ones that stand next to the walkway: one per stretch is enough. */
+const WATCH = new Set(['pulse', 'slam', 'trap', 'shred', 'beam']);
 
 /** `blind`: nothing nearby shows the hidden ones yet, so a tower that does is worth a lot more here. */
 function worth(def: TowerDef, s: Stats, cover: number, need: Need, blind = false): number {
-  const crowd = need.crowd;
-  let perHit = 0;
-  const spill = Math.min(1, need.hp / Math.max(0.5, s.damage));
-  const dmg = s.damage * (0.35 + 0.65 * spill) * (1 + (s.bossMult - 1) * need.boss);
-  let hits = 1;
-  // Somebody who stands still in front of it is easy work for all the others.
-  const held = (time: number): number => time * 2.4 * (1 + (s.stunnedTakes - 1) * 0.8);
+  const { crowd, team } = need;
+  const fits = (d: number): number => d * (0.35 + 0.65 * Math.min(1, need.hp / Math.max(0.5, d)));
+  const dmg = fits(s.damage) * (1 + (s.boss - 1) * need.boss);
+  // Everybody within reach, and how many of them get something every second.
+  const here = Math.max(1, crowd * s.range * 0.45);
+  const near = 1 + (crowd - 1) * s.aoe * 0.8;
+  let dps = 0;
+  let touch = 0;
+  let help = 0;
   switch (def.role) {
-    case 'damage': {
-      hits = Math.min(s.targets, crowd * 1.3);
-      hits += Math.min(s.splash, (crowd - 1) * 0.6);
-      if (s.aoe > 0) hits += (crowd - 1) * s.aoe * 0.8;
-      hits += Math.min(s.bounce, Math.ceil(crowd)) * 0.7;
-      if (s.everyone) hits = crowd * s.range * 0.75;
-      perHit = (dmg * hits) / s.interval;
-      if (s.global) perHit += (held(s.stunOnHit) * Math.min(s.targets, crowd)) / s.interval / 2;
+    case 'shoot': {
+      let hits = Math.min(s.targets, s.global ? crowd * 2 : here);
+      hits += Math.min(s.pierce, (crowd - 1) * 0.6) + Math.min(s.hops, Math.ceil(crowd)) * 0.7;
+      if (s.everyone) hits = here;
+      touch = hits / s.interval;
+      dps = dmg * touch;
       break;
     }
-    case 'zone':
-      perHit = s.dot * crowd * (s.clothes ? 1.35 : 1);
-      if (s.pop) perHit += (Math.min(need.hp, s.pop.damage) * (0.35 + 0.65 * Math.min(1, need.hp / s.pop.damage)) * crowd + held(s.pop.stun ?? 0)) / s.pop.every;
+    case 'pulse':
+      touch = here / s.interval;
+      dps = dmg * touch;
+      break;
+    case 'slam':
+      touch = (near * Math.min(s.spots, 1 + crowd * 0.8)) / s.interval;
+      dps = dmg * touch * (s.finish ? 1.2 : 1);
       break;
     case 'trap':
-      perHit = (dmg * s.pierce * s.piles * 0.55) / s.interval;
+      touch = (Math.min(s.steps, crowd * 2.5) * 0.5 * s.puddles * near) / s.interval;
+      dps = dmg * touch;
       cover = Math.min(cover, 3);
       break;
-    case 'drawer':
-      perHit = (dmg * crowd * 1.4) / s.interval + (s.knockback * 1.6) / s.interval;
+    case 'mortar':
+      touch = (near * s.spots * 0.6) / s.interval;
+      dps = dmg * touch;
+      if (s.litter) {
+        dps += s.litter.dps * near;
+        help += (1 / s.litter.mult - 1) * 0.5;
+      }
+      cover = 4;
       break;
-    case 'cake': {
-      // Everybody in one place, for as long as there is cake.
-      const time = Math.min(s.cakeTime, s.slices / (crowd * 3)) * (s.double ? 2 : 1);
-      perHit = (time * (4 + s.candles) * crowd * (1 + (s.stunnedTakes - 1) * 0.6) + Math.min(need.hp, s.bang) * crowd * 1.5) / (s.interval + time);
+    case 'shred':
+      dps = s.dot * Math.min(s.targets, here) * (1 + need.box * (s.boxes - 1));
+      if (s.burst) dps += (fits(s.burst.damage) * (crowd - 0.5) * Math.min(1, dps / need.hp)) / 1.5;
+      help = (1 / s.drag - 1) * 0.8;
+      break;
+    case 'chair':
+      dps = (dmg * Math.min(s.bumps, crowd * 3 * (s.wide > 0.6 ? 1.3 : 1)) * (s.both ? 1.6 : 1)) / (s.interval + 9 / s.roll);
+      cover = 4;
+      break;
+    case 'fan':
+      dps = s.dot * crowd * 2 * (s.around ? 1.6 : 1);
+      help = (1 / s.headwind - 1) * 0.35 + (s.gust ? (s.gust.tiles / s.gust.every) * 0.8 : 0) + (s.mark?.more ?? 0);
+      break;
+    case 'beam':
+      dps = s.dot * Math.min(s.targets, here) * (1 + Math.min(s.heat - 1, s.ramp * 3) * (0.5 + need.boss)) * (1 + (s.boss - 1) * need.boss);
+      if (s.slow) help = (1 / s.slow.mult - 1) * Math.min(1, s.targets / here);
+      break;
+    case 'recall':
+      // Whoever goes back to the door passes everything again.
+      help = Math.min(1.6, (s.targets * 5) / s.interval / crowd) * (1 + s.forget) + (s.meet / s.interval) * (1.5 + (s.mark?.more ?? 0));
+      cover = 4;
+      break;
+    case 'lure': {
+      const time = s.water / (crowd * 3);
+      const share = time / (time + s.fill);
+      help = share * (1.3 * s.held + (s.slow ? (1 / s.slow.mult - 1) * 0.6 : 0));
+      dps = s.dot * share * crowd;
       cover = 4;
       break;
     }
-    case 'chair':
-      perHit = (dmg * Math.min(s.bumps, crowd * 3 * (s.wide > 0.6 ? 1.4 : 1)) * (s.rollBack ? 1.5 : 1)) / (s.interval + 1.5);
-      cover = 4;
-      break;
-    case 'mortar':
-      perHit = (dmg * crowd * s.aoe * 1.3 * (s.double ? 2 : 1)) / s.interval + (s.crater ? s.crater.dps * crowd * 0.6 : 0);
-      cover = 4;
-      break;
-    case 'pulse':
-      perHit = (held(s.stun) * 1.25 + s.vulnerable * 3 + s.knockback * 2) / s.interval;
-      if (s.worm) perHit += Math.min(need.hp, s.worm.dps * s.worm.time) * crowd * 0.25;
-      break;
-    case 'queue':
-      // One hit each, but they stand still for it.
-      perHit = (dmg * Math.min(s.targets, crowd * 1.5)) / s.interval + s.seats * 0.5 * s.stunnedTakes + s.knockback * 0.5;
-      perHit *= 1 - need.boss;
-      cover = Math.min(cover, 3);
-      break;
-    case 'cord':
-      perHit = (dmg * crowd * (s.party ? 1.5 : 1) * (s.rearm < 1 ? 1.2 : 1)) / 1.6 + held(s.stunOnHit) * 0.6;
-      break;
-    case 'fan':
-      perHit = (1 - s.headwind) * 4 + s.dot * crowd * 1.3 + s.vulnerable * 1.5 + (s.gust ? (s.gust.tiles * 3) / s.gust.every : 0);
-      break;
-    case 'beam':
-      perHit = s.dot * Math.min(s.targets, crowd * 1.2) * (1 + (Math.min(s.heatMax - 1, s.ramp * 3) * (0.5 + s.heatKept * 0.5 + need.boss)) ) * (1 + (s.bossMult - 1) * need.boss) + (s.slowOnHit ? 2 : 0);
-      break;
     default:
       return 0;
   }
-  // Holding people up is worth something too.
-  if (s.stunOnHit > 0 && !s.global) perHit *= 1 + Math.min(0.6, s.stunOnHit);
-  let v = perHit * cover;
+  // Holding people up, slowing them down and pointing them out helps everybody else.
+  if (touch) {
+    const share = (time: number): number => Math.min(1, (touch * time) / here);
+    if (s.hold) help += share(s.hold) * (1.2 + (s.held - 1));
+    if (s.slow) help += share(s.slow.time) * (1 / s.slow.mult - 1) * 0.6;
+    if (s.mark) help += share(s.mark.time) * s.mark.more;
+    if (s.push) help += share(s.push) * 0.8;
+  }
+  let v = (dps + help * team) * cover;
   // The more of what is coming only opens to box breakers or eyes that see everything, the more those count.
-  const eyes = s.seesHidden || EYES.has(def.role);
-  v *= 1 - need.box * (s.breaksBoxes || s.pastBox ? -1.2 : 0.75);
+  const eyes = s.sees || EYES.has(def.role);
+  const open = s.breaks || s.past || def.role === 'recall' || def.role === 'lure';
+  v *= 1 - need.box * (open ? -1.2 : 0.75);
   v *= 1 - need.hidden * (eyes ? (blind ? -9 : -1.5) : 0.7);
   return v;
 }
@@ -297,8 +312,8 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
           let list = spots.get(k);
           if (!list) spots.set(k, (list = spotsFor(g, k)));
           // One pair of eyes per stretch of walkway.
-          const eyes = def.role === 'zone' || def.role === 'trap';
-          const dark = (x: number, y: number): boolean => !mine.some((t) => ['zone', 'trap'].includes(TOWERS[t.k].role) && Math.hypot(t.tx - x, t.ty - y) < 5);
+          const eyes = WATCH.has(def.role);
+          const dark = (x: number, y: number): boolean => !mine.some((t) => WATCH.has(TOWERS[t.k].role) && Math.hypot(t.tx - x, t.ty - y) < 5);
           if (g.level.allDoors) list = [...list].sort((a, b) => useful(b) - useful(a));
           const s = list.find((c) => {
             if (eyes && need.hidden > 0.1 && !dark(c.tx, c.ty) && list!.some((o) => o.cover > c.cover * 0.6 && dark(o.tx, o.ty))) return false;
@@ -313,35 +328,32 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
             plans.push({ cost, gain: worth(TOWERS[o.k], g.stats(o), cover(g, o, coverOf), need) * 0.55, buy: () => g.place(k, s.tx, s.ty).ok });
             continue;
           }
-          plans.push({ cost, gain: worth(def, computeStats(def, [0, 0, 0]), useful(s), need, eyes && dark(s.tx, s.ty)) * (def.base.global ? 0.4 : 1) * (same ? 0.9 : 1.15), buy: () => g.place(k, s.tx, s.ty).ok });
+          plans.push({ cost, gain: worth(def, computeStats(def), useful(s), need, eyes && dark(s.tx, s.ty)) * (def.base.global ? 0.4 : 1) * (same ? 0.9 : 1.15), buy: () => g.place(k, s.tx, s.ty).ok });
         }
         for (const t of mine) {
           const def = TOWERS[t.k];
           if (def.role === 'economy') {
-            const p = t.tiers[0] < 2 ? 0 : -1;
-            if (p < 0 || wavesLeft < 10 || fighting < 4) continue;
-            plans.push({ cost: g.upgradePrice(t, p)!, gain: 4 * wavesLeft * 0.1, buy: () => g.upgrade(t.id, p).ok });
+            if (t.lv >= 3 || wavesLeft < 10 || fighting < 4 || !g.canUpgrade(t, 1).cost) continue;
+            plans.push({ cost: g.upgradePrice(t, 1)!, gain: 4 * wavesLeft * 0.1, buy: () => g.upgrade(t.id, 1).ok });
             continue;
           }
           if (def.role === 'copy') {
             const o = g.original(t);
             const base = o ? worth(TOWERS[o.k], g.stats(o), cover(g, o, coverOf), need) : 0;
-            const step = t.tiers[0] < 4 ? 0 : -1;
-            if (base && step === 0) plans.push({ cost: g.upgradePrice(t, 0)!, gain: base * [0.15, 0.2, 0.35, 0.9][t.tiers[0]], buy: () => g.upgrade(t.id, 0).ok });
+            if (base && !g.modelWhy(t, 1)) plans.push({ cost: g.upgradePrice(t, 1)!, gain: base * [0, 0.15, 0.25, 0.5, 1.2][t.lv], buy: () => g.upgrade(t.id, 1).ok });
             continue;
           }
+          const own = computeStats(def, t.lv, t.line);
           const now = worth(def, g.stats(t), cover(g, t, coverOf), need) * (def.base.global ? 0.4 : 1);
-          for (let p = 0; p < 3; p++) {
-            // Look a tier ahead, so a dull first step to a great third one still counts.
+          for (const line of t.line ? [t.line] : ([1, 2] as Line[])) {
+            // Look a model ahead, so a dull first step to a great next one still counts.
             let cost = 0;
-            const tiers = [...t.tiers] as Tower['tiers'];
-            for (let step = 0; step < 2; step++) {
-              if (pathBlock(tiers, p)) break;
-              tiers[p]++;
-              cost += Math.round(def.paths[p].tiers[tiers[p] - 1].cost * g.s.costMult);
-              const st = computeStats(def, tiers);
-              const gain = worth(def, st, cover(g, t, coverOf) * Math.min(1.3, st.range / Math.max(0.1, computeStats(def, t.tiers).range)), need) * (def.base.global ? 0.4 : 1) - now;
-              if (gain > 0) plans.push({ cost, gain, buy: () => g.upgrade(t.id, p).ok });
+            for (let lv = t.lv; lv < Math.min(TOP, t.lv + 2); lv++) {
+              if (lv === TOP - 1 && g.modelWhy({ ...t, lv, line, id: t.id }, line)) break;
+              cost += Math.round(nextModel(def, lv, lv < FORK - 1 ? 0 : line)!.cost * g.s.costMult);
+              const st = computeStats(def, lv + 1, lv + 1 < FORK ? 0 : line);
+              const gain = worth(def, st, cover(g, t, coverOf) * Math.min(1.3, st.range / Math.max(0.1, own.range)), need) * (def.base.global ? 0.4 : 1) - now;
+              if (gain > 0) plans.push({ cost, gain, buy: () => g.upgrade(t.id, line).ok });
             }
           }
         }
@@ -358,10 +370,10 @@ export function thinker(o: { name: string; machines: number; saves: boolean }): 
 function coverPer(g: Game, t: Tower, memo: Map<string, number[]>): number[] {
   const def = TOWERS[t.k];
   const s = g.stats(t);
-  const key = `${t.k},${t.tx},${t.ty},${Math.round(s.range * 10)},${s.sides},${g.s.cleared.length}`;
+  const key = `${t.k},${t.tx},${t.ty},${Math.round(s.range * 10)},${g.s.cleared.length}`;
   let c = memo.get(key);
-  if (c === undefined && (def.role === 'cord' || def.role === 'fan' || def.role === 'drawer')) {
-    const n = def.role === 'drawer' ? laneTiles(g, t.tx, t.ty, s.range, s.sides) : def.role === 'cord' ? g.bestCord(t.tx, t.ty, s.range).trips * 2.2 : Math.max(0, g.bestWind(t.tx, t.ty, s.range).tiles) * (s.allRound ? 1.8 : 1);
+  if (c === undefined && (def.role === 'fan' || def.role === 'chair')) {
+    const n = def.role === 'chair' ? laneTiles(g, t.tx, t.ty, s.range, s.wide) : Math.max(0, g.bestWind(t.tx, t.ty, s.range).tiles) * (s.around ? 1.8 : 1);
     memo.set(key, (c = g.board.tracks.map((_, i) => (i ? 0 : n))));
   }
   if (c === undefined) memo.set(key, (c = g.board.cover(t.tx, t.ty, s.range, { sight: needsSight(def), anywhere: s.global }).per));
@@ -408,7 +420,7 @@ export const beginner: Bot = {
       return;
     }
     const t = g.s.towers[turn % Math.max(1, g.s.towers.length)];
-    for (let p = 0; t && p < 3; p++) if (g.upgrade(t.id, (turn + p) % 3).ok) return;
+    if (t) g.upgrade(t.id, t.line || ((1 + (t.id % 2)) as Line));
   },
 };
 
@@ -451,7 +463,7 @@ function report(bot: string, g: Game): BotResult {
   const t = s.totals;
   const count = new Map<string, number>();
   for (const w of s.towers) {
-    const key = `${w.k}${w.tiers.some((n) => n) ? ` ${w.tiers.join('')}` : ''}`;
+    const key = `${w.k}${w.lv > 1 ? ` ${modelKey(w.lv, w.line)}` : ''}`;
     count.set(key, (count.get(key) ?? 0) + 1);
   }
   return {
@@ -462,7 +474,7 @@ function report(bot: string, g: Game): BotResult {
     wave: s.wave,
     firstLeak: t.firstLeak,
     seconds: Math.round(s.tick * DT),
-    earned: Math.round(t.fromKills + t.fromSalary + t.fromMachines + t.fromPots + t.fromBonus),
+    earned: Math.round(t.fromKills + t.fromSalary + t.fromMachines + t.fromBonus),
     left: Math.round(s.wallets[0]),
     lost: t.lost,
     build: [...count].map(([k, n]) => (n > 1 ? `${n}x ${k}` : k)).join(', '),

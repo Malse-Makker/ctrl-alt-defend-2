@@ -5,7 +5,7 @@ export interface Part {
   name: string;
   pivot: [number, number, number];
   anim: number;
-  /** When this piece is there: a condition on upgrade tiers, or '' for always. */
+  /** When this piece is there: a condition on what somebody carries, or '' for always. */
   show: string;
 }
 
@@ -91,7 +91,7 @@ export class Pack {
    * A mesh as geometry. `keep` picks the parts, `paint` recolours tinted vertices (1 trim, 2 hull),
    * `pivots` adds what the puppet shader needs to move the parts.
    */
-  geometry(name: string, opt: { keep?: (p: Part) => boolean; paint?: (tint: number) => [number, number, number] | null; pivots?: boolean; into?: THREE.BufferGeometry } = {}): THREE.BufferGeometry | null {
+  geometry(name: string, opt: { keep?: (p: Part) => boolean; pivots?: boolean; into?: THREE.BufferGeometry } = {}): THREE.BufferGeometry | null {
     const m = this.meshes.get(name);
     if (!m) return null;
     const g = opt.into ?? new THREE.BufferGeometry();
@@ -109,18 +109,8 @@ export class Pack {
       for (let i = 0; i < idx.length; i++) if (map[idx[i]] >= 0) ni.push(map[idx[i]]);
       bytes = nb;
       idx = n > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
-    } else if (opt.paint) {
-      bytes = bytes.slice();
     }
     const n = bytes.length / m.stride;
-    if (opt.paint) {
-      for (let v = 0; v < n; v++) {
-        const o = v * m.stride;
-        const t = bytes[o + 11];
-        const c = t ? opt.paint(t) : null;
-        if (c) for (let k = 0; k < 3; k++) bytes[o + 12 + k] = c[k];
-      }
-    }
     const i16 = new THREE.InterleavedBuffer(new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2), m.stride / 2);
     const i8 = new THREE.InterleavedBuffer(new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), m.stride);
     const u8 = new THREE.InterleavedBuffer(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), m.stride);

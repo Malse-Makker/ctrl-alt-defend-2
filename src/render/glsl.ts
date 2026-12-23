@@ -214,6 +214,8 @@ void puppet(inout vec3 p, inout vec3 n){
     else if(an==38){ p.xz+=normalize(pv.xz)*iB.z; }
     else if(an==39){ vec2 d=normalize(pv.xz); p.xz+=d*iB.z*clamp(dot(p.xz,d)*3.4,0.0,1.0); }
     else if(an==35){ float a=iB.z*1.45; q=rx(q,a); n=rx(n,a); p=q+pv; }
+    else if(an==40){ p.y+=pv.y*k*(2.0-k); }
+    else if(an==41){ p.xz-=vec2(sin(iB.x),cos(iB.x))*iB.z; }
     if(an==16||an==17||an==35||an==36||(an>=24&&an<=28)){ p=ry(p,iB.x); n=ry(n,iB.x); }
   }
   float sq=iA.w;

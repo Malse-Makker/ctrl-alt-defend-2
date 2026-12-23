@@ -20,11 +20,13 @@ export const COPY_FEE_MAX = 1;
 export const DAMP_FROM = 5;
 export const DAMP_STEP = 0.04;
 export const DAMP_FLOOR = 0.4;
-/** Tips and franchises together never pay more than this on top. */
-
 /** Closer than this to the middle of the walkway you cannot build. */
 export const WALK_CLEAR = 0.75;
 export const BOX_COST = 40;
+
+/** Employee of the Month: every so many waves, and how much harder that tower works for every star. */
+export const STAR_EVERY = 5;
+export const STAR_BONUS = 0.1;
 
 /** Ctrl+Alt+Del: seconds before the keys work again, how long everything hangs, what bosses lose. */
 export const CAD_COOLDOWN = 80;
@@ -48,12 +50,7 @@ export function salary(waveDone: number): number {
 }
 
 export function placePrice(def: TowerDef, copies: number, mult = 1): number {
-  return Math.round(def.base.cost * mult * (1 + Math.min(copies * COPY_FEE, COPY_FEE_MAX)));
-}
-
-/** Price of a tier. `tier` counts from 1: the one you are about to buy. */
-export function tierPrice(def: TowerDef, path: number, tier: number, mult = 1): number {
-  return Math.round(def.paths[path].tiers[tier - 1].cost * mult);
+  return Math.round(def.cost * mult * (1 + Math.min(copies * COPY_FEE, COPY_FEE_MAX)));
 }
 
 export function sellPrice(spent: number, share = SELL_SHARE): number {

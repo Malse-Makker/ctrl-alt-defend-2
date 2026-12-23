@@ -2,7 +2,7 @@
 import './hud.css';
 import { calm, cls, fill, h, text } from './dom';
 import { ICON } from './icons';
-import { MAX_TIER, pathBlock, type Tiers, type TowerDef } from '../sim/data/towers';
+import type { Line } from '../sim/data/towers';
 
 export interface ShopKey {
   id: string;
@@ -49,16 +49,36 @@ export interface HudApi {
   sound(): boolean;
 }
 
+/** One order page of the catalogue: the next model, and what comes after it. */
+export interface OrderPage {
+  line: Line;
+  /** At the fork: the name of the line, and what is printed under it. */
+  head?: { name: string; quote: string };
+  name: string;
+  desc: string;
+  image: string;
+  cost: number;
+  /** Why it cannot be ordered. Too little Coffee is not a reason: that only takes time. */
+  why: string | null;
+  hotkey: string;
+  later: { title?: string; list: { name: string; image: string }[] };
+  note?: string;
+}
+
 export interface TowerSheet {
-  def: TowerDef;
-  tiers: Tiers;
+  name: string;
+  quote: string;
+  /** "Model 3 of 5" */
+  model: string;
   image: string;
   facts: [string, string][];
-  costs: (number | null)[];
+  pages: OrderPage[];
+  /** When there is nothing left to order. */
+  end?: string;
   coffee: number;
   sell: number;
   target: { label: string; prev(): void; next(): void } | null;
-  buy(path: number): void;
+  buy(line: Line): void;
   sellIt(): void;
   close(): void;
   extra?: HTMLElement | null;
@@ -326,33 +346,27 @@ export class Hud {
     this.sheet = null;
     if (!s) return;
     const x = h('button', { class: 'x', 'data-k': 'x', type: 'button', 'aria-label': 'Close', html: ICON.close, onclick: () => s.close() });
-    const paths = s.def.paths.map((p, i) => {
-      const t = s.tiers[i];
-      const block = pathBlock(s.tiers, i);
-      const next = t < MAX_TIER ? p.tiers[t] : null;
-      const cost = s.costs[i];
-      const reach = (() => {
-        const probe = [...s.tiers] as Tiers;
-        while (!pathBlock(probe, i)) probe[i]++;
-        return probe[i];
-      })();
-      return h(
-        'section',
-        { class: `path p${i}` },
-        h('div', { class: 'pips', 'aria-label': `Tier ${t} of 4` }, [0, 1, 2, 3].map((k) => h('i', { class: k < t ? 'on' : k >= reach ? 'shut' : '' }))),
-        block || !next ? h('div', {}, h('h3', {}, t ? p.tiers[t - 1].name : p.tiers[0].name), h('p', {}, t ? p.tiers[t - 1].desc : 'Two other paths are in use.')) : h('div', {}, h('h3', {}, next.name), h('p', {}, next.desc)),
-        block || cost === null
-          ? h('div', { class: 'done' }, t >= MAX_TIER ? 'Complete' : t ? 'As far as it goes' : 'Closed')
-          : h('button', { class: 'key buy', type: 'button', 'data-k': `p${i}`, disabled: s.coffee < cost, 'aria-label': `Buy ${next!.name} for ${cost} Coffee`, onclick: () => s.buy(i) }, h('span', { class: 'cap' }, cost, h('span', { html: ICON.cup, style: 'display:contents' }))),
+    const order = (p: OrderPage): HTMLElement =>
+      h(
+        'article',
+        { class: 'order' },
+        p.head ? h('h3', { class: 'line' }, p.head.name) : null,
+        p.head ? h('p', { class: 'said' }, p.head.quote) : null,
+        h('img', { class: 'next', src: p.image, alt: '' }),
+        h('div', { class: 'what' }, h('h4', {}, p.name), h('p', {}, p.desc), p.note ? h('p', { class: 'once' }, p.note) : null),
+        p.why
+          ? h('p', { class: 'why' }, p.why)
+          : h('button', { class: 'key petrol buy', type: 'button', 'data-k': `b${p.line}`, disabled: s.coffee < p.cost, 'aria-label': `Order ${p.name} for ${p.cost} Coffee`, onclick: () => s.buy(p.line) }, h('span', { class: 'cap' }, h('span', { class: 'hk' }, p.hotkey), p.cost, h('span', { html: ICON.cup, style: 'display:contents' }))),
+        p.later.list.length ? h('div', { class: 'after' }, p.later.title ? h('p', {}, p.later.title) : null, p.later.list.map((m) => h('figure', {}, h('img', { src: m.image, alt: '' }), h('figcaption', {}, m.name)))) : null,
       );
-    });
     this.sheet = h(
       'aside',
-      { class: `sheet ${s.left ? 'left' : ''} ${had ? '' : 'in'}`, 'aria-label': s.def.name },
-      h('header', {}, h('img', { src: s.image, alt: '' }), h('div', {}, h('h2', {}, s.def.name), h('p', { class: 'fl' }, s.def.flavour)), x),
+      { class: `sheet ${s.left ? 'left' : ''} ${had ? '' : 'in'}`, 'aria-label': s.name },
+      h('header', {}, h('img', { src: s.image, alt: '' }), h('div', {}, h('h2', {}, s.name), h('p', { class: 'nth' }, s.model), h('p', { class: 'fl' }, s.quote)), x),
       h('div', { class: 'facts' }, s.facts.map(([a, b]) => h('span', {}, a, h('b', {}, b)))),
       s.extra ?? null,
-      paths,
+      s.pages.length ? h('div', { class: s.pages.length > 1 ? 'orders both' : 'orders' }, s.pages.map(order)) : null,
+      s.end ? h('p', { class: 'last' }, s.end) : null,
       h(
         'footer',
         {},

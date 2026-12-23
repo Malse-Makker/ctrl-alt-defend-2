@@ -1,14 +1,14 @@
 // Everything a player can do, as plain data. One player alone and a team on the server go through
 // the same function, so they are held to the same rules.
-import { TARGET_MODES, type TargetMode } from './data/towers';
+import { TARGET_MODES, type Line, type TargetMode } from './data/towers';
 import type { Game } from './game';
 import type { Check } from './state';
 import { answerPhone, solve, takePizza } from './systems/hazards';
 
 export type Command =
   | { c: 'place'; k: string; tx: number; ty: number }
-  | { c: 'upgrade'; id: number; path: number }
-  | { c: 'sell' | 'claim'; id: number }
+  | { c: 'upgrade'; id: number; line: Line }
+  | { c: 'sell'; id: number }
   | { c: 'mode'; id: number; mode: TargetMode }
   | { c: 'turn'; id: number; dir: number }
   | { c: 'aim'; id: number; tx: number; ty: number }
@@ -30,9 +30,8 @@ export function parseCommand(raw: unknown): Command | null {
     case 'place':
       return typeof o.k === 'string' && o.k.length < 24 && tile ? { c, k: o.k, tx, ty } : null;
     case 'upgrade':
-      return tower && int(o.path, 0, 2) ? { c, id, path: o.path } : null;
+      return tower && int(o.line, 0, 2) ? { c, id, line: o.line as Line } : null;
     case 'sell':
-    case 'claim':
       return tower ? { c, id } : null;
     case 'mode':
       return tower && TARGET_MODES.includes(o.mode as TargetMode) ? { c, id, mode: o.mode as TargetMode } : null;
@@ -61,11 +60,9 @@ export function apply(g: Game, player: number, m: Command): Check & { id?: numbe
     case 'place':
       return g.place(m.k, m.tx, m.ty, player);
     case 'upgrade':
-      return g.upgrade(m.id, m.path, player);
+      return g.upgrade(m.id, m.line, player);
     case 'sell':
       return g.sell(m.id, player);
-    case 'claim':
-      return g.claim(m.id, player);
     case 'mode':
       return g.aimMode(m.id, m.mode, player);
     case 'turn':

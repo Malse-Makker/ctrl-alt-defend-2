@@ -1,7 +1,7 @@
 """The upper floors: the lift that never stops, the mail room, the waiting room, the restaurant that turns."""
 import math
 from kit import Model
-from towers import cup
+from parts import cup
 from props import prop, rnd, leaf
 from props2 import bottle, plate, shell_chair
 

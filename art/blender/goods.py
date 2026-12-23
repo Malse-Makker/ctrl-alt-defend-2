@@ -1,7 +1,7 @@
 """What the machine by the lift sells for Recognition. They stand on y=0 and look at +z."""
 import math
 from kit import Model
-from towers import envelope
+from parts import envelope
 
 GOODS = {}
 

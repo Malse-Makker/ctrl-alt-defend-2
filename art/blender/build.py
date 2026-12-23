@@ -31,7 +31,7 @@ def _run(k):
 def puppets(name, table, reach, detail=1.0):
     kit.Model.detail = detail
     p = Pack()
-    # Every model on its own processor core: sixteen towers in the time of the slowest two or three.
+    # Every model on its own processor core: all the towers in a minute.
     global _job
     _job = lambda k: (lambda m: (k, m, ambient(m, rays=40, reach=reach)))(table[k]())
     with multiprocessing.get_context('fork').Pool(min(8, len(table))) as pool:
@@ -87,8 +87,8 @@ if __name__ == '__main__':
             from people import PEOPLE
             puppets('people', PEOPLE, 0.35, 0.66)
         elif a == 'towers':
-            from towers import TOWERS
-            puppets('towers', TOWERS, 0.4, 0.8)
+            from towers import catalogue
+            puppets('towers', catalogue(), 0.4, 0.8)
         elif a == 'movers':
             from props import MOVERS
             puppets('movers', MOVERS, 0.5, 0.8)

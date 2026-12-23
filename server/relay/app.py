@@ -190,7 +190,7 @@ def clean_round(d):
         "peakOnFloor": _int(d, "peakOnFloor", 0, 10**5),
         "cad": _int({"cad": d.get("cad", 0)}, "cad", 0, 10**4),
     }
-    for key in ("kills", "leaks", "leakFocus", "built", "pathTiers", "speedUse"):
+    for key in ("kills", "leaks", "leakFocus", "built", "models", "speedUse"):
         r[key] = _counts(d, key)
     coffee = d.get("coffee", {})
     if not isinstance(coffee, dict):
@@ -203,14 +203,14 @@ def clean_round(d):
     for t in towers:
         if not isinstance(t, dict):
             raise Invalid("tower must be an object")
-        tiers = t.get("tiers")
-        if (not isinstance(tiers, list) or len(tiers) != 3
-                or any(isinstance(x, bool) or not isinstance(x, int) or x < 0 or x > 4 for x in tiers)
-                or sum(1 for x in tiers if x > 0) > 2 or sum(1 for x in tiers if x > 2) > 1):
-            raise Invalid("tower tiers must follow the 4-2-0 rule")
+        model, line = _int(t, "model", 1, 5), _int(t, "line", 0, 2)
+        if (model < 3) != (line == 0):
+            raise Invalid("a line belongs to model 3 and up")
         clean_towers.append({
             "type": _str(t, "type", 24, lambda v: v.isalnum()),
-            "tiers": tiers,
+            "model": model,
+            "line": line,
+            "stars": _int(t, "stars", 0, 1000),
             "owner": _int(t, "owner", 0, 7),
             "damage": _int(t, "damage", 0, 10**9),
             "kills": _int(t, "kills", 0, 10**7),
@@ -246,7 +246,7 @@ def summary_text(r, fun, comment, name):
     if r["towers"]:
         built = defaultdict(int)
         for t in r["towers"]:
-            built[f"{t['type']} {'-'.join(str(x) for x in t['tiers'])}"] += 1
+            built[f"{t['type']} {'ab'[t['line'] - 1] if t['line'] else ''}{t['model']}"] += 1
         lines.append("Towers: " + ", ".join(f"{k} x{n}" for k, n in sorted(built.items())))
     if comment:
         lines.append("> " + neutralise(comment).replace("\n", "\n> "))

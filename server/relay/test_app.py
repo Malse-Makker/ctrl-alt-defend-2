@@ -26,12 +26,12 @@ def sample_round(**over):
         "leakFocus": {},
         "built": {"computer": 7},
         "upgrades": 14,
-        "pathTiers": {"computer_0": 3, "computer_1": 2},
+        "models": {"computer_0": 3, "computer_1": 2},
         "sold": 0,
         "earlyCalls": 2,
         "firstLeakWave": 0,
         "peakOnFloor": 30,
-        "towers": [{"type": "computer", "tiers": [3, 2, 0], "owner": 0, "damage": 900, "kills": 80, "invested": 120}],
+        "towers": [{"type": "computer", "model": 4, "line": 2, "stars": 1, "owner": 0, "damage": 900, "kills": 80, "invested": 120}],
         "speedUse": {"1x": 120.5, "2x": 30},
     }
     r.update(over)
@@ -76,8 +76,8 @@ def test_round_is_stored(relay):
         {"stars": 4},
         {"level": "1"},
         {"kills": {"<script>": 1}},
-        {"towers": [{"type": "computer", "tiers": [4, 4, 0], "owner": 0, "damage": 1, "kills": 0, "invested": 1}]},
-        {"towers": [{"type": "computer", "tiers": [1, 1, 1], "owner": 0, "damage": 1, "kills": 0, "invested": 1}]},
+        {"towers": [{"type": "computer", "model": 6, "line": 1, "stars": 0, "owner": 0, "damage": 1, "kills": 0, "invested": 1}]},
+        {"towers": [{"type": "computer", "model": 2, "line": 1, "stars": 0, "owner": 0, "damage": 1, "kills": 0, "invested": 1}]},
     ],
 )
 def test_round_rejects_bad_fields(relay, bad):
@@ -95,7 +95,7 @@ def test_feedback_is_stored_and_forwarded_without_pings(relay):
     assert payload["allowed_mentions"] == {"parse": []}
     assert "@everyone" not in payload["content"]
     assert "8/10" in payload["content"]
-    assert "computer 3-2-0" in payload["content"]
+    assert "computer b4" in payload["content"]
     with mod.app.app_context():
         row = mod.db().execute("SELECT * FROM feedback").fetchone()
         assert row["fun"] == 8 and row["forwarded"] == 1 and row["name"] == "Tester"

@@ -5,7 +5,6 @@ import { Puppets } from '../render/puppets';
 import { Room } from '../render/room';
 import { Stage } from '../render/stage';
 import type { LevelDef } from '../sim/data/level-types';
-import type { Tiers } from '../sim/data/towers';
 import { Sound } from '../audio/sound';
 import { h } from '../ui/dom';
 import { Doors } from '../ui/doors';
@@ -118,11 +117,12 @@ export class App {
 
   // ---------------------------------------------------------------- pictures and sound
 
-  towerPic(k: string, tiers: Tiers = [0, 0, 0]): string | undefined {
-    if (!this.pup.has(`towers/${k}`)) return undefined;
-    // The top tiers stand taller than a plain one.
-    const big = Math.max(...tiers) >= 3 ? 1 : 0;
-    return this.shots.take({ kind: `towers/${k}/${tiers.join('')}`, size: 176, tall: 1.14 + big * 0.34, mid: 0.43 + big * 0.14 });
+  /** A picture of one model of a tower: `1`, `2`, `a3` … `b5`. */
+  towerPic(k: string, model = '1'): string | undefined {
+    if (!this.pup.has(`towers/${k}/${model}`)) return undefined;
+    // The better ones stand taller. Everything has to fit, with the same air around it.
+    const high = this.pup.height(`towers/${k}/${model}`);
+    return this.shots.take({ kind: `towers/${k}/${model}`, size: 176, tall: Math.max(1.12, high * 0.88 + 0.5), mid: high * 0.44 });
   }
 
   /** Something out of the vending machine. */

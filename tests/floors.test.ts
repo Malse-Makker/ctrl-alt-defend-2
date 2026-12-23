@@ -121,14 +121,12 @@ describe('the belt that goes round', () => {
   it('carries towers from tile to tile without a jump, and back to where they began', () => {
     const g = game({ carousels: [{ x: 4, y: 0, w: 4, h: 3, every: 2 }] });
     const t = g.tower(build(g, 'stapler', 4, 0))!;
-    const line = g.tower(build(g, 'tape', 5, 2))!;
     let { x, y } = t;
     for (let i = 0; i < 30 * 20; i++) {
       g.step();
       expect(Math.hypot(t.x - x, t.y - y)).toBeLessThan(0.03);
       expect(Math.hypot(t.x - t.tx - 0.5, t.y - t.ty - 0.5)).toBeLessThan(0.51);
       ({ x, y } = t);
-      expect(Math.hypot(line.ax - line.x, line.ay - line.y)).toBeLessThan(g.stats(line).range + 0.6);
       if (i === 30 * 4) expect([t.tx, t.ty]).toEqual([6, 0]);
     }
     expect([t.tx, t.ty]).toEqual([4, 0]);

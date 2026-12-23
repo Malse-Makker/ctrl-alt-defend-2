@@ -6,7 +6,7 @@ TALL lists what blocks sight; the simulation has the same list (src/sim/data/pro
 import math
 import random
 from kit import Model, mix, T, R
-from towers import screen, keys, cup
+from parts import screen, keys, cup
 
 PROPS = {}
 

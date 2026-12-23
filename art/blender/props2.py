@@ -2,7 +2,7 @@
 import math
 import random
 from kit import mix
-from towers import screen, keys, cup
+from parts import screen, keys, cup
 from props import PROPS, prop, rnd, leaf, pot, monitor, chair, desk_top, papers, books
 
 

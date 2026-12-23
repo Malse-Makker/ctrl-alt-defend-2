@@ -81,12 +81,12 @@ export interface RoomLook {
  * What is special about a piece of floor.
  * nobuild: nothing goes here. bay, desk: a place you may build where the level says `onlyIn`.
  * raised: towers reach further. cold: towers are slow. badwifi: DIGITAL towers are slow.
- * digital, physical, tacks: only those towers. lit: a lamp, on a floor that is dark.
+ * digital, physical, wet: only those towers (wet: the Wet Floor Sign). lit: a lamp, on a floor that is dark.
  * boxes: moving boxes you can pay to clear. blinds: glass that closes. mirror: glass you can only
  * see through from the west. closed: a room towers do not reach into or out of. motion: a lamp that
  * only burns while somebody walks under it.
  */
-export type ZoneKind = 'nobuild' | 'bay' | 'desk' | 'raised' | 'cold' | 'badwifi' | 'digital' | 'physical' | 'tacks' | 'lit' | 'boxes' | 'blinds' | 'mirror' | 'closed' | 'motion';
+export type ZoneKind = 'nobuild' | 'bay' | 'desk' | 'raised' | 'cold' | 'badwifi' | 'digital' | 'physical' | 'wet' | 'lit' | 'boxes' | 'blinds' | 'mirror' | 'closed' | 'motion';
 
 /** Something that happens on a floor now and then. Times in seconds. */
 export type HazardDef =

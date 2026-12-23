@@ -103,30 +103,23 @@ class Batch {
   }
 }
 
-/** `a>=3`, `b==4`, `max<3`: is this piece on the tower with these tiers? */
-export function shown(show: string, t: readonly number[]): boolean {
-  if (!show) return true;
-  const v: Record<string, number> = { a: t[0], b: t[1], c: t[2], max: Math.max(t[0], t[1], t[2]), sum: t[0] + t[1] + t[2] };
+/** `a==1&b==0`: does somebody carry this piece while they look like `100`? */
+function shown(show: string, look: readonly number[]): boolean {
   return show.split('&').every((e) => {
-    const m = /^\s*(a|b|c|max|sum)\s*(>=|<=|==|!=|<|>)\s*(\d)\s*$/.exec(e);
+    const m = /^\s*([abc])\s*(==|!=|>=|<)\s*(\d)\s*$/.exec(e);
     if (!m) throw new Error(`bad show: ${show}`);
-    const x = v[m[1]];
+    const x = look['abc'.indexOf(m[1])];
     const y = Number(m[3]);
-    return m[2] === '>=' ? x >= y : m[2] === '<=' ? x <= y : m[2] === '==' ? x === y : m[2] === '!=' ? x !== y : m[2] === '<' ? x < y : x > y;
+    return m[2] === '==' ? x === y : m[2] === '!=' ? x !== y : m[2] === '>=' ? x >= y : x < y;
   });
 }
 
-/** Path colours, everywhere the same: on the keys, on the tower, in the upgrade panel. */
-export const PATH_COLOR: readonly [number, number, number][] = [
-  [212, 74, 44],
-  [22, 118, 122],
-  [226, 160, 46],
-];
-const PATH_HULL: readonly [number, number, number][] = [
-  [176, 48, 30],
-  [14, 82, 88],
-  [190, 126, 28],
-];
+/** People have one model with pieces that come and go; everything else has a model for every version. */
+const named = (kind: string): { set: 'people'; name: string; look: number[] | null } => {
+  const [set, name, v] = kind.split('/');
+  const parts = set === 'people' && !!v;
+  return { set: set as 'people', name: v && !parts ? `${name}.${v}` : name, look: parts ? [...v].map(Number) : null };
+};
 
 export class Puppets {
   readonly group = new THREE.Group();
@@ -149,20 +142,24 @@ export class Puppets {
   }
 
   has(kind: string): boolean {
-    const [set, name] = kind.split('/');
-    return this.packs[set as 'people'].meshes.has(name);
+    const { set, name } = named(kind);
+    return this.packs[set].meshes.has(name);
+  }
+
+  /** From the floor to the tip, in tiles. */
+  height(kind: string): number {
+    const { set, name } = named(kind);
+    const m = this.packs[set].meshes.get(name);
+    return m ? m.lo[1] + m.span[1] : 0;
   }
 
   private make(kind: string): Batch[] {
-    const [set, name, tiers] = kind.split('/');
-    const pack = this.packs[set as 'people'];
+    const { set, name, look } = named(kind);
+    const pack = this.packs[set];
+    const keep = look ? (p: Part): boolean => !p.show || shown(p.show, look) : undefined;
     const out: Batch[] = [];
-    const t = tiers ? [...tiers].map(Number) : [0, 0, 0];
-    const top = t.indexOf(Math.max(...t));
-    const keep = (p: Part): boolean => shown(p.show, t);
-    const paint = tiers && t[top] >= 3 ? (k: number): [number, number, number] | null => (k === 1 ? PATH_COLOR[top] : t[top] >= 4 ? PATH_HULL[top] : null) : undefined;
     for (const n of [name, `${name}.glass`]) {
-      const g = pack.geometry(n, { keep, paint, pivots: true });
+      const g = pack.geometry(n, { keep, pivots: true });
       if (!g || !g.index?.count) continue;
       const b = new Batch(this.stage, g, n.endsWith('.glass'));
       this.group.add(b.mesh);
@@ -177,7 +174,7 @@ export class Puppets {
     for (const l of this.batches.values()) for (const b of l) b.n = 0;
   }
 
-  /** `people/intern`, `towers/coffee/310`, `movers/gate`. */
+  /** `people/intern`, `towers/coffee/a3`, `movers/gate`. */
   add(kind: string, p: Pose): void {
     let l = this.batches.get(kind);
     if (!l) this.batches.set(kind, (l = this.make(kind)));

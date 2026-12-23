@@ -18,7 +18,7 @@ export const T = {
   badwifi: 128,
   digital: 256,
   physical: 512,
-  tacks: 1024,
+  wet: 1024,
   lit: 2048,
   boxes: 4096,
   blinds: 8192,

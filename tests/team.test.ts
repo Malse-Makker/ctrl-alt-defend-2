@@ -94,12 +94,12 @@ function day(level: number, seconds: number, o: { shared?: boolean; late?: numbe
   const late = o.late ?? 2;
   const order = (): void => {
     const think = new Game(LEVELS[level], {}, copy(r.game!.s));
-    const had = new Map(think.s.towers.map((t) => [t.id, [...t.tiers]]));
+    const had = new Map(think.s.towers.map((t) => [t.id, t.lv]));
     bot.act(think, false);
     for (const t of think.s.towers) {
       const old = had.get(t.id);
       if (!old) r.command(0, { c: 'place', k: t.k, tx: t.tx, ty: t.ty });
-      else t.tiers.forEach((n, p) => { for (let k = old[p]; k < n; k++) r.command(0, { c: 'upgrade', id: t.id, path: p }); });
+      else for (let k = old; k < t.lv; k++) r.command(0, { c: 'upgrade', id: t.id, line: t.line });
     }
   };
   order();

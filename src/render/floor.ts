@@ -155,7 +155,7 @@ function marks(c: CanvasRenderingContext2D, L: LevelDef, px: number): void {
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(String(bay + L.id * 10), x + w / 2, y + h - px * 0.42);
-    } else if (z.kind === 'tacks') {
+    } else if (z.kind === 'wet') {
       c.save();
       c.beginPath();
       c.rect(x, y, w, h);

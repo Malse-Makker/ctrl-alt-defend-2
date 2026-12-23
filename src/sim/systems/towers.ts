@@ -1,29 +1,29 @@
-// Towers: finding somebody, hitting them, and everything that lies on or flies over the floor.
-import { DIRS, inLane, offCord } from '../board';
+// Towers: finding somebody, sending them away, and everything that lies on or flies over the floor.
+import { DIRS, inLane } from '../board';
 import { COLLEAGUES, killPay } from '../data/colleagues';
 import type { TargetMode, TowerRole } from '../data/towers';
 import { DT, damping } from '../economy';
 import type { Game } from '../game';
 import { hyp } from '../math';
 import { trackAt } from '../path';
-import type { Cake, Ev, Foe, Tower } from '../state';
+import type { Ev, Foe, Tower } from '../state';
 import type { Stats } from '../stats';
 import { bossPhase, collapse } from './bosses';
 import { pushBack, slow, spawnFoe, stun } from './foes';
 
-/** Tiles a second for something that flies, and extra colleagues hit right next to the target. */
+/** Tiles a second for something that flies, and how close behind somebody you have to walk to get it too. */
 export const FLY = 16;
-export const SPLASH_R = 0.8;
-export const PILE_R = 0.42;
-const PILES_MAX = 24;
-/** Seconds a colleague stays an easier target after a pulse. */
-const VUL_AFTER = 1.5;
-/** How strongly a smell lingers in somebody's clothes, next to standing in it. */
-const CLOTHES = 0.6;
-/** Half the width of what a drawer hits. */
-export const DRAWER_R = 0.9;
+export const BEHIND_R = 0.9;
+export const PUDDLE_R = 0.42;
+const PUDDLES_MAX = 24;
 export const LOB_TIME = 0.7;
-const LOB_SECOND = 0.35;
+const LOB_NEXT = 0.12;
+/** Nobody accepts another date more often than this. */
+export const DATES_MAX = 2;
+/** How far into the floor somebody has to be before it is worth sending them back. */
+const BACK_MIN = 3;
+/** Water a boss drinks in a second. Anybody else: one for every point of Focus they would cost you. */
+const BOSS_THIRST = 9;
 /** A tower that has had nobody to aim at for this long tells you why. */
 const IDLE_AFTER = 2;
 
@@ -33,8 +33,6 @@ interface Hit {
   by?: Tower;
   /** What a box does about it: nothing, or it gets smashed. By default it stops everything. */
   box?: 'past' | 'breaks';
-  /** False for damage that trickles: it gets no extra from the radio. */
-  hit?: boolean;
 }
 
 /** The one place where anybody loses HP, so no shield or cover can be skipped by accident. */
@@ -42,12 +40,12 @@ export function damage(g: Game, f: Foe, amount: number, o: Hit): { dealt: number
   if (f.gone) return { dealt: 0, blocked: false };
   const def = COLLEAGUES[f.k];
   if (g.cover && !def.boss) amount *= g.cover.taken;
-  if (o.hit !== false && f.vulT > 0) amount += f.vul;
+  if (f.vulT > 0) amount *= 1 + f.vul;
   if (def.takes && o.by) amount *= def.takes[g.sort(o.by) ?? 'physical'] ?? 1;
   if (f.stunT > 0 && f.stunTakes > 1) amount *= f.stunTakes;
   if (f.wait) {
-    const desk = g.tower(f.wait);
-    if (desk) amount *= g.stats(desk).stunnedTakes;
+    const cooler = g.tower(f.wait);
+    if (cooler) amount *= g.stats(cooler).held;
   }
   let dealt = 0;
   if (f.shield > 0 && !(def.box && o.box === 'past')) {
@@ -80,15 +78,7 @@ export function killed(g: Game, f: Foe, after: number, by?: Tower): void {
   const tot = g.s.totals;
   const pay = g.earn(killPay(def) * damping(g.s.wave) * (g.s.mode === 'career' ? (g.level.pay ?? 1) : 1));
   tot.fromKills += pay;
-  if (by) {
-    by.kills++;
-    const extra = g.stats(by).killCoffee;
-    if (extra > 0) {
-      const n = g.earnFor(by.owner, extra);
-      tot.fromKills += n;
-      by.brewed += n;
-    }
-  }
+  if (by) by.kills++;
   tot.kills[f.k] = (tot.kills[f.k] ?? 0) + 1;
   g.emit({ t: 'kill', id: f.id, k: f.k, x: f.x, y: f.y, pay, after });
   if (def.split) {
@@ -98,32 +88,40 @@ export function killed(g: Game, f: Foe, after: number, by?: Tower): void {
   }
 }
 
-const boxed = (s: Stats): Hit['box'] => (s.breaksBoxes ? 'breaks' : s.pastBox ? 'past' : undefined);
-/** With a box in your hands you do not take a number, a cup or a call. */
+const boxed = (s: Stats): Hit['box'] => (s.breaks ? 'breaks' : s.past ? 'past' : undefined);
+/** With a box in your hands you do not take a cup or a call. */
 const handsFull = (f: Foe): boolean => f.shield > 0 && !!COLLEAGUES[f.k].box;
+
+function tag(f: Foe, mark: NonNullable<Stats['mark']>): void {
+  if (f.vulT <= 0 || mark.more >= f.vul) f.vul = mark.more;
+  f.vulT = Math.max(f.vulT, mark.time);
+}
+
+/** Everything that stays with somebody after a hit. */
+function stick(g: Game, s: Stats, f: Foe): void {
+  if (s.hold > 0) stun(f, s.hold, s.held);
+  if (s.slow) slow(f, s.slow.mult, s.slow.time);
+  if (s.mark) tag(f, s.mark);
+  if (s.push > 0) pushBack(g, f, s.push);
+}
 
 type How = Extract<Ev, { t: 'shot' }>['how'];
 
-/** One hit from a tower on one colleague, with everything that sticks to it. */
-function strike(g: Game, t: Tower, s: Stats, f: Foe, amount: number, from: { x: number; y: number }, fly: number, how: How): { dealt: number; blocked: boolean } {
-  const def = COLLEAGUES[f.k];
-  const x = f.x;
-  const y = f.y;
-  const r = damage(g, f, amount * (def.boss ? s.bossMult : 1), { by: t, box: boxed(s) });
+/** One hit from a tower on one colleague. */
+function strike(g: Game, t: Tower, s: Stats, f: Foe, amount: number, from: { x: number; y: number }, fly: number, how: How): boolean {
+  const { x, y } = f;
+  const r = damage(g, f, amount * (COLLEAGUES[f.k].boss ? s.boss : 1), { by: t, box: boxed(s) });
   if (s.exposes && !f.gone) f.exposed = true;
-  if (!f.gone && !r.blocked) {
-    if (s.stunOnHit > 0) stun(f, s.stunOnHit, s.stunnedTakes);
-    if (s.slowOnHit) slow(f, s.slowOnHit.mult, s.slowOnHit.time);
-  }
+  if (!f.gone && !r.blocked) stick(g, s, f);
   g.emit({ t: 'shot', by: t.id, foe: f.id, fx: from.x, fy: from.y, x, y, fly, dmg: r.dealt, blocked: r.blocked, dead: f.gone, how });
   if (f.gone) killed(g, f, fly, t);
-  return r;
+  return r.blocked;
 }
 
 // ------------------------------------------------------------------ aiming
 
-function visible(g: Game, f: Foe, seesHidden: boolean): boolean {
-  return g.onFloor(f) && (!COLLEAGUES[f.k].hidden || f.shown || seesHidden);
+function visible(g: Game, f: Foe, sees: boolean): boolean {
+  return g.onFloor(f) && (!COLLEAGUES[f.k].hidden || f.shown || sees);
 }
 
 function wish(g: Game, mode: TargetMode, f: Foe, d: number): number {
@@ -144,19 +142,20 @@ function wish(g: Game, mode: TargetMode, f: Foe, d: number): number {
 }
 
 /** Who this tower would hit now, best first. */
-export function targets(g: Game, t: Tower, s: Stats, n: number, breaks = s.breaksBoxes || s.pastBox): Foe[] {
+export function targets(g: Game, t: Tower, s: Stats, n: number): Foe[] {
   const out: { f: Foe; w: number }[] = [];
   for (const f of g.s.foes) {
-    if (f.gone || !visible(g, f, s.seesHidden)) continue;
+    if (f.gone || !visible(g, f, s.sees)) continue;
     const d = hyp(f.x - t.x, f.y - t.y);
-    if (d > s.range && !s.global) continue;
-    if (!s.global && !g.board.sameRoom(t.x, t.y, f.x, f.y)) continue;
+    if (!s.global && (d > s.range || !g.board.sameRoom(t.x, t.y, f.x, f.y))) continue;
     if (!s.calls && !g.canSee(t, f)) continue;
     const def = COLLEAGUES[f.k];
     let w = wish(g, t.mode, f, d);
-    // All the attention goes to whoever asks for it; a box that will not break comes last.
+    // All the attention goes to whoever asks for it; a box that will not break comes last, and so does
+    // somebody who already has a note.
     if (def.taunt && d <= def.taunt && g.noticed(f, t)) w += 1e6;
-    if (def.box && f.shield > 0 && !breaks) w -= 1e5;
+    if (def.box && f.shield > 0 && !s.breaks && !s.past) w -= 1e5;
+    if (s.mark && f.vulT > 0.4 && f.vul >= s.mark.more) w -= 1e4;
     out.push({ f, w });
   }
   if (n >= out.length && n > 4) return out.map((o) => o.f);
@@ -164,11 +163,18 @@ export function targets(g: Game, t: Tower, s: Stats, n: number, breaks = s.break
   return out.slice(0, n).map((o) => o.f);
 }
 
+/** For things that hit whatever is there, seen or not. */
+const blind = (s: Stats): Stats => ({ ...s, sees: true, calls: true });
+
+function around(g: Game, t: Tower, r: number): Foe[] {
+  return g.s.foes.filter((f) => !f.gone && g.onFloor(f) && near(f, t, r) && g.board.sameRoom(t.x, t.y, f.x, f.y));
+}
+
 function noteIdle(g: Game, t: Tower, s: Stats): void {
   let why: Tower['idle'] = null;
   for (const f of g.s.foes) {
     if (f.gone || !g.onFloor(f) || (!s.global && hyp(f.x - t.x, f.y - t.y) > s.range)) continue;
-    if (!visible(g, f, s.seesHidden)) why = 'hidden';
+    if (!visible(g, f, s.sees)) why = 'hidden';
     else why ??= 'sight';
   }
   if (!why) return busy(t);
@@ -193,18 +199,17 @@ const near = (f: { x: number; y: number }, p: { x: number; y: number }, r: numbe
 // ------------------------------------------------------------------ the towers
 
 const WORK: Partial<Record<TowerRole, (g: Game, t: Tower, s: Stats) => void>> = {
-  damage: shoot,
+  shoot,
   pulse,
-  zone,
-  trap: scatter,
-  drawer,
-  cake,
-  chair,
+  slam,
+  trap: mopUp,
   mortar: lob,
-  queue,
-  cord,
+  shred,
   fan,
   beam,
+  recall,
+  lure,
+  chair,
 };
 
 export function stepTowers(g: Game): void {
@@ -214,9 +219,9 @@ export function stepTowers(g: Game): void {
     f.wind = 1;
   }
   for (const t of g.s.towers) {
-    if (g.role(t) !== 'zone' || t.quiet || t.mop > 0) continue;
-    const r = g.stats(t).range;
-    for (const f of g.s.foes) if (!f.shown && near(f, t, r)) f.shown = true;
+    if (t.quiet) continue;
+    const s = g.stats(t);
+    if (s.reveals) for (const f of g.s.foes) if (!f.shown && near(f, t, s.range)) f.shown = true;
   }
   for (const t of g.s.towers) {
     const s = g.stats(t);
@@ -236,29 +241,27 @@ export function stepTowers(g: Game): void {
 }
 
 function brew(g: Game, t: Tower, s: Stats): void {
-  if (s.serve && !t.quiet) serve(g, t, s, s.serve);
+  if (s.sells && !t.quiet && !g.noCoffee) sell(g, t, s, s.sells);
   t.t2 += DT;
   if (t.t2 < s.brew) return;
   t.t2 -= s.brew;
   if (g.noCoffee) return;
-  if (s.bank) t.pot = Math.min(s.bank.cap, t.pot + s.coffee);
-  else {
-    g.s.totals.fromMachines += g.earnFor(t.owner, s.coffee);
-    t.brewed += s.coffee;
-  }
-  g.emit({ t: 'coffee', by: t.id, n: s.coffee, pot: s.bank !== null });
+  g.s.totals.fromMachines += g.earnFor(t.owner, s.coffee);
+  t.brewed += s.coffee;
+  g.emit({ t: 'coffee', by: t.id, n: s.coffee });
 }
 
-/** Everyone who comes past takes a cup, once. */
-function serve(g: Game, t: Tower, s: Stats, cup: NonNullable<Stats['serve']>): void {
+/** Everyone who comes past buys something, once. */
+function sell(g: Game, t: Tower, s: Stats, deal: NonNullable<Stats['sells']>): void {
   if (g.s.tick % 30 === t.id % 30) t.knocked = t.knocked.filter((id) => g.foe(id));
-  for (const f of g.s.foes) {
-    if (f.gone || !g.onFloor(f) || !near(f, t, s.range) || t.knocked.includes(f.id) || handsFull(f) || !g.board.sameRoom(t.x, t.y, f.x, f.y)) continue;
+  for (const f of around(g, t, s.range)) {
+    if (t.knocked.includes(f.id) || handsFull(f) || f.back >= 0) continue;
     t.knocked.push(f.id);
-    stun(f, cup.stop, s.stunnedTakes);
-    slow(f, cup.slow, cup.stop + cup.time);
+    stun(f, deal.stop);
+    g.s.totals.fromMachines += g.earnFor(t.owner, deal.pay);
+    t.brewed += deal.pay;
     t.shots++;
-    g.emit({ t: 'cup', by: t.id, id: f.id });
+    g.emit({ t: 'sale', by: t.id, id: f.id, n: deal.pay });
   }
 }
 
@@ -271,38 +274,32 @@ function shoot(g: Game, t: Tower, s: Stats): void {
     return noteIdle(g, t, s);
   }
   busy(t);
-  const each = s.everyone ? { ...s, aoe: 0, bounce: 0, splash: 0 } : s;
+  const each = s.everyone ? { ...s, hops: 0, pierce: 0 } : s;
   for (const f of list) if (!f.gone) send(g, t, each, f);
   reload(t, s);
 }
 
-/** One mail, staple or call: the target, everyone around it, and whoever they pass it on to. */
+/** One mail, staple, note or call: the target, whoever stands behind, and whoever they pass it on to. */
 function send(g: Game, t: Tower, s: Stats, f: Foe): void {
   const fly = hyp(f.x - t.x, f.y - t.y) / (s.global ? FLY * 2.5 : FLY);
   const hit = new Set<number>([f.id]);
   const spot = { x: f.x, y: f.y };
-  strike(g, t, s, f, s.damage, t, fly, 'shot');
+  const blocked = strike(g, t, s, f, s.damage, t, fly, 'shot');
   const others = (r: number): { o: Foe; d: number }[] =>
     g.s.foes
-      .filter((o) => !o.gone && !hit.has(o.id) && visible(g, o, s.seesHidden))
+      .filter((o) => !o.gone && !hit.has(o.id) && visible(g, o, s.sees))
       .map((o) => ({ o, d: hyp(o.x - spot.x, o.y - spot.y) }))
       .filter((e) => e.d <= r)
       .sort((a, b) => a.d - b.d || a.o.id - b.o.id);
-  if (s.aoe > 0) {
-    for (const { o } of others(s.aoe)) {
-      hit.add(o.id);
-      strike(g, t, s, o, s.damage, spot, fly + 0.03, 'hop');
-    }
-  }
-  if (s.splash > 0) {
-    for (const { o } of others(SPLASH_R).slice(0, s.splash)) {
+  if (s.pierce > 0 && !blocked) {
+    for (const { o } of others(BEHIND_R).slice(0, s.pierce)) {
       hit.add(o.id);
       strike(g, t, s, o, s.damage, spot, fly + 0.04, 'hop');
     }
   }
   let after = fly;
-  for (let i = 0; i < s.bounce; i++) {
-    const next = others(s.bounceRange)[0];
+  for (let i = 0; i < s.hops; i++) {
+    const next = others(s.hopRange)[0];
     if (!next) break;
     hit.add(next.o.id);
     after += next.d / FLY;
@@ -313,162 +310,140 @@ function send(g: Game, t: Tower, s: Stats, f: Foe): void {
   }
 }
 
+/** A beat: everyone close by hears it. */
 function pulse(g: Game, t: Tower, s: Stats): void {
   t.cd -= DT;
   if (t.cd > 0) return;
-  const here = g.s.foes.filter((f) => !f.gone && g.onFloor(f) && near(f, t, s.range));
+  const here = around(g, t, s.range);
   if (!here.length) {
     t.cd = 0;
     return;
   }
-  let stopped = false;
-  const every = s.interval * t.rate;
-  for (const f of here) {
-    if (s.stun > 0 && stun(f, s.stun, s.stunnedTakes)) stopped = true;
-    if (s.vulnerable > 0) {
-      f.vul = Math.max(f.vul, s.vulnerable);
-      f.vulT = Math.max(f.vulT, s.stun + VUL_AFTER);
-    }
-    if (s.worm) sing(f, s.worm.dps, s.worm.time, t.id, 1);
-    if (s.knockback > 0) pushBack(g, f, s.knockback);
-    if (s.seesHidden) {
-      f.shown = true;
-      f.shownUntil = Math.max(f.shownUntil, g.s.tick + Math.ceil(every / DT) + 1);
-    }
-  }
-  t.cd = every;
-  t.shots++;
-  g.emit({ t: 'pulse', by: t.id, r: s.range, stun: stopped });
+  g.emit({ t: 'pulse', by: t.id, r: s.range, hits: here.length });
+  for (const f of here) strike(g, t, s, f, s.damage, t, 0, 'beat');
+  reload(t, s);
 }
 
-/** A tune in somebody's head, or fish in their clothes. The worst one is the one that sticks. */
-export function sing(f: Foe, dps: number, time: number, by: number, kind: 1 | 2): void {
-  if (f.worm && f.bleed > dps) return;
-  f.bleed = dps;
-  f.bleedT = Math.max(f.bleedT, time);
-  f.bleedBy = by;
-  f.worm = kind;
-}
+// ------------------------------------------------------------------ the rubber stamp
 
-function zone(g: Game, t: Tower, s: Stats): void {
-  if (t.mop > 0) return;
-  const here = g.s.foes.filter((f) => !f.gone && g.onFloor(f) && near(f, t, s.range) && g.board.sameRoom(t.x, t.y, f.x, f.y));
-  t.t2 += DT;
-  if (!here.length) return;
-  const each = s.dot / t.rate;
-  for (const f of here) {
-    if (s.clothes > 0) sing(f, each * CLOTHES, s.clothes, t.id, 2);
-    // Whatever is in their clothes already counts for a part of it.
-    damage(g, f, each * (s.clothes > 0 ? 1 - CLOTHES : 1) * DT, { by: t, hit: false, box: boxed(s) });
-    if (f.gone) killed(g, f, 0, t);
-  }
-  if (!s.pop || t.t2 < s.pop.every * t.rate) return;
-  t.t2 = 0;
-  t.shots++;
-  g.emit({ t: 'pop', by: t.id, x: t.x, y: t.y, r: s.range, hits: here.length });
-  for (const f of here) {
-    if (f.gone) continue;
-    damage(g, f, s.pop.damage, { by: t, box: boxed(s) });
-    if (f.gone) killed(g, f, 0.1, t);
-    else if (s.pop.stun) stun(f, s.pop.stun);
-  }
-}
-
-// ------------------------------------------------------------------ the filing cabinet
-
-/** Which ways its drawers open. */
-export function drawers(dir: number, sides: Stats['sides']): number[] {
-  return sides === 4 ? [0, 1, 2, 3] : sides === 2 ? [dir, (dir + 2) % 4] : [dir];
-}
-
-function drawer(g: Game, t: Tower, s: Stats): void {
+function slam(g: Game, t: Tower, s: Stats): void {
   t.cd -= DT;
   if (t.cd > 0) return;
-  const dirs = drawers(g.facing(t), s.sides);
-  const lanes = dirs.map((d) => [d, g.laneOf(t, s.range, d)] as const);
-  const here = g.s.foes.filter((f) => !f.gone && g.onFloor(f) && lanes.some(([d, length]) => inLane(t.x, t.y, d, length, f, DRAWER_R)));
-  if (!here.length) {
+  const list = targets(g, t, blind(s), 99);
+  if (!list.length) {
     t.cd = 0;
     return;
   }
-  g.emit({ t: 'drawer', by: t.id, dirs });
-  for (const f of here) {
-    const r = strike(g, t, s, f, s.damage, t, 0, 'slam');
-    if (!f.gone && !r.blocked && s.knockback > 0) pushBack(g, f, s.knockback);
+  // Every stamp looks for its own place.
+  const spots: { x: number; y: number }[] = [];
+  for (const f of list) {
+    if (spots.length >= s.spots) break;
+    if (!spots.some((p) => near(f, p, s.aoe))) spots.push({ x: f.x, y: f.y });
+  }
+  // Nobody left to stamp: the others come down on the same people again.
+  const twice = s.spots - spots.length;
+  g.emit({ t: 'slam', by: t.id, spots, r: s.aoe });
+  for (const f of g.s.foes.filter((o) => !o.gone && g.onFloor(o))) {
+    const i = spots.findIndex((p) => near(f, p, s.aoe));
+    if (i < 0) continue;
+    const times = 1 + (twice > 0 ? Math.min(twice, Math.ceil((twice - i) / spots.length)) : 0);
+    let amount = s.damage * Math.max(1, times);
+    if (s.finish && !COLLEAGUES[f.k].boss && f.hp <= f.max * s.finish) amount = Math.max(amount, (f.hp + f.shield) * 10);
+    strike(g, t, s, f, amount, spots[i], 0, 'slam');
   }
   reload(t, s);
 }
 
-// ------------------------------------------------------------------ take a number
+// ------------------------------------------------------------------ the shredder
 
-const NEVER = 1e9;
+/** `who` has something between the teeth. */
+function shred(g: Game, t: Tower, s: Stats): void {
+  const list = targets(g, t, blind(s), 99);
+  if (s.drag < 1) for (const f of list) f.wind = Math.min(f.wind, COLLEAGUES[f.k].boss ? 1 - (1 - s.drag) * 0.5 : s.drag);
+  const now = list.slice(0, s.targets);
+  if (now.length && !t.who.length) t.shots++;
+  t.who = now.map((f) => f.id);
+  for (const f of now) {
+    const inBox = f.shield > 0 && COLLEAGUES[f.k].box;
+    const spot = { x: f.x, y: f.y };
+    damage(g, f, (s.dot / t.rate) * (inBox ? s.boxes : 1) * (COLLEAGUES[f.k].boss ? s.boss : 1) * DT, { by: t, box: boxed(s) });
+    if (!f.gone) continue;
+    killed(g, f, 0, t);
+    if (!s.burst) continue;
+    g.emit({ t: 'burst', by: t.id, x: spot.x, y: spot.y, r: s.burst.r });
+    for (const o of g.s.foes.filter((e) => !e.gone && g.onFloor(e) && near(e, spot, s.burst!.r))) {
+      damage(g, o, s.burst.damage, { by: t, box: 'past' });
+      if (o.gone) killed(g, o, 0.1, t);
+    }
+  }
+}
 
-/** `who` waits, in order. `knocked` has been served, and may come back at the tick in `when`. */
-function queue(g: Game, t: Tower, s: Stats): void {
-  t.who = t.who.filter((id) => {
-    const f = g.foe(id);
-    return f && !f.gone && near(f, t, s.range + 0.3);
-  });
-  if (g.s.tick % 30 === t.id % 30 && t.knocked.length) {
-    const keep = t.knocked.map((id, i) => g.foe(id) !== undefined && t.when[i] > g.s.tick);
-    t.knocked = t.knocked.filter((_, i) => keep[i]);
-    t.when = t.when.filter((_, i) => keep[i]);
+// ------------------------------------------------------------------ the calendar
+
+function recall(g: Game, t: Tower, s: Stats): void {
+  t.cd -= DT;
+  if (t.cd > 0) return;
+  const list = targets(g, t, blind(s), 99);
+  const sent = list.filter((f) => f.back < 0 && f.sent < DATES_MAX && f.d > BACK_MIN).slice(0, s.targets);
+  if (!sent.length && !(s.meet && list.length)) {
+    t.cd = 0;
+    return;
   }
-  const empty = !t.who.length;
-  for (const f of g.s.foes) {
-    if (t.who.length >= s.seats) break;
-    const def = COLLEAGUES[f.k];
-    if (f.gone || f.wait || def.boss || handsFull(f) || !g.onFloor(f) || !near(f, t, s.range) || t.who.includes(f.id) || t.knocked.includes(f.id)) continue;
-    if (!visible(g, f, s.seesHidden) || !g.board.sameRoom(t.x, t.y, f.x, f.y)) continue;
-    t.who.push(f.id);
-    t.shots++;
-    g.emit({ t: 'ticket', by: t.id, id: f.id, n: t.shots });
+  for (const f of sent) {
+    const boss = COLLEAGUES[f.k].boss;
+    f.sent++;
+    f.back = boss ? Math.max(0, f.d - s.back) : 0;
+    f.stunT = 0;
+    if (s.nap) slow(f, s.nap.mult, s.nap.time);
+    g.emit({ t: 'sent', by: t.id, id: f.id });
+    if (s.forget && !boss) damage(g, f, f.hp * s.forget, { by: t, box: 'past' });
   }
-  if (!t.who.length) return;
-  const every = s.interval * t.rate;
-  if (empty) t.cd = every;
-  for (const id of t.who) g.foe(id)!.wait = t.id;
-  if ((t.cd -= DT) > 0) return;
-  t.cd += every;
-  for (const id of t.who.splice(0, s.targets)) {
-    const f = g.foe(id)!;
-    strike(g, t, s, f, s.damage, t, 0, 'served');
+  if (s.meet) {
+    const rest = list.filter((f) => !f.gone && !sent.includes(f));
+    for (const f of rest) {
+      stun(f, s.meet);
+      if (s.mark) tag(f, s.mark);
+    }
+    if (rest.length) g.emit({ t: 'meeting', by: t.id, r: s.range, hits: rest.length });
+  }
+  reload(t, s);
+}
+
+// ------------------------------------------------------------------ the water cooler
+
+function lure(g: Game, t: Tower, s: Stats): void {
+  if (t.cd > 0) {
+    t.cd -= DT;
+    if (t.cd > 0) return;
+    t.cd = 0;
+    t.pot = s.water;
+    g.emit({ t: 'water', by: t.id, empty: false });
+  }
+  const here: Foe[] = [];
+  for (const f of around(g, t, s.range)) {
+    // They do not all stop on the same tile.
+    if (f.had.includes(t.id) || f.back >= 0 || f.gateT > 0 || !near(f, t, s.range - (f.id % 4) * 0.2)) continue;
+    here.push(f);
+    f.wait = t.id;
+    t.pot -= (COLLEAGUES[f.k].boss ? BOSS_THIRST : Math.max(1, COLLEAGUES[f.k].focus)) * DT;
+  }
+  if (s.dot > 0) {
+    for (const f of here) {
+      damage(g, f, s.dot * DT, { by: t, box: 'past' });
+      if (f.gone) killed(g, f, 0, t);
+    }
+  }
+  if (t.pot > 0) return;
+  t.pot = 0;
+  t.cd = s.fill * t.rate;
+  t.shots++;
+  for (const f of here) {
+    f.had.push(t.id);
     f.wait = 0;
-    if (f.gone) continue;
-    t.knocked.push(id);
-    t.when.push(s.again ? g.s.tick + Math.round(s.again / DT) : NEVER);
-    if (s.knockback > 0) pushBack(g, f, s.knockback);
+    if (s.slow) slow(f, s.slow.mult, s.slow.time);
   }
+  g.emit({ t: 'water', by: t.id, empty: true });
 }
-
-// ------------------------------------------------------------------ the tape
-
-function cord(g: Game, t: Tower, s: Stats): void {
-  if (t.mop > 0) return;
-  if (t.cd > 0) t.cd -= DT;
-  if (t.when.some((n) => n <= g.s.tick)) {
-    t.who = t.who.filter((_, i) => t.when[i] > g.s.tick);
-    t.when = t.when.filter((n) => n > g.s.tick);
-  }
-  const lines = g.cords(t);
-  for (const f of [...g.s.foes]) {
-    if (f.gone || !g.onFloor(f) || t.who.includes(f.id) || !g.board.sameRoom(t.x, t.y, f.x, f.y)) continue;
-    const l = lines.find((c) => offCord(c, f) <= CORD_R);
-    if (!l) continue;
-    t.who.push(f.id);
-    // Not while they are still pulling, or nobody would ever get past.
-    t.when.push(g.s.tick + Math.round((s.rearm + (COLLEAGUES[f.k].boss ? 0 : s.stunOnHit)) / DT));
-    t.shots++;
-    const at = { x: f.x, y: f.y };
-    strike(g, t, s, f, s.damage, at, 0, 'stuck');
-    if (!s.party || t.cd > 0) continue;
-    t.cd = 0.3;
-    for (const o of [...g.s.foes]) if (o !== f && !o.gone && g.onFloor(o) && lines.some((c) => offCord(c, o) <= s.party)) strike(g, t, { ...s, stunOnHit: 0 }, o, s.damage, at, 0.05, 'hop');
-  }
-}
-
-/** How close to the strip you have to walk. */
-export const CORD_R = 0.3;
 
 // ------------------------------------------------------------------ the fan
 
@@ -478,7 +453,7 @@ const SIDEWIND = 0.8;
 const TAILWIND = 1.12;
 
 function fan(g: Game, t: Tower, s: Stats): void {
-  const dirs = s.allRound ? [0, 1, 2, 3] : [g.facing(t)];
+  const dirs = s.around ? [0, 1, 2, 3] : [g.facing(t)];
   t.t2 += DT;
   const gust = s.gust !== null && t.t2 >= s.gust.every * t.rate;
   let blown = 0;
@@ -495,19 +470,12 @@ function fan(g: Game, t: Tower, s: Stats): void {
       if (def.boss) w = 1 + (w - 1) * 0.5;
       else if (def.wheels) w = 1 + (w - 1) * 2;
       f.wind = w < 1 || f.wind < 1 ? Math.min(w, f.wind) : w;
-      if (s.vulnerable > 0) {
-        f.vul = Math.max(f.vul, s.vulnerable);
-        f.vulT = Math.max(f.vulT, 0.3);
-      }
-      if (s.seesHidden) {
-        f.shown = true;
-        f.shownUntil = Math.max(f.shownUntil, g.s.tick + 2);
-      }
+      if (s.mark) tag(f, s.mark);
       if (gust && into > 0.3) {
         pushBack(g, f, s.gust!.tiles);
         blown++;
       }
-      damage(g, f, (s.dot / t.rate) * DT, { by: t, hit: false, box: boxed(s) });
+      damage(g, f, (s.dot / t.rate) * DT, { by: t, box: boxed(s) });
       if (f.gone) killed(g, f, 0, t);
     }
   }
@@ -520,7 +488,7 @@ function fan(g: Game, t: Tower, s: Stats): void {
 
 // ------------------------------------------------------------------ the lamp
 
-/** `who` is in the light, `when` how hot it is on them. What is left when they go waits in `t2`. */
+/** `who` is in the light, `when` how hot it is on them. */
 function beam(g: Game, t: Tower, s: Stats): void {
   const list = targets(g, t, s, 99);
   const who: number[] = [];
@@ -529,34 +497,29 @@ function beam(g: Game, t: Tower, s: Stats): void {
     if (who.length < s.targets && list.some((f) => f.id === id)) {
       who.push(id);
       when.push(t.when[i]);
-    } else t.t2 = Math.max(t.t2, t.when[i] * s.heatKept);
+    }
   });
   for (const f of list) {
     if (who.length >= s.targets) break;
     if (who.includes(f.id)) continue;
     who.push(f.id);
-    when.push(t.t2);
+    when.push(0);
     t.shots++;
   }
   t.who = who;
   t.when = when;
-  if (!who.length) {
-    if (s.heatKept < 1) t.t2 = Math.max(0, t.t2 - DT);
-    return noteIdle(g, t, s);
-  }
-  t.t2 = 0;
+  if (!who.length) return noteIdle(g, t, s);
   busy(t);
   who.forEach((id, i) => {
     const f = g.foe(id)!;
-    when[i] = Math.min(s.heatMax - 1, when[i] + (s.ramp / t.rate) * DT);
-    if (s.exposes) f.exposed = true;
-    if (s.slowOnHit) slow(f, s.slowOnHit.mult, s.slowOnHit.time);
-    damage(g, f, (s.dot / t.rate) * (1 + when[i]) * (COLLEAGUES[f.k].boss ? s.bossMult : 1) * DT, { by: t, hit: false, box: boxed(s) });
+    when[i] = Math.min(s.heat - 1, when[i] + (s.ramp / t.rate) * DT);
+    if (s.slow) slow(f, s.slow.mult, s.slow.time);
+    damage(g, f, (s.dot / t.rate) * (1 + when[i]) * (COLLEAGUES[f.k].boss ? s.boss : 1) * DT, { by: t, box: boxed(s) });
     if (f.gone) killed(g, f, 0, t);
   });
 }
 
-// ------------------------------------------------------------------ tacks
+// ------------------------------------------------------------------ the wet floor
 
 interface WalkSpot {
   x: number;
@@ -578,14 +541,15 @@ function walkSpots(g: Game, t: Tower, range: number): WalkSpot[] {
   return out;
 }
 
-const TACK_ORDER: Partial<Record<TargetMode, (a: WalkSpot, b: WalkSpot) => number>> = {
+const WET_ORDER: Partial<Record<TargetMode, (a: WalkSpot, b: WalkSpot) => number>> = {
   first: (a, b) => a.left - b.left,
   last: (a, b) => b.left - a.left,
   closest: (a, b) => a.gap - b.gap,
   farthest: (a, b) => b.gap - a.gap,
 };
 
-function scatter(g: Game, t: Tower, s: Stats): void {
+function mopUp(g: Game, t: Tower, s: Stats): void {
+  if (t.mop > 0) return;
   t.cd -= DT;
   if (t.cd > 0) return;
   let spots = walkSpots(g, t, s.range);
@@ -593,17 +557,17 @@ function scatter(g: Game, t: Tower, s: Stats): void {
     t.cd = 0;
     return;
   }
-  const order = TACK_ORDER[t.mode];
+  const order = WET_ORDER[t.mode];
   if (order) spots = spots.sort(order).slice(0, Math.max(1, Math.ceil(spots.length / 3)));
-  for (let i = 0; i < s.piles; i++) {
+  for (let i = 0; i < s.puddles; i++) {
     const p = g.pick(spots);
-    const pile = { id: g.s.nextId++, by: t.id, x: p.x + g.between(-0.12, 0.12), y: p.y + g.between(-0.12, 0.12), left: s.pierce, of: s.pierce, life: s.pileLife, hit: [] };
+    const pile = { id: g.s.nextId++, by: t.id, x: p.x + g.between(-0.12, 0.12), y: p.y + g.between(-0.12, 0.12), left: s.steps, of: s.steps, life: s.wet, hit: [] };
     g.s.piles.push(pile);
-    g.emit({ t: 'tacks', by: t.id, pile: pile.id });
+    g.emit({ t: 'puddle', by: t.id, pile: pile.id });
   }
   const mine = g.s.piles.filter((p) => p.by === t.id);
-  if (mine.length > PILES_MAX) {
-    const old = new Set(mine.slice(0, mine.length - PILES_MAX));
+  if (mine.length > PUDDLES_MAX) {
+    const old = new Set(mine.slice(0, mine.length - PUDDLES_MAX));
     g.s.piles = g.s.piles.filter((p) => !old.has(p));
   }
   reload(t, s);
@@ -619,81 +583,15 @@ export function stepPiles(g: Game): void {
     const s = g.stats(t);
     for (const f of g.s.foes) {
       if (p.left <= 0) break;
-      if (f.gone || !g.onFloor(f) || !near(f, p, PILE_R) || p.hit.includes(f.id)) continue;
+      if (f.gone || f.back >= 0 || !g.onFloor(f) || !near(f, p, PUDDLE_R) || p.hit.includes(f.id)) continue;
       p.hit.push(f.id);
       p.left--;
-      strike(g, t, s, f, s.damage, p, 0, 'tack');
+      const at = { x: f.x, y: f.y };
+      strike(g, t, s, f, s.damage, p, 0, 'slip');
+      if (s.aoe > 0) for (const o of g.s.foes.filter((e) => e !== f && !e.gone && g.onFloor(e) && near(e, at, s.aoe))) strike(g, t, s, o, s.damage, at, 0.05, 'hop');
     }
   }
   g.s.piles = g.s.piles.filter((p) => p.life > 0 && p.left > 0);
-}
-
-// ------------------------------------------------------------------ the cake
-
-/** How close to the cake people stop. */
-const CAKE_R = 0.55;
-/** How far everyone gets it when it goes off. */
-export const BANG_R = 1.6;
-/** Slices a second: one for every point of Focus somebody would cost you. */
-const BOSS_APPETITE = 14;
-
-function cake(g: Game, t: Tower, s: Stats): void {
-  t.cd -= DT;
-  if (t.cd > 0 || g.s.cakes.some((c) => c.by === t.id)) return;
-  const f = targets(g, t, { ...s, seesHidden: true, calls: true }, 1)[0];
-  if (!f) {
-    t.cd = 0;
-    return;
-  }
-  // Just ahead of whoever comes first, so everybody behind them has to pass it too.
-  const tr = g.board.tracks[f.track];
-  for (let i = 0; i < (s.double ? 2 : 1); i++) {
-    const d = Math.min(tr.len - 0.6 - i * 0.7, f.d + 1 + i * 1.6);
-    const p = trackAt(tr, d);
-    const c = { id: g.s.nextId++, by: t.id, track: f.track, d, x: p.x, y: p.y, dx: p.dx, dy: p.dy, hp: s.slices, max: s.slices, life: s.cakeTime };
-    g.s.cakes.push(c);
-    g.emit({ t: 'cake', by: t.id, id: c.id, x: c.x, y: c.y });
-  }
-  reload(t, s);
-}
-
-/** Everyone who gets to the cake stops and has some. */
-function serveCake(g: Game, t: Tower, s: Stats, c: Cake): void {
-  c.life -= DT;
-  for (const f of g.s.foes) {
-    if (c.hp <= 0) break;
-    if (f.gone || f.wait || f.gateT > 0 || !g.onFloor(f)) continue;
-    const at = f.track === c.track ? f.d <= c.d + 0.1 && f.d >= c.d - CAKE_R : near(f, c, CAKE_R) && (c.x - f.x) * f.dx + (c.y - f.y) * f.dy > -0.05;
-    if (!at) continue;
-    const def = COLLEAGUES[f.k];
-    f.wait = t.id;
-    c.hp -= (def.boss ? BOSS_APPETITE : Math.max(1, def.focus)) * DT;
-    if (s.slowOnHit) slow(f, s.slowOnHit.mult, s.slowOnHit.time);
-    if (s.candles > 0) {
-      damage(g, f, s.candles * DT, { by: t, hit: false, box: 'past' });
-      if (f.gone) killed(g, f, 0, t);
-    }
-  }
-  if (c.hp > 0 && c.life > 0) return;
-  c.hp = 0;
-  if (!s.bang) return;
-  const here = g.s.foes.filter((f) => !f.gone && g.onFloor(f) && near(f, c, BANG_R));
-  g.emit({ t: 'pop', by: t.id, x: c.x, y: c.y, r: BANG_R, hits: here.length });
-  for (const f of here) {
-    damage(g, f, s.bang, { by: t, box: 'past' });
-    if (f.gone) killed(g, f, 0.1, t);
-  }
-}
-
-/** Cake that is on the floor is cake, whatever happens to the trolley. */
-export function stepCakes(g: Game): void {
-  if (!g.s.cakes.length) return;
-  for (const c of g.s.cakes) {
-    const t = g.tower(c.by);
-    if (t) serveCake(g, t, g.stats(t), c);
-    else c.hp = 0;
-  }
-  g.s.cakes = g.s.cakes.filter((c) => c.hp > 0 && c.life > 0);
 }
 
 // ------------------------------------------------------------------ the chair
@@ -725,7 +623,7 @@ function chair(g: Game, t: Tower, s: Stats): void {
     return;
   }
   t.roll = Math.max(0, t.roll - step);
-  if (s.rollBack && t.chair > 0) knock(g, t, s);
+  if (s.both && t.chair > 0) knock(g, t, s);
   if (t.roll <= 0) {
     t.rolling = 0;
     t.cd = s.interval * t.rate;
@@ -742,13 +640,12 @@ function knock(g: Game, t: Tower, s: Stats): void {
     const along = Math.abs((f.x - p.x) * dx + (f.y - p.y) * dy);
     if (f.gone || !g.onFloor(f) || side > s.wide || along > 0.5 || t.knocked.includes(f.id)) continue;
     t.knocked.push(f.id);
-    const r = strike(g, t, s, f, s.damage, p, 0, 'chair');
     t.chair--;
-    if (!f.gone && !r.blocked && s.knockback > 0) pushBack(g, f, s.knockback);
+    strike(g, t, s, f, s.damage, p, 0, 'chair');
   }
 }
 
-// ------------------------------------------------------------------ the catapult
+// ------------------------------------------------------------------ the paper bin
 
 function lob(g: Game, t: Tower, s: Stats): void {
   t.cd -= DT;
@@ -757,10 +654,12 @@ function lob(g: Game, t: Tower, s: Stats): void {
     t.cd = 0;
     return;
   }
-  for (let i = 0; i < (s.double ? 2 : 1); i++) {
-    const fly = LOB_TIME + i * LOB_SECOND;
-    g.s.shells.push({ by: t.id, x: t.ax, y: t.ay, at: g.s.tick + Math.round(fly / DT) });
-    g.emit({ t: 'lob', by: t.id, x: t.ax, y: t.ay, fly });
+  for (let i = 0; i < s.spots; i++) {
+    const fly = LOB_TIME + i * LOB_NEXT;
+    const x = t.ax + (i ? g.between(-s.scatter, s.scatter) : 0);
+    const y = t.ay + (i ? g.between(-s.scatter, s.scatter) : 0);
+    g.s.shells.push({ by: t.id, n: i, x, y, at: g.s.tick + Math.round(fly / DT) });
+    g.emit({ t: 'lob', by: t.id, x, y, fly, i });
   }
   reload(t, s);
 }
@@ -774,24 +673,23 @@ export function stepCraters(g: Game): void {
       const t = g.tower(b.by);
       if (!t) continue;
       const st = g.stats(t);
-      for (const f of [...s.foes]) {
-        if (f.gone || !g.onFloor(f) || !near(f, b, st.aoe)) continue;
-        strike(g, t, st, f, st.damage, b, 0, 'splat');
-        if (!f.gone && st.knockback > 0) pushBack(g, f, st.knockback);
-      }
-      if (st.crater) s.craters.push({ by: t.id, x: b.x, y: b.y, r: st.aoe, dps: st.crater.dps, life: st.crater.time });
-      g.emit({ t: 'boom', by: t.id, x: b.x, y: b.y, r: st.aoe });
+      for (const f of [...s.foes]) if (!f.gone && g.onFloor(f) && near(f, b, st.aoe)) strike(g, t, st, f, st.damage, b, 0, 'splat');
+      if (st.litter) s.craters.push({ by: t.id, x: b.x, y: b.y, r: st.aoe, dps: st.litter.dps, mult: st.litter.mult, life: st.litter.time });
+      g.emit({ t: 'boom', by: t.id, x: b.x, y: b.y, r: st.aoe, i: b.n });
     }
   }
   if (!s.craters.length) return;
-  for (const c of s.craters) {
-    c.life -= DT;
-    const t = g.tower(c.by);
-    for (const f of [...s.foes]) {
-      if (f.gone || !g.onFloor(f) || !near(f, c, c.r)) continue;
-      damage(g, f, c.dps * DT, { by: t, hit: false, box: 'past' });
-      if (f.gone) killed(g, f, 0, t);
-    }
-  }
+  for (const c of s.craters) c.life -= DT;
   s.craters = s.craters.filter((c) => c.life > 0);
+  // Knee-deep is knee-deep: of all the paper somebody stands in, the worst counts.
+  for (const f of [...s.foes]) {
+    if (f.gone || !g.onFloor(f)) continue;
+    let worst: (typeof s.craters)[number] | null = null;
+    for (const c of s.craters) if ((!worst || c.dps > worst.dps) && near(f, c, c.r)) worst = c;
+    if (!worst) continue;
+    slow(f, worst.mult, 0.15);
+    const t = g.tower(worst.by);
+    damage(g, f, worst.dps * DT, { by: t, box: 'past' });
+    if (f.gone) killed(g, f, 0, t);
+  }
 }

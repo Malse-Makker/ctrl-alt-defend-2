@@ -1,6 +1,6 @@
 import { cls, h, text } from '../dom';
 import { key, stars, type Screen } from './kit';
-import { TOWERS } from '../../sim/data/towers';
+import { TOWERS, modelKey, modelName } from '../../sim/data/towers';
 import { COLLEAGUES } from '../../sim/data/colleagues';
 import { score } from '../../app/report';
 import type { Game } from '../../sim/game';
@@ -13,7 +13,7 @@ export interface ResultApi {
   record: boolean;
   sound: Sound;
   face(k: string): string;
-  towerPic(k: string, t?: [number, number, number]): string | undefined;
+  towerPic(k: string, model?: string): string | undefined;
   next: { label: string; go(): void } | null;
   again(): void;
   lift(): void;
@@ -91,7 +91,7 @@ export function resultScreen(api: ResultApi): Screen {
       h(
         'div',
         { class: 'who2' },
-        best && best.dmg > 0 ? h('div', {}, h('img', { src: api.towerPic(best.k, best.tiers) ?? '', alt: '' }), h('p', {}, h('b', {}, TOWERS[best.k].name), `dealt with ${best.kills}, more than any other tower.`)) : null,
+        best && best.dmg > 0 ? h('div', {}, h('img', { src: api.towerPic(best.k, modelKey(best.lv, best.line)) ?? '', alt: '' }), h('p', {}, h('b', {}, modelName(TOWERS[best.k], best.lv, best.line)), ` dealt with ${best.kills}, more than any other tower.`)) : null,
         worst ? h('div', {}, h('img', { src: api.face(worst[0]), alt: '' }), h('p', {}, h('b', {}, COLLEAGUES[worst[0]].name), `cost you the most: ${Math.round(worst[1])} Focus.`)) : null,
       ),
       s.mode === 'career' ? (won ? h('div', { class: 'recog' }, h('p', {}, api.recognition > 0 ? [h('b', { class: 'num' }, `+${api.recognition}`), ' Recognition from upstairs.'] : 'Upstairs has seen this before.', api.record ? ' Your best day on this floor.' : ''), stamp) : null) : h('div', { class: 'recog' }, h('p', {}, api.recognition > 0 ? [h('b', { class: 'num' }, `+${api.recognition}`), ' Recognition from upstairs.'] : '', api.record ? ' Further than ever on this floor.' : ' You have been further than this.')),

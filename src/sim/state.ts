@@ -1,7 +1,7 @@
 // The whole round as plain data. JSON.stringify(state) is a save game, the message a late player
 // gets when joining, and what two copies of the game compare to know they still agree.
 import type { HazardDef } from './data/level-types';
-import type { TargetMode, Tiers } from './data/towers';
+import type { Line, TargetMode } from './data/towers';
 
 export type Mode = 'career' | 'bossrush' | 'endless';
 export type Phase = 'plan' | 'running' | 'won' | 'lost';
@@ -33,15 +33,16 @@ export interface Foe {
   /** Bosses get used to being stunned: the next one lands this much. */
   stunFall: number;
   stunRest: number;
+  /** The note on them: how much more they take from every tower, and for how long. */
   vul: number;
   vulT: number;
-  bleed: number;
-  bleedT: number;
-  bleedBy: number;
-  /** What they carry around with them, and pass on to whoever they walk next to: a tune (1) or a smell (2). */
-  worm: 0 | 1 | 2;
-  /** The tower that keeps them waiting: a number, or cake. */
+  /** The water cooler they are standing at. */
   wait: number;
+  /** Coolers they have been to already. */
+  had: number[];
+  /** Another date: walking back until here (-1: just walking), and how often they have fallen for it. */
+  back: number;
+  sent: number;
   /** How the wind changes their pace. */
   wind: number;
   /** Visible to every tower: for good, or until this tick. */
@@ -68,14 +69,20 @@ export interface Tower {
   ty: number;
   x: number;
   y: number;
-  tiers: Tiers;
+  /** Which model it is (1 to 5), and from 3 on which line of the catalogue. */
+  lv: number;
+  line: Line;
+  /** How often it was Employee of the Month, and what it had done when the last one was picked. */
+  stars: number;
+  before: number;
   mode: TargetMode;
   spent: number;
   /** What each player put in. */
   paid: number[];
   cd: number;
-  /** Second timer: the brew, the thing in the microwave, the gust, the heat. */
+  /** Second timer: the brew, the gust, the heat. */
   t2: number;
+  /** The Water Cooler: what is left in the bottle. */
   pot: number;
   quiet: Quiet | null;
   hush: number;
@@ -90,10 +97,10 @@ export interface Tower {
   rolling: number;
   chair: number;
   knocked: number[];
-  /** Whom this tower is busy with (waiting, in the light, on the tape), and a number for each: heat, or the tick it is over. */
+  /** Whom this tower is busy with (in the light, in the teeth), and a number for each: the heat. */
   who: number[];
   when: number[];
-  /** The catapult: where it lands. The tape: where the strip ends. */
+  /** The Paper Bin: where it lands. */
   ax: number;
   ay: number;
   /** Somebody chose that place. */
@@ -115,23 +122,10 @@ export interface Pile {
   hit: number[];
 }
 
-export interface Cake {
-  id: number;
-  by: number;
-  track: number;
-  d: number;
-  x: number;
-  y: number;
-  dx: number;
-  dy: number;
-  /** Slices left, and how many there were. */
-  hp: number;
-  max: number;
-  life: number;
-}
-
 export interface Shell {
   by: number;
+  /** Which of the balls of one throw. */
+  n: number;
   x: number;
   y: number;
   at: number;
@@ -143,6 +137,8 @@ export interface Crater {
   y: number;
   r: number;
   dps: number;
+  /** How fast people get through it. */
+  mult: number;
   life: number;
 }
 
@@ -178,7 +174,6 @@ export interface Totals {
   fromKills: number;
   fromSalary: number;
   fromMachines: number;
-  fromPots: number;
   fromBonus: number;
   fromSales: number;
   spent: number;
@@ -186,7 +181,8 @@ export interface Totals {
   leaks: Record<string, number>;
   lost: Record<string, number>;
   built: Record<string, number>;
-  tiers: Record<string, number>;
+  /** The best model of every tower and line that was ordered. */
+  models: Record<string, number>;
   upgrades: number;
   sold: number;
   early: number;
@@ -232,7 +228,6 @@ export interface State {
   foes: Foe[];
   towers: Tower[];
   piles: Pile[];
-  cakes: Cake[];
   shells: Shell[];
   craters: Crater[];
   clouds: Cloud[];
@@ -263,7 +258,7 @@ export type Ev =
   | { t: 'wave'; n: number; of: number; boss: boolean; early: number }
   | { t: 'salary'; n: number }
   | { t: 'spawn'; id: number; k: string }
-  | { t: 'shot'; by: number; foe: number; fx: number; fy: number; x: number; y: number; fly: number; dmg: number; blocked: boolean; dead: boolean; how: 'shot' | 'hop' | 'tack' | 'slam' | 'chair' | 'splat' | 'served' | 'stuck' }
+  | { t: 'shot'; by: number; foe: number; fx: number; fy: number; x: number; y: number; fly: number; dmg: number; blocked: boolean; dead: boolean; how: 'shot' | 'hop' | 'slip' | 'slam' | 'chair' | 'splat' | 'beat' }
   | { t: 'kill'; id: number; k: string; x: number; y: number; pay: number; after: number }
   | { t: 'leak'; id: number; k: string; focus: number }
   | { t: 'split'; id: number; into: string; n: number }
@@ -272,22 +267,23 @@ export type Ev =
   | { t: 'moved'; route: number }
   | { t: 'cross'; i: number; on: boolean }
   | { t: 'lamp'; i: number; on: boolean }
-  | { t: 'coffee'; by: number; n: number; pot: boolean }
-  | { t: 'claim'; by: number; n: number }
+  | { t: 'coffee'; by: number; n: number }
+  | { t: 'sale'; by: number; id: number; n: number }
+  | { t: 'star'; by: number; n: number }
   | { t: 'placed' | 'upgraded' | 'sold'; by: number; k: string; player: number; x: number; y: number }
   | { t: 'boxes'; tx: number; ty: number; player: number }
   | { t: 'gift'; from: number; to: number; n: number }
-  | { t: 'pulse'; by: number; r: number; stun: boolean }
-  | { t: 'pop'; by: number; x: number; y: number; r: number; hits: number }
-  | { t: 'ticket'; by: number; id: number; n: number }
+  | { t: 'pulse'; by: number; r: number; hits: number }
+  | { t: 'slam'; by: number; spots: { x: number; y: number }[]; r: number }
+  | { t: 'burst'; by: number; x: number; y: number; r: number }
+  | { t: 'sent'; by: number; id: number }
+  | { t: 'meeting'; by: number; r: number; hits: number }
   | { t: 'gust'; by: number; hits: number }
-  | { t: 'cup'; by: number; id: number }
-  | { t: 'drawer'; by: number; dirs: number[] }
-  | { t: 'cake'; by: number; id: number; x: number; y: number }
-  | { t: 'tacks'; by: number; pile: number }
+  | { t: 'water'; by: number; empty: boolean }
+  | { t: 'puddle'; by: number; pile: number }
   | { t: 'roll'; by: number }
-  | { t: 'lob'; by: number; x: number; y: number; fly: number }
-  | { t: 'boom'; by: number; x: number; y: number; r: number }
+  | { t: 'lob'; by: number; x: number; y: number; fly: number; i: number }
+  | { t: 'boom'; by: number; x: number; y: number; r: number; i: number }
   | { t: 'phase'; id: number; phase: 2 | 3; called: number }
   | { t: 'calls'; id: number; n: number }
   | { t: 'cry'; id: number; r: number }
@@ -318,7 +314,6 @@ export function newTotals(): Totals {
     fromKills: 0,
     fromSalary: 0,
     fromMachines: 0,
-    fromPots: 0,
     fromBonus: 0,
     fromSales: 0,
     spent: 0,
@@ -326,7 +321,7 @@ export function newTotals(): Totals {
     leaks: {},
     lost: {},
     built: {},
-    tiers: {},
+    models: {},
     upgrades: 0,
     sold: 0,
     early: 0,

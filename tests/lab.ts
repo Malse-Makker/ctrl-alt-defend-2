@@ -3,7 +3,7 @@ import type { LevelDef } from '../src/sim/data/level-types';
 import { Game, type Options } from '../src/sim/game';
 import type { Foe } from '../src/sim/state';
 import { spawnFoe } from '../src/sim/systems/foes';
-import { TOWER_ORDER } from '../src/sim/data/towers';
+import { TOWER_ORDER, type Line } from '../src/sim/data/towers';
 
 export function lab(extra: Partial<LevelDef> = {}): LevelDef {
   return {
@@ -55,14 +55,18 @@ export function wait(g: Game, seconds: number): void {
   g.run(seconds);
 }
 
-export function build(g: Game, k: string, tx: number, ty: number, tiers: [number, number, number] = [0, 0, 0], player = 0): number {
+/** `model`: which one to order straight away: 1, 2, a3 to a5 or b3 to b5. */
+export function build(g: Game, k: string, tx: number, ty: number, model = '1', player = 0): number {
   const c = g.place(k, tx, ty, player);
   if (!c.ok) throw new Error(`${k}: ${c.why}`);
-  tiers.forEach((n, p) => {
-    for (let i = 0; i < n; i++) {
-      const u = g.upgrade(c.id!, p, player);
-      if (!u.ok) throw new Error(`${k} ${p}: ${u.why}`);
-    }
-  });
+  order(g, c.id!, model, player);
   return c.id!;
+}
+
+export function order(g: Game, id: number, model: string, player = 0): void {
+  const line: Line = model.startsWith('b') ? 2 : model.startsWith('a') ? 1 : 0;
+  while (g.tower(id)!.lv < Number(model.at(-1))) {
+    const u = g.upgrade(id, line, player);
+    if (!u.ok) throw new Error(`${g.tower(id)!.k} ${model}: ${u.why}`);
+  }
 }

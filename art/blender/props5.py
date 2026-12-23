@@ -2,7 +2,7 @@
 import math
 import random
 from kit import Model, mix
-from towers import cup
+from parts import cup
 from props import PROPS, prop, rnd
 from props2 import plate, exec_chair, fruit, on_counter
 

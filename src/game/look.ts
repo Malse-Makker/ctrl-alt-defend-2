@@ -1,16 +1,20 @@
 // How towers and colleagues behave on screen: what flies, from where, and what it does when it lands.
+import type { Line } from '../sim/data/towers';
 import { C, type Cell, type RGB } from '../render/fx';
 import type { Sfx } from '../audio/sound';
 
-type Tier3 = readonly [number, number, number];
+/** A model of the catalogue. */
+export interface Which {
+  lv: number;
+  line: Line;
+}
 
 export interface ShotLook {
-  /** A model from items.bin for these tiers, or null for something drawn as light. */
-  item: ((t: Tier3) => string) | null;
+  /** A model from items.bin for this tower, or null for something drawn as light. */
+  item: ((w: Which) => string) | null;
   /** Height and distance of the place it leaves the tower. */
   y: number;
   r: number;
-  arc?: number;
   streak?: RGB;
   bits: Cell;
   c: readonly RGB[];
@@ -21,37 +25,41 @@ const paper = [C.white, C.cream];
 const none = (bits: Cell, c: readonly RGB[], sound: Sfx): ShotLook => ({ item: null, y: 0.8, r: 0, bits, c, sound });
 export const SHOT: Record<string, ShotLook> = {
   coffee: none('puff', [C.white], 'coffee'),
-  stapler: { item: ([a]) => (a >= 4 ? 'nail' : 'staple'), y: 0.74, r: 0.5, streak: C.cream, bits: 'staple', c: [C.white, C.grey], sound: 'staple' },
-  computer: { item: ([a]) => (a >= 3 ? 'mail_red' : a >= 1 ? 'mail_clip' : 'mail'), y: 0.7, r: 0.4, bits: 'paper', c: paper, sound: 'mail' },
-  speaker: none('note', [C.cream, C.petrol], 'pulse'),
-  cabinet: none('paper', paper, 'slam'),
-  number: none('slip', [C.mustard, C.cream], 'next'),
-  microwave: none('drop', [C.leaf], 'sizzle'),
-  tacks: none('spark', [C.mustard, C.white], 'tack'),
+  stapler: { item: (w) => (w.line === 2 ? 'nail' : 'staple'), y: 0.6, r: 0.5, streak: C.cream, bits: 'staple', c: [C.white, C.grey], sound: 'staple' },
+  computer: { item: (w) => (w.line === 2 ? 'mail_clip' : w.line === 1 ? 'mail_red' : 'mail'), y: 0.7, r: 0.4, bits: 'paper', c: paper, sound: 'mail' },
+  headphones: none('note', [C.cream, C.petrol], 'pulse'),
+  stamp: none('chip', [C.tomato, C.cream], 'stamp'),
+  notes: { item: sticky, y: 0.7, r: 0.4, bits: 'paper', c: [C.mustard, C.cream], sound: 'stick' },
+  wetfloor: none('drop', [C.sky, C.white], 'slip'),
+  bin: none('paper', paper, 'lob'),
+  shredder: none('paper', paper, 'shred'),
   phone: none('spark', [C.mustard, C.cream], 'ring'),
   fan: none('paper', paper, 'wind'),
-  catapult: { item: ([a, , c]) => lobbed([a, 0, c]), y: 0.9, r: 0, arc: 2.6, bits: 'chip', c: [C.white, C.coffee], sound: 'lob' },
   lamp: none('glow', [C.cream], 'sizzle'),
-  tape: none('chip', [C.cork, C.cream], 'rip'),
+  calendar: none('paper', [C.white, C.pink], 'flap'),
   copier: none('paper', paper, 'paper'),
   chair: none('spark', [C.white, C.mustard], 'knock'),
-  cake: none('confetti', [C.pink, C.cream, C.tomato], 'splat'),
+  cooler: none('drop', [C.sky, C.white], 'glug'),
 };
 
-/** What is on the end of the ruler. */
-export function lobbed([a, , c]: Tier3): string {
-  if (c >= 2 && c >= a) return c >= 4 ? 'exercise_ball' : c >= 3 ? 'football' : 'stress_ball';
-  return a >= 4 ? 'urn' : a >= 3 ? 'thermos' : a >= 2 ? 'paperweight' : 'mug_fly';
+/** The note itself: it flies, and then it hangs on somebody. */
+export function sticky(w: Which): string {
+  return w.line === 1 ? 'sticky_red' : w.line === 2 ? 'sticky' : w.lv === 2 ? 'sticky_pink' : 'sticky';
 }
 
-/** The tape itself: its colour, how wide, and the colour of the line along the edge. */
-export function tapeLook([a, b, c]: Tier3): { c: RGB; w: number; edge: RGB; a: number } {
-  if (a >= 4) return { c: C.pink, w: 0.42, edge: C.cream, a: 0.95 };
-  if (a >= 3) return { c: [0.52, 0.55, 0.55], w: 0.38, edge: C.grey, a: 1 };
-  if (b >= 4) return { c: C.tomato, w: 0.34, edge: C.white, a: 1 };
-  if (c >= 3) return { c: C.mustard, w: 0.38, edge: C.cork, a: 0.9 };
-  if (a >= 1) return { c: C.cork, w: 0.32, edge: [0.6, 0.42, 0.25], a: 0.95 };
-  return { c: [0.94, 0.88, 0.66], w: 0.28, edge: C.white, a: 0.75 };
+/** What comes out of the bin. */
+export function thrown(w: Which): string {
+  return w.line !== 1 ? 'ball' : w.lv === 3 ? 'book' : w.lv === 4 ? 'typewriter' : 'safe';
+}
+
+/** What lies on the walkway. */
+export function puddle(w: Which): string {
+  return w.line === 2 ? 'puddle_plug' : w.line === 1 ? (w.lv > 3 ? 'puddle_wax' : 'puddle_soap') : 'puddle';
+}
+
+/** What comes down on people. */
+export function stamper(w: Which): string {
+  return w.line === 2 ? 'stamper_auto' : w.lv === 5 ? 'stamper_big' : 'stamper';
 }
 
 /** How people move: length of a step, how far they lean into it, how tall they are. */

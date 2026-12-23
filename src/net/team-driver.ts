@@ -74,7 +74,7 @@ export class TeamDriver implements Driver {
     if (c.c === 'place') r = g.canPlace(c.k, c.tx, c.ty, me);
     else if (c.c === 'upgrade') {
       const t = g.tower(c.id);
-      r = t ? g.canUpgrade(t, c.path, me) : { ok: false };
+      r = t ? g.canUpgrade(t, c.line, me) : { ok: false };
     } else if (c.c === 'sell' || c.c === 'mode' || c.c === 'turn' || c.c === 'aim') {
       const t = g.tower(c.id);
       if (!t) r = { ok: false };

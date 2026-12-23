@@ -37,10 +37,10 @@ export function roundReport(g: Game, p: Profile, realSeconds: number): Json {
     leaks: ints(t.leaks),
     leakFocus: ints(t.lost),
     built: ints(t.built),
-    pathTiers: ints(t.tiers),
+    models: ints(t.models),
     speedUse: {},
-    coffee: ints({ kills: t.fromKills, salary: t.fromSalary, machines: t.fromMachines, pots: t.fromPots, bonus: t.fromBonus, sales: t.fromSales, spent: t.spent }),
-    towers: s.towers.slice(0, 200).map((w) => ({ type: w.k, tiers: [...w.tiers], owner: w.owner, damage: Math.round(w.dmg), kills: w.kills, invested: Math.round(w.spent) })),
+    coffee: ints({ kills: t.fromKills, salary: t.fromSalary, machines: t.fromMachines, bonus: t.fromBonus, sales: t.fromSales, spent: t.spent }),
+    towers: s.towers.slice(0, 200).map((w) => ({ type: w.k, model: w.lv, line: w.line, stars: w.stars, owner: w.owner, damage: Math.round(w.dmg), kills: w.kills, invested: Math.round(w.spent) })),
   };
 }
 
