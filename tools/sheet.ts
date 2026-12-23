@@ -28,7 +28,7 @@ t2.rotateX(-Math.PI / 2);
 t2.translate(0, -0.3, 0);
 stage.scene.add(new THREE.Mesh(t2, tableMaterial(stage.u)));
 stage.setHour(Number(q.get('hour') ?? 11));
-void Puppets.load(stage, '/models/').then((p) => {
+void Puppets.load(stage, q.has('small'), '/models/').then((p) => {
   stage.scene.add(p.group);
   stage.casters.add(p.shadows);
   const f = (): void => {

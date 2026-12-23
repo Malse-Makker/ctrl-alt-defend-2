@@ -8,7 +8,7 @@ const load = (name: string): Pack => {
 };
 
 describe('model files', () => {
-  it.each(['towers', 'people', 'items', 'movers', 'l00', 'l01', 'l15'])('%s unpacks into triangles that exist', (name) => {
+  it.each(['towers', 'towers.s', 'people', 'items', 'movers', 'l00', 'l01', 'l15'])('%s unpacks into triangles that exist', (name) => {
     const p = load(name);
     expect(p.meshes.size).toBeGreaterThan(0);
     for (const m of p.meshes.values()) {
@@ -19,6 +19,16 @@ describe('model files', () => {
       // Every direction a surface faces is about one long.
       const n = new Int8Array(p.bytes(m).slice().buffer);
       for (let k = 0; k < m.v; k += 97) expect(Math.hypot(n[k * m.stride + 8], n[k * m.stride + 9], n[k * m.stride + 10]), m.name).toBeGreaterThan(100);
+    }
+  });
+
+  it('has every tower and every moving part in the light pack for phones as well', () => {
+    const [full, small] = [load('towers'), load('towers.s')];
+    expect([...small.meshes.keys()].sort()).toEqual([...full.meshes.keys()].sort());
+    for (const [name, m] of full.meshes) {
+      const s = small.meshes.get(name)!;
+      expect(s.parts.map((p) => [p.name, p.anim, p.show]), name).toEqual(m.parts.map((p) => [p.name, p.anim, p.show]));
+      expect(s.lo[1] + s.span[1], name).toBeCloseTo(m.lo[1] + m.span[1], 1);
     }
   });
 });

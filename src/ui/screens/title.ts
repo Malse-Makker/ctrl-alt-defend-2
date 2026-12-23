@@ -17,12 +17,15 @@ export interface TitleApi {
   options(): void;
   /** An easy day or a normal one. */
   easy(on: boolean): void;
+  /** The pass and the whole screen, top right. */
+  corner: HTMLElement;
   extras: { label: string; icon: IconName; go(): void; /** Something new behind it. */ dot?: boolean }[];
 }
 
 const cap = (word: string, tone = ''): HTMLElement => h('span', { class: `big ${tone}` }, h('span', {}, word));
 
 export function titleScreen(api: TitleApi): Screen {
+  const x = (icon: IconName): HTMLElement[] => api.extras.filter((e) => e.icon === icon).map((e) => key(e.label, e.go, { cls: e.dot ? 'dot' : '', icon: e.icon }));
   const el = h(
     'main',
     { class: `title${api.keys ? ' desk' : ''}` },
@@ -33,8 +36,9 @@ export function titleScreen(api: TitleApi): Screen {
       { class: 'menu', 'aria-label': 'Main menu' },
       api.resume ? key(['Back to work', h('small', {}, `${api.resume.floor}, wave ${api.resume.wave}`)], api.resumeDay, { tone: 'red', cls: 'main', icon: 'play' }) : key(['Clock in', h('small', {}, api.floor ? `Floor ${api.floor.id}, ${api.floor.name}` : 'Your first day')], api.play, { tone: 'red', cls: 'main', icon: 'play' }),
       pace(api.settings.easy, api.easy),
-      h('div', { class: 'more' }, key('Choose a floor', api.lift, { icon: 'lift' }), api.extras.map((x) => key(x.label, x.go, { cls: x.dot ? 'dot' : '', icon: x.icon })), key('Handbook', api.handbook, { icon: 'book' }), key('Settings', api.options, { icon: 'gear' })),
+      h('div', { class: 'more' }, api.floor ? key('Floors', api.lift, { icon: 'lift' }) : null, x('day'), x('people'), x('sticker'), x('gift'), key('Handbook', api.handbook, { icon: 'book' }), key('Settings', api.options, { icon: 'gear' })),
     ),
+    api.corner,
     h('p', { class: 'build num' }, `${__VERSION__}`),
   );
   return { el };

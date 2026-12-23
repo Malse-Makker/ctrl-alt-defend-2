@@ -29,7 +29,7 @@ MATTERMOST_WEBHOOK = os.environ.get("MATTERMOST_WEBHOOK_URL", "").strip()
 TRUSTED_PROXIES = int(os.environ.get("TRUSTED_PROXIES", "2"))
 
 RESULTS = {"won", "burnout", "gaveup"}
-MODES = {"career", "bossrush", "endless", "multiplayer"}
+MODES = {"career", "daily", "bossrush", "endless", "multiplayer"}
 MAX_BODY = 64 * 1024
 
 app = Flask(__name__)
@@ -228,7 +228,7 @@ def neutralise(text):
 
 
 def where(r):
-    names = {"career": "Floor", "multiplayer": "Multiplayer, floor", "bossrush": "Boss Rush, floor", "endless": "Endless, floor"}
+    names = {"career": "Floor", "daily": "Today's job, floor", "multiplayer": "Multiplayer, floor", "bossrush": "Boss Rush, floor", "endless": "Endless, floor"}
     return f"{names[r['mode']]} {r['level']}"
 
 

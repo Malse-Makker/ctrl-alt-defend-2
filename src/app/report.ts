@@ -16,7 +16,7 @@ export function roundReport(g: Game, p: Profile, realSeconds: number): Json {
     commit: __COMMIT__,
     player: p.id,
     level: s.level,
-    mode: s.players > 1 ? 'multiplayer' : s.mode,
+    mode: s.players > 1 ? 'multiplayer' : s.twist ? 'daily' : s.mode,
     seed: s.seed >>> 0,
     result: s.reason ?? 'gaveup',
     stars: g.stars,

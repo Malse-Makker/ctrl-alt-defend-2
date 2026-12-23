@@ -22,6 +22,7 @@ import { showcase } from './acts';
 import { computeStats } from '../sim/stats';
 import { spotsFor } from '../sim/bots';
 import { Notes } from '../ui/notes';
+import { buzz } from '../ui/buzz';
 import { cls, h, text } from '../ui/dom';
 import type { Driver } from './driver';
 import { Guide } from './guide';
@@ -487,7 +488,13 @@ export class Round {
       else this.select(t.id);
       return;
     }
-    if (this.onCat(x, y)) return this.view.pet();
+    if (this.onCat(x, y)) {
+      this.view.pet();
+      buzz([20, 60, 20, 60, 20]);
+      this.app.store.count('pets');
+      this.app.store.keep();
+      return;
+    }
     const f = this.foeUnder(x, y);
     if (f !== null) {
       const b = this.view.bodies.get(f);
@@ -758,6 +765,7 @@ export class Round {
         case 'kill':
           if (COLLEAGUES[e.k].boss) {
             this.closer(() => ({ x: e.x, z: e.y }), 1.7, 1.5);
+            buzz([40, 40, 40, 40, 160]);
             if (!this.crew && !app.stage.calm) this.slowly = 1.25;
           }
           break;
@@ -765,7 +773,9 @@ export class Round {
           if (app.store.first('tools', 'cat')) this.notes.announce('The cat helps you!', 'She stops one person. Then she sleeps.', { sec: 3.4, img: app.catPic() });
           break;
         case 'sip':
-          if (e.player === this.me) app.store.first('tools', 'cup');
+          if (e.player !== this.me) break;
+          app.store.first('tools', 'cup');
+          buzz(12);
           break;
         case 'undone':
           if (this.crew && this.hand) this.look();
@@ -802,7 +812,14 @@ export class Round {
         case 'phone':
           this.endChore();
           break;
+        case 'leak':
+          buzz(70);
+          break;
+        case 'upgraded':
+          if (e.player === this.me) buzz(16);
+          break;
         case 'placed':
+          if (e.player === this.me) buzz(12);
           if (this.crew && this.hand) this.look();
           break;
         case 'sold':

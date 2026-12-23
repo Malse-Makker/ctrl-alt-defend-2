@@ -1,5 +1,6 @@
 import './ui/base.css';
 import { App } from './app/app';
+import { offline } from './app/device';
 import { Flow } from './app/flow';
 import { LEVELS } from './sim/data/levels';
 
@@ -20,6 +21,7 @@ try {
   const flow = new Flow(app);
   const q = new URLSearchParams(location.search);
   await flow.start();
+  offline();
   // For looking at a floor straight away while building the game.
   if (import.meta.env.DEV) {
     const { BOTS } = await import('./sim/bots');

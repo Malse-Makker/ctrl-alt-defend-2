@@ -6,6 +6,7 @@
 .meet .hole { position: absolute; left: 50%; top: 10px; width: 54px; height: 10px; margin-left: -27px; border-radius: 5px; background: #2b3330; box-shadow: 0 1px 2px #000 inset; }
 .meet header { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: center; margin-bottom: 14px; }
 .meet header > img { width: 96px; height: 96px; object-fit: cover; background: #0f6d71; border-radius: 6px; }
+.meet header:has(> .hear) { grid-template-columns: 96px 1fr auto; } .hear { align-self: start; } .key.hear > .cap { color: var(--chalk); width: 44px; height: 44px; min-height: 0; padding: 0; }
 .meet.boss header > img { background: var(--tomato); }
 .meet h2 { font-size: 28px; line-height: 1.1; font-weight: 780; }
 .meet .signs { display: flex; gap: 6px; margin-top: 7px; min-height: 38px; }
@@ -33,13 +34,13 @@
 .versus { display: grid; gap: 5px; min-width: 0; } .faces { display: flex; align-items: center; } .faces .sgn { margin-right: 6px; } .faces img { width: 46px; height: 46px; margin: -5px -2px; }
 
 @media (max-width: 699px) and (orientation: portrait) {
-  .meet { padding: 27px 15px 13px; width: min(400px, 100%); } .meet header { grid-template-columns: 72px 1fr; gap: 12px; margin-bottom: 14px; } .meet header > img { width: 72px; height: 72px; } .meet h2 { font-size: 23px; } .meet .signs { margin-top: 4px; }
+  .meet { padding: 27px 15px 13px; width: min(400px, 100%); } .meet header { grid-template-columns: 72px 1fr; gap: 12px; margin-bottom: 14px; } .meet header:has(> .hear) { grid-template-columns: 72px 1fr auto; } .meet header > img { width: 72px; height: 72px; } .meet h2 { font-size: 23px; } .meet .signs { margin-top: 4px; }
   .films { grid-template-columns: 1fr; gap: 14px; } .films figcaption { grid-template-columns: auto 1fr; align-items: center; gap: 8px; margin-top: 5px; } .films .say { font-size: 15px; line-height: 1.3; }
   .meet footer { gap: 8px; margin-top: 10px; } .good img { width: 42px; height: 42px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   .meet { width: min(600px, 100%); padding: 10px 14px 9px; } .meet .hole { display: none; }
-  .meet header { grid-template-columns: 46px 1fr; gap: 10px; margin-bottom: 11px; } .meet header > img { width: 46px; height: 46px; } .meet header > div { display: flex; align-items: center; justify-content: space-between; } .meet h2 { font-size: 21px; } .meet .signs { margin: 0; }
+  .meet header { grid-template-columns: 46px 1fr; gap: 10px; margin-bottom: 11px; } .meet header:has(> .hear) { grid-template-columns: 46px 1fr auto; } .key.hear > .cap { width: 36px; height: 36px; } .meet header > img { width: 46px; height: 46px; } .meet header > div { display: flex; align-items: center; justify-content: space-between; } .meet h2 { font-size: 21px; } .meet .signs { margin: 0; }
   .films figcaption { grid-template-columns: auto 1fr; align-items: center; gap: 6px; margin-top: 4px; } .films .say { font-size: 14px; line-height: 1.25; } .cast { height: 38px; } .cast img { width: 44px; height: 44px; }
   .meet footer { margin-top: 5px; } .good img { width: 38px; height: 38px; } .meet .ok > .cap { min-height: 38px; font-size: 17px; }
   .meet.tool { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; width: min(660px, 100%); } .tool header { grid-column: 1 / -1; } .meet.tool header > img { width: 58px; height: 58px; } .tool .win { grid-row: 2 / 4; } .tool .say { margin: 0; font-size: 16px; }

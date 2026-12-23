@@ -4,7 +4,8 @@ import { recognitionFor, recordPay } from '../sim/economy';
 import { machineScreen } from '../ui/screens/machine';
 import { promotionScreen } from '../ui/screens/promotion';
 import { PROMOTION_RECOGNITION, SMOKE_FOCUS, owned, perkOptions, perkWaiting } from './perks';
-import { LEVELS } from '../sim/data/levels';
+import { LEVELS, LEVEL_COUNT } from '../sim/data/levels';
+import type { Room } from '../render/room';
 import { TITLE } from '../sim/data/levels/title';
 import { LocalDriver } from '../game/driver';
 import { Round } from '../game/round';
@@ -22,8 +23,14 @@ import { lastSeat } from '../net/link';
 import { Attract } from './attract';
 import { Team } from './team';
 import type { App } from './app';
-import { savedRound, saveRound, type Saved } from './profile';
-import { roundReport, sendFeedback, sendRound } from './report';
+import { BADGES, badges, newBadge, savedRound, saveRound, sitDown, type Saved } from './profile';
+import { award, remember, type Sticker } from './stickers';
+import { JOB_FROM, JOB_PAY, dayOf, jobOf, jobOptions, type Job } from './today';
+import { canFill, fetchAhead, fill, stayAwake } from './device';
+import { corner, faceOf, freshStickers, passScreen, stickerScreen, todayScreen, twistSign } from '../ui/screens/extras';
+import { voice } from '../ui/voice';
+import { buzzing } from '../ui/buzz';
+import { roundReport, score, sendFeedback, sendRound } from './report';
 
 export class Flow {
   private screen: Screen | null = null;
@@ -56,6 +63,8 @@ export class Flow {
   private click = (): void => this.app.sound.play('click');
 
   /** One thing at a time: doors that are closing do not listen. */
+  private ahead = 0;
+
   private async once(f: () => Promise<void>): Promise<void> {
     if (this.busy) return;
     this.busy = true;
@@ -85,6 +94,9 @@ export class Flow {
   }
 
   async start(): Promise<void> {
+    const { settings } = this.app.store.p;
+    voice.auto = settings.voice;
+    buzzing(!settings.calm);
     await this.lobby();
     this.title();
     const code = new URLSearchParams(location.search).get('join');
@@ -99,6 +111,12 @@ export class Flow {
     const { p } = app.store;
     const save = savedRound();
     const id = app.store.reach;
+    // What you did before there were stickers counts as well.
+    if (award(p).length) app.store.keep();
+    clearTimeout(this.ahead);
+    this.ahead = window.setTimeout(() => {
+      if (!this.round) void fetchAhead([...Array(Math.min(LEVEL_COUNT, id + 1))].map((_, i) => i + 1).reverse());
+    }, 4000);
     this.put(
       titleScreen({
         floor: p.rounds > 0 && LEVELS[id] ? { id, name: LEVELS[id].name } : null,
@@ -126,16 +144,124 @@ export class Flow {
           this.options();
         },
         easy: this.easy,
+        corner: corner({ name: p.name, face: app.face(faceOf(p.face)), pass: () => {
+          this.click();
+          this.passes();
+        }, fill: canFill() && matchMedia('(pointer: coarse)').matches ? () => {
+          this.click();
+          void fill();
+        } : null }),
         extras: [
-          { label: 'Work as a team', icon: 'people', go: () => {
+          ...(this.known >= JOB_FROM ? [{ label: 'Today’s job', icon: 'day' as const, dot: p.today?.day !== dayOf(new Date()), go: () => {
+            this.click();
+            this.today();
+          } }] : []),
+          // On your very first day there is one thing to do.
+          ...(p.rounds > 0 ? [{ label: 'Stickers', icon: 'sticker' as const, dot: p.stickers.length > p.looked, go: () => {
+            app.sound.play('paper');
+            this.stickers();
+          } }] : []),
+          { label: 'Team', icon: 'people', go: () => {
             this.click();
             this.door('');
           } },
-          { label: 'Perks', icon: 'gift', dot: perkWaiting(p), go: () => {
+          ...(p.rounds > 0 ? [{ label: 'Perks', icon: 'gift' as const, dot: perkWaiting(p), go: () => {
             this.click();
             this.machine();
-          } },
+          } }] : []),
         ],
+      }),
+    );
+  }
+
+  private readonly stickerPic = (s: Sticker): string => ('kind' in s.pic ? this.app.stickerPic(s.pic.kind, s.pic.tall, s.pic.mid) : '');
+
+  /** The lid of your laptop. */
+  private stickers(): void {
+    const { store } = this.app;
+    this.put(
+      stickerScreen({
+        profile: store.p,
+        pic: this.stickerPic,
+        back: () => {
+          this.click();
+          this.title();
+        },
+      }),
+    );
+    store.p.looked = store.p.stickers.length;
+    store.keep();
+  }
+
+  /** The job of the day. */
+  private today(): void {
+    const { app } = this;
+    const { p } = app.store;
+    const job = this.jobFor(dayOf(new Date()));
+    this.put(
+      todayScreen({
+        job,
+        had: p.today,
+        cat: app.catPic(),
+        go: () => {
+          this.click();
+          void this.job(job.day);
+        },
+        back: () => {
+          this.click();
+          this.title();
+        },
+      }),
+    );
+  }
+
+  /** The highest floor you have finished. */
+  private get known(): number {
+    return Math.max(0, ...Object.entries(this.app.store.p.stars).filter(([, n]) => n > 0).map(([f]) => Number(f)));
+  }
+
+  /** What you started today stays your job, also after you have learned a new floor. */
+  private jobFor(day: number): Job {
+    const { today } = this.app.store.p;
+    return jobOf(day, today?.day === day ? today.known : this.known);
+  }
+
+  private async job(day: number): Promise<void> {
+    const job = this.jobFor(day);
+    await this.once(() => this.work(new LocalDriver(new Game(LEVELS[job.floor], { ...jobOptions(job), easy: this.app.store.p.settings.easy }))));
+  }
+
+  /** Who is playing? Somebody else means another drawer, so the page starts again. */
+  private passes(): void {
+    const { app } = this;
+    const { p } = app.store;
+    const sit = (slot: number): void => {
+      sitDown(slot);
+      location.reload();
+    };
+    app.store.keep();
+    this.over(
+      passScreen({
+        list: badges(),
+        most: BADGES,
+        face: (k) => app.face(k),
+        click: this.click,
+        sit,
+        make: (name, face) => {
+          const slot = newBadge(name, face, p.settings);
+          if (slot !== null) sit(slot);
+        },
+        change: (name, face) => {
+          this.click();
+          Object.assign(p, { name, face });
+          app.store.keep();
+          this.over(null);
+          this.title();
+        },
+        close: () => {
+          this.click();
+          this.over(null);
+        },
       }),
     );
   }
@@ -223,9 +349,14 @@ export class Flow {
           } else if (what === 'quality') {
             app.gov.choose();
             app.fit();
+          } else if (what === 'voice') {
+            voice.auto = settings.voice;
+            if (settings.voice) voice.say('Hello! I will read for you.');
+            else voice.hush();
           } else {
             app.stage.calm = settings.calm;
             document.documentElement.dataset.calm = settings.calm ? '1' : '';
+            buzzing(!settings.calm);
           }
           app.store.keep();
         },
@@ -378,11 +509,23 @@ export class Flow {
     const { app } = this;
     const { level } = driver.game;
     const { id } = level;
+    stayAwake(true);
     await app.doors.around(
       String(id),
       level.name,
       async () => {
-        const room = await app.floor(level);
+        let room: Room;
+        try {
+          room = await app.floor(level);
+        } catch {
+          // No connection, and this floor has not been here before. The doors open where you were.
+          stayAwake(false);
+          this.over(noticeScreen('The lift does not go there', 'This floor is not on your device yet. Try again when you have a connection.', 'OK', () => {
+            this.click();
+            this.over(null);
+          }));
+          return;
+        }
         this.put(null);
         this.over(null);
         const started = performance.now();
@@ -397,6 +540,9 @@ export class Flow {
         if (!driver.crew) round.breather(owned(app.store.p, 'smoke'), app.perkPic('smoke'), () => this.smoke(round));
         app.show({ frame: (dt) => round.frame(dt), fit: () => round.fit(), dispose: () => round.dispose() });
         app.sound.music({ scene: 'plan', heat: 0, tune: id - 1 });
+        const { twist } = driver.game;
+        const now = driver.game.s.twist;
+        if (twist && now) round.notes.announce(twist.name, twist.line, { sec: 4.5, sign: twistSign(now), img: twistSign(now) ? undefined : app.catPic() });
       },
       () => app.sound.play('lift'),
     );
@@ -432,7 +578,7 @@ export class Flow {
         again: () => {
           this.click();
           saveRound(null);
-          void this.play(g.level.id, { mode: g.s.mode });
+          void (g.s.twist ? this.job(g.s.seed) : this.play(g.level.id, { mode: g.s.mode }));
         },
         options: () => {
           this.click();
@@ -454,6 +600,8 @@ export class Flow {
   }
 
   private async home(at?: number): Promise<void> {
+    stayAwake(false);
+    voice.hush();
     await this.once(async () => {
       await this.app.doors.around('', 'Lobby', async () => {
         this.over(null);
@@ -474,18 +622,32 @@ export class Flow {
     const { team } = this;
     if (!team) saveRound(null);
     p.rounds++;
+    stayAwake(false);
+    remember(p, g, !!team);
+    const job = g.s.twist !== null;
     const flawless = g.s.focus >= g.s.focusMax;
     const before = p.stars[id] ?? 0;
     const wasBest = p.best[id];
     let gain = 0;
-    if (g.s.phase === 'won' && g.s.mode === 'career') {
+    if (g.s.phase === 'won' && g.s.mode === 'career' && !job) {
       const had = before ? recognitionFor(before, (wasBest ?? 0) >= 100) : 0;
       // The first time counts in full, doing better counts for the difference, and showing up again for a little.
       gain = Math.max(before ? 2 : 0, recognitionFor(g.stars, flawless) - had);
       p.stars[id] = Math.max(before, g.stars);
       p.best[id] = Math.max(wasBest ?? 0, flawless ? 100 : Math.min(99, Math.ceil((g.s.focus / g.s.focusMax) * 100)));
     }
-    let record = wasBest !== undefined && (p.best[id] ?? 0) > wasBest;
+    let record = !job && wasBest !== undefined && (p.best[id] ?? 0) > wasBest;
+    if (job) {
+      const old = p.today?.day === g.s.seed ? p.today : null;
+      const won = g.s.phase === 'won';
+      const now = { day: g.s.seed, known: old?.known ?? this.known, score: score(g), stars: g.stars, won };
+      if (won && !old?.won) {
+        gain = JOB_PAY;
+        app.store.count('jobs');
+      }
+      record = !!old && now.score > old.score;
+      p.today = old && old.score > now.score ? { ...old, won: old.won || won } : now;
+    }
     if (g.s.mode !== 'career') {
       // Waves you got through. The one that sent you home does not count.
       const key = `${g.s.mode}:${id}`;
@@ -496,17 +658,18 @@ export class Flow {
       p.records[key] = Math.max(had, got);
     }
     // The first time you finish floor 5, 10 or 15 somebody upstairs notices.
-    const promoted = g.s.phase === 'won' && g.s.mode === 'career' && id % 5 === 0 && p.promoted < id;
+    const promoted = !job && g.s.phase === 'won' && g.s.mode === 'career' && id % 5 === 0 && p.promoted < id;
     if (promoted) {
       p.promoted = id;
       p.recognition += PROMOTION_RECOGNITION;
     }
     p.recognition += gain;
+    const fresh = award(p);
     app.store.keep();
     const report = roundReport(g, p, real);
     // One report per day: the host sends it.
     if (!team || team.host) void sendRound(report);
-    const next = g.s.mode === 'career' ? LEVELS[id + 1] : undefined;
+    const next = g.s.mode === 'career' && !job ? LEVELS[id + 1] : undefined;
     let told = !promoted;
     /** Whatever you choose next, the news comes first. */
     const first = (go: () => void) => (): void => {
@@ -525,11 +688,12 @@ export class Flow {
         seconds: r.seconds,
         recognition: gain,
         record,
+        stickers: freshStickers(fresh, this.stickerPic),
         sound: app.sound,
         cards: { face: (k, big) => app.face(k, big), towerPic: (k, t) => app.towerPic(k, t), films: app.films, shop: g.shop },
         easy: team ? null : { on: p.settings.easy, set: this.easy },
         next: next ? { label: `Floor ${id + 1}`, go: first(() => void this.play(id + 1)) } : null,
-        again: first(() => void this.play(id, { mode: g.s.mode })),
+        again: first(() => void (job ? this.job(g.s.seed) : this.play(id, { mode: g.s.mode }))),
         lift: first(() => void this.home(Math.min(id + (g.s.phase === 'won' && next ? 1 : 0), app.store.reach))),
         team: team ? {
           back: first(() => void this.toMeeting()),

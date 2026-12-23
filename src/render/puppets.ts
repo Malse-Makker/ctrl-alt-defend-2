@@ -131,8 +131,9 @@ export class Puppets {
     private readonly packs: { people: Pack; towers: Pack; movers: Pack; items: Pack },
   ) {}
 
-  static async load(stage: Stage, base = 'models/'): Promise<Puppets> {
-    const [people, towers, movers, items] = await Promise.all(['people', 'towers', 'movers', 'items'].map((n) => Pack.load(`${base}${n}.bin?v=${__MODELS__}`)));
+  /** `small`: towers with fewer corners, for a screen where nobody can see them. */
+  static async load(stage: Stage, small = false, base = 'models/'): Promise<Puppets> {
+    const [people, towers, movers, items] = await Promise.all(['people', small ? 'towers.s' : 'towers', 'movers', 'items'].map((n) => Pack.load(`${base}${n}.bin?v=${__MODELS__}`)));
     return new Puppets(stage, { people, towers, movers, items });
   }
 

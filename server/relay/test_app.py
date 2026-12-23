@@ -67,6 +67,13 @@ def test_round_is_stored(relay):
         assert json.loads(row["data"])["towers"][0]["type"] == "computer"
 
 
+def test_daily_round_keeps_its_own_mode(relay):
+    mod, client, _ = relay
+    assert client.post("/api/round", json=sample_round(mode="daily")).status_code == 200
+    with mod.app.app_context():
+        assert json.loads(mod.db().execute("SELECT data FROM rounds").fetchone()["data"])["mode"] == "daily"
+
+
 @pytest.mark.parametrize(
     "bad",
     [

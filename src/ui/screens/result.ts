@@ -14,6 +14,8 @@ export interface ResultApi {
   seconds: number;
   recognition: number;
   record: boolean;
+  /** What you have just earned for your laptop. */
+  stickers: HTMLElement | null;
   sound: Sound;
   cards: MeetApi;
   /** An easy day or a normal one. Null in a team. */
@@ -94,7 +96,7 @@ export function resultScreen(api: ResultApi): Screen {
       'div',
       { class: 'card' },
       h('span', { class: 'clip', 'aria-hidden': 'true' }),
-      h('header', {}, h('div', {}, h('h2', {}, s.mode === 'bossrush' ? `Boss Rush, ${g.level.name}` : s.mode === 'endless' ? `Endless, ${g.level.name}` : g.level.name), h('p', {}, head)), s.mode === 'career' && won ? st : stamp),
+      h('header', {}, h('div', {}, h('h2', {}, s.twist ? `Today’s job, ${g.level.name}` : s.mode === 'bossrush' ? `Boss Rush, ${g.level.name}` : s.mode === 'endless' ? `Endless, ${g.level.name}` : g.level.name), h('p', {}, head)), s.mode === 'career' && won ? st : stamp),
       h(
         'div',
         { class: 'sums' },
@@ -110,8 +112,9 @@ export function resultScreen(api: ResultApi): Screen {
         { class: 'who2' },
         best && best.dmg > 0 ? h('div', {}, h('img', { src: api.cards.towerPic(best.k, modelKey(best.lv, best.line)) ?? '', alt: '' }), h('p', {}, h('b', {}, modelName(TOWERS[best.k], best.lv, best.line)), ` sent ${best.kills} people away. Your best tower.`)) : null,
       ),
+      api.stickers,
       worst.length ? h('section', { class: 'through' }, h('h3', {}, 'They got to your desk'), worst.map(([k, n]) => h('button', { type: 'button', class: 'got', 'aria-label': `${COLLEAGUES[k].name} cost you ${Math.round(n)} Focus. What helps?`, onclick: () => look(k) }, h('img', { src: api.cards.face(k), alt: '' }), h('span', { class: 'cost num' }, `-${Math.round(n)}`), helpers(api.cards, k, innerWidth < 480 ? 3 : 5) ?? h('span', {}, COLLEAGUES[k].help)))) : null,
-      s.mode === 'career' ? (won ? h('div', { class: 'recog' }, h('p', {}, api.recognition > 0 ? [h('b', { class: 'num' }, `+${api.recognition}`), ' Recognition from upstairs.'] : 'Upstairs has seen this before.', api.record ? ' Your best day on this floor.' : ''), stamp) : null) : h('div', { class: 'recog' }, h('p', {}, api.recognition > 0 ? [h('b', { class: 'num' }, `+${api.recognition}`), ' Recognition from upstairs.'] : '', api.record ? ' Further than ever on this floor.' : ' You have been further than this.')),
+      s.mode === 'career' ? (won ? h('div', { class: 'recog' }, h('p', {}, api.recognition > 0 ? [h('b', { class: 'num' }, `+${api.recognition}`), ' Recognition from upstairs.'] : 'Upstairs has seen this before.', api.record ? s.twist ? ' Your best of today.' : ' Your best day on this floor.' : ''), stamp) : null) : h('div', { class: 'recog' }, h('p', {}, api.recognition > 0 ? [h('b', { class: 'num' }, `+${api.recognition}`), ' Recognition from upstairs.'] : '', api.record ? ' Further than ever on this floor.' : ' You have been further than this.')),
       ask,
       !won && api.easy ? h('div', { class: 'soft' }, pace(api.easy.on, api.easy.set), h('span', {}, 'On an easy day everybody gives up sooner.')) : null,
       api.team ? h('footer', {}, key('Back to the team', api.team.back, { tone: 'red', cls: 'wide2', icon: 'people' }), key('Leave the team', api.team.leave, { icon: 'door' })) : h('footer', {}, api.next && won ? key(api.next.label, api.next.go, { tone: 'red', cls: 'wide2', icon: 'up' }) : key(won ? 'Play again' : 'Try again', api.again, { tone: 'red', cls: 'wide2', icon: 'retry' }), api.next && won ? key('Again', api.again, { icon: 'retry' }) : null, key('Lift', api.lift, { icon: 'lift' })),

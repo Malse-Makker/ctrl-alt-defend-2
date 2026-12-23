@@ -33,5 +33,11 @@ export const ICON = {
   happy: svg('<circle cx="12" cy="12" r="9"/><path d="M7.800 13.500c1.600 4 6.800 4 8.400 0zM9 9v.1M15 9v.1"/>'),
   turn: svg('<path d="M18.5 8.500A7.5 7.5 0 1 0 19.5 13M19 4v4.800h-4.8"/>'),
   undo: svg('<path d="M9 4 3.500 9.500 9 15M4 9.500h10a5.200 5.200 0 0 1 0 10.400H9.500" stroke-width="3"/>'),
+  pen: svg('<path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500" stroke-linejoin="round"/>'),
+  plus: svg('<path d="M12 4.500v15M4.500 12h15" stroke-width="3"/>'),
+  full: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" stroke-width="2.600"/>'),
+  day: svg('<path d="M4 6h16v14.500H4zM4 10.500h16M8 3.500v4M16 3.500v4"/><path d="M8.500 14h3v3h-3z" fill="currentColor"/>'),
+  sticker: svg('<path d="M20.500 12A8.500 8.500 0 1 1 12 3.500c0 5 3 8.500 8.500 8.500zM12 3.500l8.500 8.500" stroke-linejoin="round"/>'),
+  phone: svg('<path d="M7 2.500h10v19H7zM10.500 18.500h3M12 6v6.500M9.300 10l2.700 2.700L14.700 10" stroke-linejoin="round"/>'),
 } as const;
 export type IconName = keyof typeof ICON;

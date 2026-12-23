@@ -89,6 +89,11 @@ if __name__ == '__main__':
         elif a == 'towers':
             from towers import catalogue
             puppets('towers', catalogue(), 0.4, 0.8)
+        elif a == 'towers.s':  # for phones: a third fewer triangles, and as much less to download
+            from towers import catalogue
+            kit.Model.lite = True
+            puppets('towers.s', catalogue(), 0.4, 0.56)
+            kit.Model.lite = False
         elif a == 'movers':
             from props import MOVERS
             puppets('movers', MOVERS, 0.5, 0.8)

@@ -2,6 +2,7 @@
 import './notes.css';
 import { sign, type SignName } from './signs';
 import { cls, h, text } from './dom';
+import { voice } from './voice';
 
 export class Notes {
   readonly el: HTMLElement;
@@ -65,6 +66,7 @@ export class Notes {
       return;
     }
     this.memo.replaceChildren(...[m.img ? h('img', { src: m.img, alt: '' }) : m.sign ? h('span', { class: 'sgn', html: sign(m.sign[0], m.sign[1], 46) }) : null, h('div', {}, h('b', {}, m.title), m.line ? h('span', {}, m.line) : null)].filter((e) => e !== null));
+    if (voice.auto && m.line) voice.say(`${m.title}. ${m.line}`);
     cls(this.memo, 'boss', m.boss);
     this.memo.classList.remove('off');
     this.memo.classList.remove('in');

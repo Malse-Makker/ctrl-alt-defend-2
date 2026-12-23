@@ -60,7 +60,7 @@ export class App {
   static async open(): Promise<App> {
     const stage = new Stage(document.querySelector<HTMLCanvasElement>('#stage')!);
     const font = (f: string): Promise<unknown> => document.fonts.load(f).catch(() => null);
-    const [pup] = await Promise.all([Puppets.load(stage), font('750 20px "National Park Variable"'), font('700 20px "Barlow Condensed"')]);
+    const [pup] = await Promise.all([Puppets.load(stage, matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600), font('750 20px "National Park Variable"'), font('700 20px "Barlow Condensed"')]);
     const fx = new Fx(stage);
     const app = new App(stage, pup, fx, new Portraits(stage, pup), document.querySelector('#ui')!);
     stage.resize(innerWidth, innerHeight);
@@ -137,6 +137,12 @@ export class App {
   /** The cat on your desk. */
   catPic(): string {
     return this.shots.take({ kind: 'items/cat', size: 176, tall: 0.62, mid: 0.25, pitch: 0.2, pose: { turn: 0.25 } });
+  }
+
+  /** What is printed on a sticker. */
+  stickerPic(kind: string, tall?: number, mid?: number): string {
+    const high = this.pup.height(kind);
+    return this.shots.take({ kind, size: 208, tall: tall ?? Math.max(1.05, high * 0.86 + 0.42), mid: mid ?? high * 0.44, pitch: kind.startsWith('towers') ? 0.5 : 0.24, pose: { turn: kind.startsWith('towers') ? -0.5 : 0.3 } });
   }
 
   /** Something out of the vending machine. */

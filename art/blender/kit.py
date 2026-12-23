@@ -96,6 +96,7 @@ def rot(r):
 # ------------------------------------------------------------------ the model
 class Model:
     detail = 1.0  # scales how round round things are
+    lite = False  # for phones: two steps in a soft edge instead of three, one in a small edge
 
     def _seg(self, n, lo=5):
         return max(min(lo, n), int(round(n * Model.detail)))
@@ -255,6 +256,8 @@ class Model:
         """Softly rounded box (cushions, housings, keycaps): n segments per rounded edge."""
         hx, hy, hz = w / 2, h / 2, d / 2
         b = min(b, hx, hy, hz)
+        if Model.lite:
+            n = min(n, 1 if b < 0.035 else 2)
 
         def axis(hh):
             lo = [-hh + b - b * math.tan((1 - i / n) * math.pi / 4) for i in range(n)]
@@ -595,6 +598,7 @@ FONT_PATH = None
 
 def _outline(sp, steps=3):
     """The corners of one closed curve of a letter."""
+    steps = 1 if Model.lite else steps
     from mathutils.geometry import interpolate_bezier
     if sp.type != 'BEZIER':
         return [(p.co.x, p.co.y) for p in sp.points]

@@ -6,6 +6,7 @@ import { cls, h } from '../ui/dom';
 import { ICON } from '../ui/icons';
 import { Pointer, middle, type Spot } from '../ui/pointer';
 import { sign, type SignName } from '../ui/signs';
+import { voice } from '../ui/voice';
 
 export interface Desk {
   g: Game;
@@ -204,6 +205,7 @@ export class Guide {
     cls(this.coach, 'hide', !s);
     if (!s || s[1] === this.said) return;
     this.said = s[1];
+    if (voice.auto) voice.say(s[1]);
     const pic = s[0].includes('/') || s[0].includes(':') ? h('img', { src: s[0], alt: '' }) : h('span', { class: 'sgn', html: sign(s[0] as SignName, s[0] === 'many' ? 'warn' : s[0] === 'yes' ? 'good' : 'power', 32) });
     this.coach.replaceChildren(pic, h('span', {}, s[1]));
   }

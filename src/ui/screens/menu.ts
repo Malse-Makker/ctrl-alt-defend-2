@@ -1,6 +1,8 @@
 import { h, text } from '../dom';
 import { key, trap, type Screen } from './kit';
 import type { Settings } from '../../app/profile';
+import { canFill, canInstall, fill, filled, install } from '../../app/device';
+import { voice } from '../voice';
 
 /** The memo you hang on your chair when you walk away. */
 export function menuScreen(o: { floor: string; resume(): void; again(): void; options(): void; leave(): void; team: boolean; stop?(): void }): Screen {
@@ -13,7 +15,7 @@ export function menuScreen(o: { floor: string; resume(): void; again(): void; op
       h('h2', {}, 'Back in five'),
       h('p', {}, o.team ? 'Your team keeps working while you read this.' : `${o.floor} waits for you.`),
       h('div', { class: 'list' }, key('Back to work', o.resume, { tone: 'red', icon: 'play' }), o.team ? null : key('Start this day over', o.again, { icon: 'retry' }), key('Settings', o.options, { icon: 'gear' }), o.stop ? key('Stop this day for everyone', o.stop, { icon: 'close' }) : null, key(o.team ? 'Leave the team' : 'Go home', o.leave, { icon: 'door' })),
-      h('dl', { class: 'keys' }, ([['Space', 'next wave'], ['1 to R', 'pick a tower'], ['Shift', 'keep building'], ['A S D', 'upgrade'], ['T, X', 'target, sell'], ['P, F', 'pause, speed'], ['Delete', 'Ctrl Alt Del']] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
+      h('dl', { class: 'keys' }, ([['Space', 'next wave'], ['1 to R', 'pick a tower'], ['Shift', 'keep building'], ['A S D', 'upgrade'], ['T, X, Z', 'target, sell, take back'], ['P, F', 'pause, speed'], ['Delete', 'Ctrl Alt Del']] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
     ),
   );
   const free = trap(el, o.resume);
@@ -23,7 +25,7 @@ export function menuScreen(o: { floor: string; resume(): void; again(): void; op
 
 export interface OptionsApi {
   set: Settings;
-  changed(what: 'sound' | 'quality' | 'calm' | 'hints'): void;
+  changed(what: 'sound' | 'quality' | 'calm' | 'hints' | 'voice'): void;
   back(): void;
   wipe(): void;
   fps(): number;
@@ -57,6 +59,16 @@ export function optionsScreen(api: OptionsApi): Screen {
     }
     api.wipe();
   });
+  const can = canInstall();
+  const device = can || canFill() ? h(
+    'div',
+    { class: 'list row2 device' },
+    canFill() ? key(filled() ? 'Small screen' : 'Whole screen', () => {
+      void fill();
+      api.back();
+    }, { icon: 'full' }) : null,
+    can === 'ask' ? key('Install', () => void install(), { icon: 'phone' }) : can === 'apple' ? h('p', {}, 'To put the game on your home screen: tap Share, then Add to Home Screen.') : null,
+  ) : null;
   const el = h(
     'div',
     { class: 'shade', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings' },
@@ -79,6 +91,12 @@ export function optionsScreen(api: OptionsApi): Screen {
         set.hints = v;
         api.changed('hints');
       }),
+      // Only where there is a voice to do it.
+      voice.ok() ? check('Read to me', () => set.voice, (v) => {
+        set.voice = v;
+        api.changed('voice');
+      }) : null,
+      device,
       h('div', { class: 'list row2' }, key('Done', api.back, { tone: 'red', icon: 'check' }), wipe),
       fps,
     ),

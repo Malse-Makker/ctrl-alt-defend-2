@@ -4,6 +4,7 @@ import './meet.css';
 import { h } from './dom';
 import { ICON } from './icons';
 import { SAY, sign, type SignName } from './signs';
+import { voice } from './voice';
 import type { Theatre } from '../game/demo';
 import { CARDS, answer, showcase, type Act } from '../game/acts';
 import { COLLEAGUES, COLLEAGUE_ORDER } from '../sim/data/colleagues';
@@ -57,15 +58,28 @@ export function helpers(api: MeetApi, k: string, most = innerWidth < 700 ? 4 : 6
   return good.length ? h('div', { class: 'good', role: 'group', 'aria-label': 'Towers that help' }, badge('yes', 'good', 28), good.map((t) => h('img', { src: api.towerPic(t) ?? '', alt: TOWERS[t].name, title: TOWERS[t].name }))) : null;
 }
 
+/** Closing the card also stops the reading. */
+const hushed = (close: () => void) => (): void => {
+  voice.hush();
+  close();
+};
+
+/** A key that reads the card to you. By itself when you asked for that in the settings. */
+function hear(words: string): HTMLElement | null {
+  if (!voice.ok()) return null;
+  if (voice.auto) voice.say(words);
+  return h('button', { class: 'key square petrol hear', type: 'button', 'aria-label': 'Read it to me', title: 'Read it to me', onclick: () => voice.say(words) }, h('span', { class: 'cap', html: ICON.sound }));
+}
+
 export function meetCard(api: MeetApi, k: string, close: () => void): HTMLElement {
   const d = COLLEAGUES[k];
   return h(
     'article',
     { class: `meet ${d.boss ? 'boss' : ''}`, role: 'dialog', 'aria-label': d.name },
     h('span', { class: 'hole', 'aria-hidden': 'true' }),
-    h('header', {}, h('img', { src: api.face(k, true), alt: '' }), h('div', {}, h('h2', {}, d.name), h('div', { class: 'signs' }, d.boss ? badge('boss', 'warn', 38) : null, habits(d).map((x) => badge(x, 'warn', 38))))),
+    h('header', {}, h('img', { src: api.face(k, true), alt: '' }), h('div', {}, h('h2', {}, d.name), h('div', { class: 'signs' }, d.boss ? badge('boss', 'warn', 38) : null, habits(d).map((x) => badge(x, 'warn', 38)))), hear(`${d.name}. ${d.what} ${d.help}`)),
     films(api, k),
-    h('footer', {}, helpers(api, k), h('button', { class: 'key petrol ok', type: 'button', onclick: close }, h('span', { class: 'cap' }, h('span', { html: ICON.check, style: 'display:contents' }), 'Got it'))),
+    h('footer', {}, helpers(api, k), h('button', { class: 'key petrol ok', type: 'button', onclick: hushed(close) }, h('span', { class: 'cap' }, h('span', { html: ICON.check, style: 'display:contents' }), 'Got it'))),
   );
 }
 
@@ -89,10 +103,10 @@ export function toolCard(api: MeetApi, k: string, met: readonly string[], close:
   return h(
     'article',
     { class: 'meet tool', role: 'dialog', 'aria-label': d.name },
-    h('header', {}, h('img', { src: api.towerPic(k) ?? '', alt: '' }), h('div', {}, h('h2', {}, d.name), powers(k, 1, 0, 38, small ? 4 : 6))),
+    h('header', {}, h('img', { src: api.towerPic(k) ?? '', alt: '' }), h('div', {}, h('h2', {}, d.name), powers(k, 1, 0, 38, small ? 4 : 6)), hear(`${d.name}. ${d.short}`)),
     h('div', { class: 'win' }, api.films.film(showcase(k), small ? 300 : 460, small ? 156 : 224), h('span', { class: 'cost num' }, d.cost, h('span', { html: ICON.cup, style: 'display:contents' }))),
     h('p', { class: 'say' }, d.short),
-    h('footer', {}, against(api, k, COLLEAGUE_ORDER.filter((w) => met.includes(w))), h('button', { class: 'key petrol ok', type: 'button', onclick: close }, h('span', { class: 'cap' }, h('span', { html: ICON.check, style: 'display:contents' }), 'Got it'))),
+    h('footer', {}, against(api, k, COLLEAGUE_ORDER.filter((w) => met.includes(w))), h('button', { class: 'key petrol ok', type: 'button', onclick: hushed(close) }, h('span', { class: 'cap' }, h('span', { html: ICON.check, style: 'display:contents' }), 'Got it'))),
   );
 }
 
