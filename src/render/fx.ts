@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { COMMON } from './glsl';
 import { Lines, type LineOpt } from './lines';
-import type { Stage } from './stage';
+import type { Eyes } from './stage';
 
 export const CELL = {
   blob: 0, puff: 1, spark: 2, ring: 3, streak: 4, star: 5, paper: 6, drop: 7, note: 8, bang: 9, huh: 10, zed: 11, splat: 12, flake: 13, cross: 14, cup: 15,
@@ -13,6 +13,8 @@ export type Cell = keyof typeof CELL;
 
 type P2 = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
+
+let sheet: THREE.CanvasTexture | null = null;
 
 function atlas(): THREE.CanvasTexture {
   const S = 128;
@@ -387,7 +389,7 @@ export class Fx {
   /** Fewer sparks on slow machines and with reduced motion. */
   amount = 1;
 
-  constructor(stage: Stage) {
+  constructor(stage: Eyes) {
     this.lines = new Lines(stage);
     const q = new THREE.PlaneGeometry(1, 1);
     this.geo.index = q.index;
@@ -397,7 +399,7 @@ export class Fx {
     this.geo.setAttribute('b', new THREE.InstancedBufferAttribute(this.b, 4).setUsage(THREE.DynamicDrawUsage));
     this.geo.setAttribute('c', new THREE.InstancedBufferAttribute(this.c, 4).setUsage(THREE.DynamicDrawUsage));
     const m = new THREE.ShaderMaterial({
-      uniforms: { ...stage.u, uAtlas: { value: atlas() } },
+      uniforms: { ...stage.u, uAtlas: { value: (sheet ??= atlas()) } },
       vertexShader: `${COMMON}
         attribute vec4 a,b,c; varying vec2 vUv; varying vec4 vC; varying float vAdd; varying float vFlat;
         void main(){

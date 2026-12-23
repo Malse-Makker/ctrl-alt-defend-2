@@ -8,6 +8,7 @@ import type { LevelDef } from '../sim/data/level-types';
 import { Sound } from '../audio/sound';
 import { h } from '../ui/dom';
 import { Doors } from '../ui/doors';
+import { Theatre } from '../game/demo';
 import { Store } from './profile';
 import { Governor } from './governor';
 
@@ -18,6 +19,9 @@ export interface Scene {
   dispose(): void;
 }
 
+/** On a machine that has to work for it, the films run at half the pace of the floor. */
+const stageBusy = (s: Stage): boolean => s.quality === 'low' || s.scale < 0.9;
+
 export class App {
   readonly ui: HTMLElement;
   /** Menus and papers on top of the scene. */
@@ -26,6 +30,8 @@ export class App {
   readonly sound: Sound;
   readonly doors: Doors;
   readonly gov: Governor;
+  /** The films on the cards. */
+  readonly films: Theatre;
   room: Room | null = null;
   scene: Scene | null = null;
   shift = false;
@@ -46,6 +52,7 @@ export class App {
     this.sound = new Sound({ sfx: settings.sfx, music: settings.music, on: settings.sound });
     this.gov = new Governor(stage, settings);
     stage.calm = settings.calm;
+    this.films = new Theatre(stage, pup);
     for (const e of ['keydown', 'keyup'] as const) addEventListener(e, (k) => (this.shift = k.shiftKey));
     addEventListener('resize', () => this.fit());
   }
@@ -108,7 +115,9 @@ export class App {
       const real = this.last ? (now - this.last) / 1000 : 0;
       this.last = now;
       this.gov.tick(real);
-      this.scene?.frame(Math.min(0.1, real));
+      const dt = Math.min(0.1, real);
+      this.films.frame(dt, stageBusy(this.stage));
+      this.scene?.frame(dt);
       const w = window as unknown as { __n?: number };
       w.__n = (w.__n ?? 0) + 1;
     };

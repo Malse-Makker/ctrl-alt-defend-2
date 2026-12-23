@@ -11,7 +11,7 @@ import { TOWERS, modelKey, type Near } from '../sim/data/towers';
 import type { Puppets } from '../render/puppets';
 import { C, type Fx, type RGB } from '../render/fx';
 import { PLAYER } from './colours';
-import type { Stage } from '../render/stage';
+import type { Eyes } from '../render/stage';
 import type { Sfx } from '../audio/sound';
 import { calm } from '../ui/dom';
 import { SHOT, gait, puddle, stamper, sticky, thrown } from './look';
@@ -162,7 +162,7 @@ export class RoundView {
     private readonly g: Game,
     private readonly pup: Puppets,
     private readonly fx: Fx,
-    private readonly stage: Stage,
+    private readonly stage: Eyes,
     private readonly sound: Noise,
     private readonly me = 0,
   ) {

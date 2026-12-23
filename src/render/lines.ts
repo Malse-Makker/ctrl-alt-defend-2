@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { COMMON } from './glsl';
 import type { RGB } from './fx';
-import type { Stage } from './stage';
+import type { Eyes } from './stage';
 
 const MAX = 6000;
 
@@ -29,7 +29,7 @@ export class Lines {
   private n = 0;
   private quads = 0;
 
-  constructor(private readonly stage: Stage) {
+  constructor(private readonly stage: Eyes) {
     const ix = new Uint16Array(MAX * 3);
     // Lines are pairs of points; `skip` below makes the quad between two lines invisible.
     for (let i = 0; i < MAX / 2 - 1; i++) ix.set([i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2], i * 6);

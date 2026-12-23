@@ -308,7 +308,7 @@ export const TOWERS: Record<string, TowerDef> = {
     id: 'headphones',
     name: 'Headphones',
     flavour: 'I can see your lips moving.',
-    verb: 'Everybody knows what headphones mean. Every beat hits everyone close by, box or no box, seen or unseen. Nothing next to it can be switched off.',
+    verb: 'Everybody knows what headphones mean. Every beat hits everyone close by, box or no box, seen or unseen. Nobody can switch it off, or anything next to it.',
     short: 'Hits everyone close by, again and again.',
     neighbour: 'Towers next to it cannot be switched off.',
     role: 'pulse',

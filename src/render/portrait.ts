@@ -1,7 +1,7 @@
 // Small pictures of towers and colleagues for the interface, taken with the game's own lights.
 import * as THREE from 'three';
 import { Puppets, type Pose } from './puppets';
-import type { Stage } from './stage';
+import { evenLight, type Stage } from './stage';
 
 export interface Shot {
   kind: string;
@@ -59,7 +59,7 @@ export class Portraits {
     };
     stage.setHour(10.5);
     u.uWinN.value = 0;
-    u.uFloorL.value = grey();
+    u.uFloorL.value = evenLight();
     u.uExpo.value = 0.92;
     (u.uShMat.value as THREE.Matrix4).makeTranslation(9, 9, 9);
     (u.uKeyDir.value as THREE.Vector3).set(-0.45, 0.72, 0.52).normalize();
@@ -110,13 +110,4 @@ export class Portraits {
     u.uExpo.value = keep.expo;
     return cv;
   }
-}
-
-let g: THREE.DataTexture | null = null;
-function grey(): THREE.DataTexture {
-  if (!g) {
-    g = new THREE.DataTexture(new Uint8Array([60, 60, 60, 255, 245, 245, 245, 255]), 1, 2, THREE.RGBAFormat);
-    g.needsUpdate = true;
-  }
-  return g;
 }

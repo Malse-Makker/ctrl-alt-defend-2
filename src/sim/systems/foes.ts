@@ -263,7 +263,7 @@ export function stepAuras(g: Game): void {
     if (t.mop > 0) t.mop = Math.max(0, t.mop - DT);
     const was = t.quiet;
     t.quiet = null;
-    const undisturbed = calm.some((q) => nextTo(q, t));
+    const undisturbed = calm.some((q) => q === t || nextTo(q, t));
     if (s.stuck && s.stuck.tx === t.tx && s.stuck.ty === t.ty) t.quiet = 'phone';
     else if (s.audit && s.audit.k === t.k && g.time < s.audit.until) t.quiet = 'audit';
     else if (g.role(t) !== 'economy') {

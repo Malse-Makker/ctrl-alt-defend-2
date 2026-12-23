@@ -14,12 +14,21 @@ export interface Insets {
   b: number;
 }
 
+/** What a round needs to know about where you are looking from. The small stage on a card has its own. */
+export interface Eyes {
+  readonly u: Record<string, THREE.IUniform>;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly view: View;
+  addShake(a: number): void;
+  setPulse(v: number, color?: [number, number, number]): void;
+}
+
 const MAXW = 6;
 
 const FSQ = new THREE.PlaneGeometry(2, 2);
 const FSV = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }`;
 
-export class Stage {
+export class Stage implements Eyes {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   /** The same things once more, drawn from the light for shadows. */
@@ -35,6 +44,7 @@ export class Stage {
   private readonly downMat: THREE.ShaderMaterial;
   private readonly blurMat: THREE.ShaderMaterial;
   private readonly finalMat: THREE.ShaderMaterial;
+  private readonly copyMat: THREE.ShaderMaterial;
   quality: Quality = 'high';
   view: View = 'wide';
   /** Render scale, lowered by itself when frames take too long. */
@@ -129,6 +139,14 @@ export class Stage {
       depthTest: false,
       depthWrite: false,
     });
+    this.copyMat = new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      vertexShader: FSV.replace('varying', 'out'),
+      fragmentShader: `precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D t; void main(){ o=vec4(texture(t,vUv).rgb,1.0); }`,
+      uniforms: { t: { value: null } },
+      depthTest: false,
+      depthWrite: false,
+    });
     this.quad = new THREE.Mesh(FSQ, this.finalMat);
     this.quad.frustumCulled = false;
     this.postScene.add(this.quad);
@@ -176,7 +194,10 @@ export class Stage {
   }
 
   setHour(hour: number, indoor = false): void {
-    const d = dayLight(hour, indoor);
+    this.light(dayLight(hour, indoor));
+  }
+
+  private light(d: DayLight): void {
     this.day = d;
     (this.u.uSunDir.value as THREE.Vector3).copy(d.sunDir);
     (this.u.uSunCol.value as THREE.Vector3).copy(d.sun);
@@ -346,9 +367,8 @@ export class Stage {
     (this.u.uEye.value as THREE.Vector3).copy(cam.position);
   }
 
-  private placeShadow(): void {
+  private placeShadow(c = this.shCam): void {
     const { w, h } = this.room;
-    const c = this.shCam;
     const mid = new THREE.Vector3(w / 2, 0.6, h / 2);
     const d = this.u.uKeyDir.value as THREE.Vector3;
     c.position.copy(mid).addScaledVector(d, 30);
@@ -425,6 +445,89 @@ export class Stage {
     this.pass(this.finalMat, null);
   }
 
+  // ---------------------------------------------------------------- the small theatre
+
+  private filmRT: THREE.WebGLRenderTarget | null = null;
+  private filmShade: THREE.WebGLRenderTarget | null = null;
+  private filmCam: THREE.OrthographicCamera | null = null;
+
+  /**
+   * One frame of another scene, on a canvas in the interface. It borrows the main canvas: call it before
+   * `render`, which paints over it. `room` is how many tiles the light has to cover.
+   */
+  film(o: { scene: THREE.Scene; casters: THREE.Scene; camera: THREE.PerspectiveCamera; room: { w: number; h: number }; to: HTMLCanvasElement; dt: number }): void {
+    const r = this.renderer;
+    const { u } = this;
+    const w = Math.min(o.to.width, r.domElement.width);
+    const h = Math.min(o.to.height, r.domElement.height);
+    if (w < 2 || h < 2) return;
+    const size = 512;
+    if (!this.filmShade) {
+      this.filmShade = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true, stencilBuffer: false });
+      const dt = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
+      dt.compareFunction = THREE.LessEqualCompare;
+      dt.minFilter = dt.magFilter = THREE.LinearFilter;
+      this.filmShade.depthTexture = dt;
+      this.filmCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 80);
+    }
+    if (!this.filmRT || this.filmRT.width !== w || this.filmRT.height !== h) {
+      this.filmRT?.dispose();
+      this.filmRT = new THREE.WebGLRenderTarget(w, h, { samples: 4, depthBuffer: true, stencilBuffer: false });
+    }
+    const R = u.uRoom.value as THREE.Vector4;
+    const keep = {
+      day: this.day,
+      eye: (u.uEye.value as THREE.Vector3).clone(),
+      winN: u.uWinN.value as number,
+      room: R.clone(),
+      floor: u.uFloorL.value as THREE.Texture | null,
+      sh: (u.uShMat.value as THREE.Matrix4).clone(),
+      shadow: u.uShadow.value as THREE.Texture,
+      expo: u.uExpo.value as number,
+      own: this.room,
+    };
+    this.setHour(10.5);
+    u.uWinN.value = 0;
+    u.uFloorL.value = evenLight();
+    u.uExpo.value = 0.95;
+    R.set(o.room.w, o.room.h, 1 / size, 1);
+    (u.uKeyDir.value as THREE.Vector3).set(-0.45, 0.72, 0.52).normalize();
+    (u.uEye.value as THREE.Vector3).copy(o.camera.position);
+    this.room = o.room;
+    this.placeShadow(this.filmCam!);
+    // Nobody may read the depth they are drawing into.
+    u.uShadow.value = keep.shadow;
+    r.setRenderTarget(this.filmShade);
+    r.clear(false, true, false);
+    r.render(o.casters, this.filmCam!);
+    u.uShadow.value = this.filmShade.depthTexture;
+    r.setRenderTarget(this.filmRT);
+    const bg = this.filmBack;
+    r.setClearColor(new THREE.Color(bg[0], bg[1], bg[2]), 1);
+    r.clear(true, true, false);
+    r.render(o.scene, o.camera);
+    this.copyMat.uniforms.t.value = this.filmRT.texture;
+    const port = r.getPixelRatio();
+    r.setRenderTarget(null);
+    r.setViewport(0, 0, w / port, h / port);
+    this.quad.material = this.copyMat;
+    r.render(this.postScene, this.postCam);
+    r.setViewport(0, 0, this.width, this.height);
+    o.to.getContext('2d')!.drawImage(r.domElement, 0, r.domElement.height - h, w, h, 0, 0, o.to.width, o.to.height);
+    this.light(keep.day);
+    (u.uEye.value as THREE.Vector3).copy(keep.eye);
+    u.uWinN.value = keep.winN;
+    R.copy(keep.room);
+    u.uFloorL.value = keep.floor;
+    (u.uShMat.value as THREE.Matrix4).copy(keep.sh);
+    u.uShadow.value = keep.shadow;
+    u.uExpo.value = keep.expo;
+    this.room = keep.own;
+  }
+
+  /** The wall behind the small stage. */
+  private readonly filmBack = [0.059, 0.427, 0.443] as const;
+
   /** Where a screen point hits the floor (or a plane at `y`), in tiles. */
   pick(px: number, py: number, y = 0): THREE.Vector3 | null {
     const p = new THREE.Vector3((px / this.width) * 2 - 1, 1 - (py / this.height) * 2, 0.5).unproject(this.camera);
@@ -438,6 +541,16 @@ export class Stage {
     const p = new THREE.Vector3(x, y, z).project(this.camera);
     return { x: ((p.x + 1) / 2) * this.width, y: ((1 - p.y) / 2) * this.height };
   }
+}
+
+let even: THREE.DataTexture | null = null;
+/** The light on a floor without a room around it: the same everywhere. */
+export function evenLight(): THREE.DataTexture {
+  if (!even) {
+    even = new THREE.DataTexture(new Uint8Array([60, 60, 60, 255, 245, 245, 245, 255]), 1, 2, THREE.RGBAFormat);
+    even.needsUpdate = true;
+  }
+  return even;
 }
 
 /** Four channels of tiling noise: soft grain, coarse grain, weave, speckle. */

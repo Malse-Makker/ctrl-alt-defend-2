@@ -392,5 +392,22 @@ def giant_note(m, w, h, o):
         m.text('5 min', 0.46, at=(0.06, 0.165, 0.44), c='ink', depth=0.004, r=(-90, 0, 0))
 
 
-MOVERS = {'liftstep': liftstep, 'outoforder': outoforder, 'halldoor': halldoor, 'skyring': skyring,
+def set_():
+    """The little stage of the demos on the cards: a slab of office, 6 by 3 tiles, with a walkway over it."""
+    m = Model('set')
+    W, D, r = 6.3, 3.0, 0.3
+    ring = []
+    for cx, cz, a0 in ((W / 2 - r, D / 2 - r, 0), (-W / 2 + r, D / 2 - r, 90), (-W / 2 + r, -D / 2 + r, 180), (W / 2 - r, -D / 2 + r, 270)):
+        for i in range(9):
+            a = math.radians(a0 + i * 90 / 8)
+            ring.append((cx + math.cos(a) * r, cz + math.sin(a) * r))
+    m.slab(ring, 0.3, at=(0, -0.36, 0), c='walnut', s='wood', b=0.03)
+    m.slab([(x * 0.985, z * 0.97) for x, z in ring], 0.05, at=(0, -0.06, 0), c='mint', s='fabric', b=0.01)
+    # the walkway
+    m.box(W * 0.985, 0.012, 1.22, at=(0, -0.012, 0.0), c='chalk', s='fabric', b=0.004)
+    m.box(W * 0.985, 0.014, 1.06, at=(0, -0.011, 0.0), c='mustard', s='fabric', b=0.004)
+    return m
+
+
+MOVERS = {'set': set_, 'liftstep': liftstep, 'outoforder': outoforder, 'halldoor': halldoor, 'skyring': skyring,
           'parcel0': parcel('cork', 0.36, 0.26, 0.34), 'parcel1': parcel('putty', 0.28, 0.2, 0.4), 'parcel2': parcel('mustard', 0.3, 0.3, 0.3)}
