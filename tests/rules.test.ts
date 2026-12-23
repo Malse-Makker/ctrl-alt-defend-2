@@ -653,7 +653,7 @@ describe('bosses', () => {
     const smoker = boss('smoker');
     const c = build(smoker.g, 'stapler', 8, 3);
     wait(smoker.g, 0.2);
-    expect(smoker.g.stats(smoker.g.tower(c)!).range).toBeCloseTo(3.2 * 0.6);
+    expect(smoker.g.stats(smoker.g.tower(c)!).range).toBeCloseTo(3.2 * 0.72);
 
     const pm = boss('projectmanager');
     wait(pm.g, 8);

@@ -212,3 +212,10 @@
 @media (max-width: 1240px) and (min-width: 700px) and (min-height: 521px) {
   .telex { left: 50%; translate: -50% 0; top: calc(100% + 1px); border-radius: 0 0 3px 3px; background: linear-gradient(#cfc4a8, var(--paper) 9px); transform-origin: 50% 0; } .telex.up { transform: scaleY(.1); }
 }
+
+/* five kinds of people on the narrowest phones */
+@media (max-width: 379px) {
+  .telex { gap: 2px 5px; padding: 2px 6px; font-size: 14px; }
+  .telex img { width: 30px; height: 30px; margin: -3px -2px -2px -3px; }
+  .telex .sgn svg { width: 17px; height: 17px; }
+}

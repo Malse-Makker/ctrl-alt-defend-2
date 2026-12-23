@@ -18,10 +18,14 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
   je een toren of collega aanpast.
 - **Klaar sinds 0.23**: alle vloeren hebben een eigen vorm en één ding dat beweegt (`docs/LEVELPLAN.md`), en het titelscherm
   is een bureau met drie reuzentoetsen. Dat bureau is gewoon een level met nummer 0 (`levels/title.ts`, `open: true`).
-- **Balans** (1 of 2 rondes per bot, alle vloeren, met Ctrl+Alt+Del): `greedy`, `solid` en `follower` (doet alleen wat het handje
-  toont) halen alles. `beginner` haalt 4, 11 en 15 net aan. Op een makkelijke dag (`EASY=1`) haalt iedereen alles. `spam` komt niet voorbij vloer 3. Zwaardere golven maken het niet
-  vanzelf moeilijker, want meer collega's is ook meer Coffee: draai ook aan `pay` (`PAY=0.7 npx tsx tools/waves.ts 9 tune`).
-  Wat een toren per Coffee waard is: `npx tsx tools/worth.ts`.
+- **Balans**: elke vloer heeft een doel, de *ruimte*: hoeveel zwaarder iedereen mag worden voordat de dag verloren is. Die
+  loopt van 1,9 op vloer 1 naar 1,15 op vloer 15. Binnen een dag is de ochtend rustig en de middag krap. De werkwijze:
+  1. `npx tsx tools/worth.ts` laat zien wat een toren per Coffee waard is (`ONE=1` tegen één zware collega).
+  2. `npx tsx tools/tune.ts all 6` laat twee soorten spelers elke vloer spelen en schrijft het gewicht per golf en het geld naar
+     `tools/heft.json`. `KEEP=1 npx tsx tools/boss.ts all 2` doet hetzelfde voor de bazen. Samen een minuut of tien.
+  3. `npx tsx tools/waves.ts all write` zet dat in de levels. Wie er komt staat in `tools/themes.ts`.
+  4. `npx tsx tools/difficulty.ts all 2` meet het na, met `EASY=1` voor een makkelijke dag. `tools/crowd.ts` doet teams.
+  Pas de golven in de levels niet met de hand aan: de volgende keer afstellen overschrijft ze.
 - **Snelheid** (deze pc, 0.24, 32 torens met alle modellen door elkaar en 36 collega's): 48 beelden per seconde op 1440x810,
   103 op telefoonformaat. Nog niet op een echte telefoon gemeten.
 - **Download**: `towers.bin` is ingepakt 2,2 MB. Telefoons halen `towers.s.bin`. Bouw ze altijd samen:

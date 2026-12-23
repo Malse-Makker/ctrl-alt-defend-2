@@ -1,14 +1,14 @@
-// Composes the waves of a floor from a theme per wave and a curve for how heavy the day gets, lets the
-// bots play a few weights, and prints the table for the level file.
-//   npx tsx tools/waves.ts 6            print the table at the weight in tools/themes.ts
-//   npx tsx tools/waves.ts 6 tune      try weights around it
-//   npx tsx tools/waves.ts 6 write     put the table into the level file
-import { readFileSync, writeFileSync } from 'node:fs';
+// Composes the waves of a floor from a theme per wave (tools/themes.ts) and how heavy each wave is
+// (tools/heft.json, made by tools/tune.ts), and puts the table into the level file.
+//   npx tsx tools/waves.ts 6            print the table
+//   npx tsx tools/waves.ts 6 write      put the table, the pay and the boss into the level file
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { weight } from '../src/sim/data/colleagues';
-import { LEVELS } from '../src/sim/data/levels';
-import { BOTS, play } from '../src/sim/bots';
+import type { LevelDef } from '../src/sim/data/level-types';
 import { THEMES, type Theme } from './themes';
 
+/** Seconds between two people, on the first wave and on the last. */
 const GAP: Record<string, [number, number]> = {
   intern: [0.62, 0.38],
   newhire: [1.0, 0.62],
@@ -25,67 +25,106 @@ const GAP: Record<string, [number, number]> = {
   guide: [2.2, 1.6],
 };
 
-/** More people than this in one group is a blur: the rest of the weight makes them heavier. */
-const MOST: Record<string, number> = { courier: 42, intern: 40, newhire: 32, longcoat: 24, sleepyhead: 20, ficus: 24, speakerphone: 16 };
+/** More people than this in one group is a blur. */
+const MOST: Record<string, number> = { courier: 42, intern: 40, newhire: 32, longcoat: 24, sleepyhead: 20, ficus: 26, speakerphone: 10, archivist: 8, oldhand: 9, safety: 14, baker: 5, itguy: 5, guide: 4 };
+/** And more than this in one wave is a wall. */
+const CROWD = 78;
+/** Who comes along when a wave is too heavy for the people in it, and from which floor on. */
+const BACKUP: readonly [who: string, from: number][] = [['newhire', 1], ['longcoat', 8], ['oldhand', 9]];
+/** Everybody in a wave may be this much heavier before somebody comes along. */
+const HEAVY = 3.2;
 
-/** "intern 3, newhire 2, =archivist 1": shares of the wave's weight, and people who always come. */
-export function compose(t: Theme, scale: number): string[] {
+/** How heavy a floor is: the weight (HP) of every wave, what people pay, and how much HP the boss has. */
+export interface Heft {
+  waves: number[];
+  pay: number;
+  boss: number;
+}
+
+const FILE = new URL('./heft.json', import.meta.url);
+export const hefts = (): Record<number, Heft> => (existsSync(FILE) ? (JSON.parse(readFileSync(FILE, 'utf8')) as Record<number, Heft>) : {});
+export const keep = (all: Record<number, Heft>): void =>
+  writeFileSync(FILE, `{\n${Object.entries(all).map(([id, h]) => `  "${id}": { "pay": ${h.pay}, "boss": ${h.boss}, "waves": [${h.waves.map((w) => Math.round(w)).join(', ')}] }`).join(',\n')}\n}\n`);
+
+/** Waves that are meant to be a peak. */
+export const peaks = (t: Theme): boolean[] => t.waves.map((w) => /\bx1\./.test(w));
+
+/**
+ * "intern 3, newhire 2, =archivist 1": shares of the wave's weight, and a number of special guests.
+ * A light wave has fewer guests and a heavy one more. What does not fit in the crowd makes everybody in the
+ * wave heavier by the same amount, so nobody turns into a wall while his neighbour falls over.
+ */
+export function compose(t: Theme, heft: readonly number[], floor: number): string[] {
   const n = t.waves.length;
   return t.waves.map((line, i) => {
     const at = i / (n - 1);
-    let mult = 1;
-    const spec = line.replace(/\bx(\d+(\.\d+)?)/, (_, m) => ((mult = Number(m)), '')).trim();
-    const parts = spec.split(',').map((p) => {
+    const last = i === n - 1;
+    const parts = line.replace(/\bx\d+(\.\d+)?/, '').trim().split(',').map((p) => {
       const m = /^(=?)([a-z]+)\s+(\d+(?:\.\d+)?)$/.exec(p.trim());
       if (!m) throw new Error(`Cannot read "${p}" in "${line}"`);
-      return { fixed: m[1] === '=', who: m[2], v: Number(m[3]) };
+      return { fixed: m[1] === '=', who: m[2], v: Number(m[3]), count: 0 };
     });
-    let budget = (t.from + (t.to - t.from) * Math.pow(at, t.bend)) * scale * mult;
-    for (const p of parts) if (p.fixed) budget -= weight(p.who) * p.v * (p.who in GAP ? 1 : 0);
-    const shares = parts.filter((p) => !p.fixed).reduce((s, p) => s + p.v, 0);
+    const most = (who: string): number => MOST[who] ?? 12;
+    const people = (): number => parts.reduce((s, p) => s + p.count, 0);
+    const weighs = (): number => parts.reduce((s, p) => s + p.count * weight(p.who), 0);
+    const guests = parts.filter((p) => p.fixed).reduce((s, p) => s + weight(p.who) * p.v, 0);
+    const some = last ? 1 : Math.max(0, Math.min(1.7, (heft[i] * 0.55) / Math.max(1, guests)));
+    for (const p of parts) if (p.fixed) p.count = last ? p.v : Math.min(most(p.who), Math.max(1, Math.round(p.v * some)));
+    const shares = parts.filter((p) => !p.fixed);
+    let left = Math.max(0, heft[i] - weighs());
+    // Whoever is with too many hands the rest of his share to the others.
+    let open = [...shares];
+    while (open.length) {
+      const sum = open.reduce((s, p) => s + p.v, 0);
+      const full = open.find((p) => (left * p.v) / sum / weight(p.who) > most(p.who));
+      if (!full) {
+        for (const p of open) p.count = Math.max(1, Math.round((left * p.v) / sum / weight(p.who)));
+        break;
+      }
+      full.count = most(full.who);
+      left -= full.count * weight(full.who);
+      open = open.filter((p) => p !== full);
+    }
+    if (!last) for (const [who, from] of BACKUP) {
+      const short = heft[i] / HEAVY - weighs();
+      if (short <= 0 || floor < from || parts.some((p) => p.who === who)) continue;
+      const count = Math.min(most(who), Math.round(short / weight(who)));
+      if (count >= 3) parts.push({ fixed: false, who, v: 0, count });
+    }
+    // Light people make room when it gets too crowded.
+    for (const p of [...parts].sort((a, b) => weight(a.who) - weight(b.who))) {
+      const over = people() - CROWD;
+      if (over > 0 && !p.fixed) p.count = Math.max(Math.round(p.count * 0.4), p.count - over);
+    }
+    const by = last ? 1 : Math.max(1, heft[i] / weighs());
+    const hp = by < 1.05 ? '' : `x${by.toFixed(2)}`;
     return parts
       .map((p) => {
-        const count = p.fixed ? p.v : Math.max(1, Math.round((Math.max(0, budget) * p.v) / shares / weight(p.who)));
         const g = GAP[p.who] ?? [2, 2];
-        const most = MOST[p.who] ?? 99;
-        const heavy = count > most ? (count / most).toFixed(1) : '1.0';
-        const n2 = heavy === '1.0' ? count : most;
-        return `${p.who}:${n2}@${((g[0] + (g[1] - g[0]) * at) * (heavy === '1.0' ? 1 : Math.min(1.5, Number(heavy) ** 0.5))).toFixed(2)}${heavy === '1.0' ? '' : `x${heavy}`}`;
+        return `${p.who}:${p.count}@${(g[0] + (g[1] - g[0]) * at).toFixed(2)}${hp}`;
       })
       .join(' + ');
   });
 }
 
-if (process.argv[1]?.endsWith('waves.ts')) run();
+/** The floor as it would be with these weights. */
+export const dressed = (level: LevelDef, h: Heft): LevelDef => ({ ...level, waves: compose(THEMES[level.id], h.waves, level.id), pay: h.pay, bossHp: h.boss });
 
-function run(): void {
-  const [ids, what = 'print', rounds = '2', around = '0.75,0.9,1,1.15,1.35'] = process.argv.slice(2);
-  for (const id of ids.split(',').map(Number)) {
-    const t = THEMES[id];
-    if (!t) throw new Error(`No theme for floor ${id}`);
-    if (what === 'tune') {
-      console.log(`${id} ${LEVELS[id].name}, scale now ${t.scale}`);
-      for (const f of around.split(',').map(Number)) {
-        const level = { ...LEVELS[id], waves: compose(t, t.scale * f), pay: Number(process.env.PAY ?? LEVELS[id].pay ?? 1) };
-        const cells = ['beginner', 'greedy', 'solid', 'idle'].map((b) => {
-          const runs = Array.from({ length: Number(rounds) }, (_, i) => play(level, BOTS[b](), { seed: i + 1, cad: b !== 'idle' }).r);
-          const lost: Record<string, number> = {};
-          for (const r of runs) for (const [k, v] of Object.entries(r.lost)) lost[k] = (lost[k] ?? 0) + v;
-          const worst = Object.entries(lost).sort((a, c) => c[1] - a[1])[0]?.[0] ?? '-';
-          return `${b} ${runs.map((r) => (r.won ? String(r.focus) : `x${r.wave}`)).join('/')} (${worst})`;
-        });
-        console.log(`${id}  ${(t.scale * f).toFixed(2)}  ${cells.join('   ')}`);
-      }
-      continue;
-    }
-    const waves = compose(t, t.scale);
+export function write(id: number, h: Heft): void {
+  const file = new URL(`../src/sim/data/levels/l${String(id).padStart(2, '0')}.ts`, import.meta.url);
+  const s = readFileSync(file, 'utf8').replace(/^ {2}(pay|bossHp): [\d.]+,\n/gm, '');
+  const a = s.indexOf('  waves: [');
+  const b = s.indexOf('\n  ],', a);
+  writeFileSync(file, `${s.slice(0, a)}  pay: ${h.pay},\n  bossHp: ${h.boss},\n  waves: [\n${compose(THEMES[id], h.waves, id).map((w) => `    '${w}',`).join('\n')}${s.slice(b)}`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [ids, what = 'print'] = process.argv.slice(2);
+  const all = hefts();
+  for (const id of ids === 'all' ? Object.keys(all).map(Number) : ids.split(',').map(Number)) {
     if (what === 'write') {
-      const file = new URL(`../src/sim/data/levels/l${String(id).padStart(2, '0')}.ts`, import.meta.url);
-      const s = readFileSync(file, 'utf8');
-      const a = s.indexOf('  waves: [');
-      const b = s.indexOf('\n  ],', a);
-      writeFileSync(file, `${s.slice(0, a)}  waves: [\n${waves.map((w) => `    '${w}',`).join('\n')}${s.slice(b)}`);
+      write(id, all[id]);
       console.log(`${id}: written`);
-    } else console.log(waves.join('\n'));
+    } else console.log(compose(THEMES[id], all[id].waves, id).join('\n'));
   }
 }

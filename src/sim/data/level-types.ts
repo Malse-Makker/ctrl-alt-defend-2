@@ -209,9 +209,9 @@ export interface LevelDef {
   carousels?: readonly Carousel[];
   crossings?: readonly Crossing[];
   shift?: Shift;
-  /** The boss has been here before and comes back heavier. */
+  /** How much HP the boss has on this floor, compared with his card. From tools/tune.ts. */
   bossHp?: number;
-  /** What a colleague pays here compared with the first floors. Later floors are busier for the same money. */
+  /** What a colleague pays here. Set so a day brings in a little more on every floor. From tools/tune.ts. */
   pay?: number;
   look: RoomLook;
   /** Things that move: placed by the game, not baked into the room. */

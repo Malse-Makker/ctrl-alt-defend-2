@@ -13,10 +13,12 @@ import { LEVELS } from '../src/sim/data/levels';
 import { parseWave } from '../src/sim/waves';
 
 const BOTS: Record<string, () => Bot> = { ...ALL, follower: () => follower() };
+/** A day this bad does not have to be played to the end: from there on everybody gets through. */
+const ENOUGH = 180;
 /** Nobody runs out of Focus: what gets through is counted instead. */
 const SAFE = 100_000;
 
-/** The same floor with everybody this much heavier. */
+/** The same floor with everybody this much heavier. The people a boss calls and a lunch crowd stay as they are. */
 export function heavier(level: LevelDef, by: number, boss = by): LevelDef {
   return { ...level, waves: level.waves.map((w) => parseWave(w).map((g) => `${g.who}:${g.n}@${g.gap}x${((g.hp ?? 1) * (COLLEAGUES[g.who].boss ? boss : by)).toFixed(3)}`).join(' + ')) };
 }
@@ -25,7 +27,7 @@ export interface Day {
   /** Focus lost, a hundred is a day that went wrong. Boss: how many of the rounds he got there. */
   lost: number;
   boss: number;
-  /** Waves in which somebody got through, and how far people came in every wave (0 to 1). */
+  /** Focus lost to the people of every wave, and how far people came in every wave (0 to 1). */
   leaks: number[];
   far: number[];
   earned: number;
@@ -33,22 +35,33 @@ export interface Day {
   seconds: number;
 }
 
-export function days(level: LevelDef, bot: string, rounds: number, easy = false): Day {
+export function days(level: LevelDef, bot: string, rounds: number, easy = false, seed = 11): Day {
   const out: Day = { lost: 0, boss: 0, leaks: level.waves.map(() => 0), far: level.waves.map(() => 0), earned: 0, left: 0, seconds: 0 };
   for (let i = 0; i < rounds; i++) {
-    let focus = SAFE + 100;
+    /** The wave somebody came in with: they may get to the desk two waves later. */
+    const wave = new Map<number, number>();
+    let stopped = -1;
     const { r } = play(level, BOTS[bot](), {
-      seed: 11 + i * 7, easy, cad: bot !== 'idle', extraFocus: SAFE,
+      seed: seed + i * 7, easy, cad: bot !== 'idle', extraFocus: SAFE,
       each: (g) => {
+        for (const e of g.events) {
+          if (e.t === 'spawn') wave.set(e.id, Math.max(0, g.s.wave - 1));
+          else if (e.t === 'leak') out.leaks[wave.get(e.id) ?? 0] += e.focus / rounds;
+        }
+        if (SAFE + 100 - g.s.focus > ENOUGH) {
+          stopped = g.s.wave;
+          g.s.phase = 'lost';
+        }
         if (g.s.tick % 10) return;
-        const w = Math.max(0, g.s.wave - 1);
-        for (const f of g.s.foes) if (!f.gone) out.far[w] = Math.max(out.far[w], f.d / g.board.tracks[f.track].len);
-        if (g.s.focus < focus) out.leaks[w] += (focus - g.s.focus) / rounds;
-        focus = g.s.focus;
+        for (const f of g.s.foes) {
+          const w = wave.get(f.id) ?? 0;
+          if (!f.gone) out.far[w] = Math.max(out.far[w], f.d / g.board.tracks[f.track].len);
+        }
       },
     });
     out.lost += (SAFE + 100 - r.focus) / rounds;
-    if (Object.keys(r.lost).some((k) => COLLEAGUES[k].boss)) out.boss += 1 / rounds;
+    if (stopped >= 0) for (let w = stopped; w < out.leaks.length; w++) out.leaks[w] += 100 / rounds;
+    if (stopped >= 0 || Object.keys(r.lost).some((k) => COLLEAGUES[k].boss)) out.boss += 1 / rounds;
     out.earned += r.earned / rounds;
     out.left += r.left / rounds;
     out.seconds += r.seconds / rounds;
@@ -75,7 +88,7 @@ export interface Row {
 }
 
 /** Every job in a process of its own, as many at a time as there are cores to spare. */
-export async function spread<T>(file: string, jobs: string[][]): Promise<T[]> {
+export async function spread<T>(file: string, jobs: string[][], ready?: (i: number, x: T) => void): Promise<T[]> {
   const out: T[] = [];
   let next = 0;
   const work = async (): Promise<void> => {
@@ -87,6 +100,7 @@ export async function spread<T>(file: string, jobs: string[][]): Promise<T[]> {
         p.stdout.on('data', (d) => (s += d));
         p.on('close', (c) => (c ? no(new Error(`job ${jobs[i].join(' ')} failed`)) : ok(JSON.parse(s) as T)));
       });
+      ready?.(i, out[i]);
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 2) }, work));

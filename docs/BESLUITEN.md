@@ -4,6 +4,14 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
+| 2026-12-23 | Elke verdieping heeft een doel: zoveel zwaarder mag iedereen worden voordat de dag verloren is. Dat loopt van 1,9 op vloer 1 naar 1,15 op vloer 15 | Vloer 2, 3 en 6 waren veel te makkelijk, vloer 4 te zwaar, en vanaf vloer 8 werd het niet meer moeilijker |
+| 2026-12-23 | De golven, het geld en de levens van de baas worden afgesteld door een programma (`tools/tune.ts`, `tools/boss.ts`) dat twee soorten spelers laat spelen: iemand die een paar avonden heeft gespeeld, en iemand die het handje volgt | Met de hand ruim 300 golven gelijkmatig maken lukt niet, en na elke wijziging aan een toren moet het opnieuw kunnen |
+| 2026-12-23 | De ochtend is rustig en de middag krap. Eerst was het eerste derde van de dag het spannendst en daarna gebeurde er weinig | Je hebt tijd om op te bouwen, en het einde van de dag is het moment waar het om gaat |
+| 2026-12-23 | Een baas heeft zoveel levens als een gewone speler net aankan: 80% daarvan op vloer 1, 97% op vloer 15. De Smoking Colleague en de Cleaner lopen iets langzamer | Op vijf vloeren kwam de baas altijd binnen, ook bij goede spelers. Dan voelt winnen als verliezen |
+| 2026-12-23 | Op een makkelijke dag heeft iedereen 55% van zijn levens in plaats van 62% | Wie maar wat neerzet redt het op Normal tot ongeveer vloer 5. Op Easy moet een kind ook hoger komen |
+| 2026-12-23 | Is een golf te zwaar voor het aantal mensen, dan komen er anderen bij en wordt iedereen evenveel zwaarder | Eerst kregen alleen de kleinste collega's de rest erbij. Een Courier had op vloer 14 soms 13 keer zoveel levens |
+| 2026-12-23 | Je begint met 9 Coffee meer per vloer in plaats van 5 | De eerste golven mogen dan voller zijn, en er is meer te kiezen voordat de deur opengaat |
+| 2026-12-23 | Torens die te weinig deden voor hun prijs zijn sterker (Office Chair, Paper Bin, The Bindery, The Mainframe, The Wall of Sound, Ticker Tape), torens die te veel deden iets zwakker (Head to Toe, Terms and Conditions, Telephone, Wet Floor Sign) | Elk model moet zijn geld waard zijn, anders bouwt iedereen hetzelfde |
 | 2026-12-23 | Een kantoorkat slaapt op je bureau en houdt de eerste die doorkomt tegen. Daarna doet ze 90 seconden een dutje. Bij een baas helpt ze niet | Eén foutje kost dan nog niets, en je ziet meteen waarom. De bots winnen er niet vaker of minder vaak door |
 | 2026-12-23 | Sommige collega's laten een beker koffie staan. Tik erop en je krijgt Coffee | Er is iets te doen terwijl een golf loopt. Alle bekers samen zijn 75 tot 100 Coffee per dag, dus wie ze mist verliest niet |
 | 2026-12-23 | Je kunt je laatste zet 10 seconden lang terugnemen. Voor de dag begint heb je geen haast en krijg je bij verkopen alles terug | Op een telefoon tik je snel mis, en een kind durft dan meer te proberen |

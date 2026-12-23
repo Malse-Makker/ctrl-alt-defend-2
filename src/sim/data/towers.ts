@@ -547,7 +547,7 @@ export const TOWERS: Record<string, TowerDef> = {
     damageClass: 'digital',
     unlockLevel: 6,
     cost: 28,
-    base: { range: 99, global: true, calls: true, interval: 3, damage: 10, hold: 0.4 },
+    base: { range: 99, global: true, calls: true, interval: 3, damage: 12, hold: 0.4 },
     better: { name: 'Speed Dial', desc: 'A call every 2.2 seconds, 13 damage.', cost: 26, set: { interval: 2.2, damage: 13 } },
     lines: [
       {

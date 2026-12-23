@@ -439,12 +439,17 @@ export const beginner: Bot = {
     const fighters = g.shop.filter((k) => TOWERS[k].role !== 'economy' && TOWERS[k].role !== 'copy');
     const turn = g.s.towers.length + g.s.totals.upgrades;
     if (g.s.towers.length < 7 && (turn % 3 !== 2 || g.s.towers.length < 2)) {
-      let k = fighters[(turn * 3 + (turn >> 1)) % fighters.length];
+      // Whatever looks nice today.
+      const mood = (what: string): number => rollFrom(hashText(`${g.s.seed} ${turn} ${what}`)).value;
+      let k = fighters[Math.floor(mood('tower') * fighters.length)];
       // Nobody waits minutes for one expensive thing on their first day.
       if (TOWERS[k].special && g.price(k) > g.coffee()) k = 'stapler';
-      const all = spotsFor(g, k).filter((c) => c.cover > 0);
+      const free = (what: string): ReturnType<typeof spotsFor> => spotsFor(g, what).filter((c) => c.cover > 0 || TOWERS[what].base.global);
+      let all = free(k);
+      // No room for that, or one is all you may have.
+      if (!all.length || (!g.canPlace(k, all[0].tx, all[0].ty).ok && g.price(k) <= g.coffee())) all = free((k = 'stapler'));
       // A decent spot, not the best one.
-      const s = all[Math.floor(all.length * 0.15) + (turn % 5)];
+      const s = all[Math.floor(all.length * (0.08 + 0.17 * mood('spot')))];
       if (s) g.place(k, s.tx, s.ty);
       return;
     }

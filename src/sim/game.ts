@@ -454,9 +454,10 @@ export class Game {
     });
   }
 
-  /** On an easy day everybody who walks in has less to say. Some days they have more. */
+  /** On an easy day everybody who walks in has less to say. Some days, and in a team, they have more. */
   get light(): number {
-    return (this.s.easy ? E.EASY_HP : 1) * (this.twist?.hp ?? 1);
+    const team = 1 + E.TEAM_HP * (this.s.players - this.s.gone.length - 1);
+    return (this.s.easy ? E.EASY_HP : 1) * (this.twist?.hp ?? 1) * team;
   }
 
   canSee(t: Tower, f: Foe): boolean {

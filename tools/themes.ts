@@ -1,23 +1,15 @@
 /**
  * What every wave of a floor is about. Shares of the wave's weight per colleague; "=" is a fixed number
- * of people; "x1.3" makes that wave heavier. `from` and `to` are the weight (HP) of the first and last
- * wave, `bend` how late the day gets busy. `scale` comes out of `npx tsx tools/waves.ts <id> tune`.
+ * of people. "x1.1" marks a wave that is meant to be a peak. How heavy each wave is comes out of
+ * tools/tune.ts and is kept in tools/heft.json.
  */
 export interface Theme {
-  from: number;
-  to: number;
-  bend: number;
-  scale: number;
   waves: string[];
 }
 
 export const THEMES: Record<number, Theme> = {
   // Reception: people who are new here, and parcels.
   1: {
-    from: 20,
-    to: 440,
-    bend: 1.35,
-    scale: 1,
     waves: [
       'intern 1',
       'intern 1',
@@ -44,10 +36,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // Coffee Corner: it is early. Not everybody is awake.
   2: {
-    from: 70,
-    to: 450,
-    bend: 1.25,
-    scale: 1,
     waves: [
       'intern 2, newhire 1',
       'intern 1, courier 1',
@@ -75,10 +63,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // Presentation Room: the nearest exits are here, here and here.
   3: {
-    from: 62,
-    to: 450,
-    bend: 1.2,
-    scale: 1,
     waves: [
       'intern 2, newhire 1',
       'courier 1, intern 1',
@@ -105,10 +89,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // Canteen: lunch, cookies, and somebody behind the plant.
   4: {
-    from: 80,
-    to: 540,
-    bend: 1.25,
-    scale: 1,
     waves: [
       'intern 2, newhire 1',
       'courier 1, intern 1',
@@ -136,10 +116,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // Boardroom: the archive, and the people who made it.
   5: {
-    from: 90,
-    to: 620,
-    bend: 1.3,
-    scale: 1,
     waves: [
       'intern 2, newhire 1',
       'courier 1, newhire 1',
@@ -167,10 +143,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // Work From Home: the doorbell, the neighbours, and everybody on a call.
   6: {
-    from: 46,
-    to: 640,
-    bend: 1.5,
-    scale: 0.62,
     waves: [
       'intern 1',
       'courier 1',
@@ -198,10 +170,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // The Car Park: looking for a signal, and high-visibility vests.
   7: {
-    from: 42,
-    to: 660,
-    bend: 2,
-    scale: 0.95,
     waves: [
       'intern 1',
       'newhire 1, intern 1',
@@ -229,10 +197,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // Hot Desks: laptops everywhere, so somebody has to fix them.
   8: {
-    from: 42,
-    to: 690,
-    bend: 2,
-    scale: 1.0,
     waves: [
       'intern 1',
       'newhire 1, intern 1',
@@ -260,10 +224,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // The Paternoster: guided tours, all day.
   9: {
-    from: 52,
-    to: 720,
-    bend: 1.5,
-    scale: 1.9,
     waves: [
       'intern 1',
       'intern 2, newhire 1',
@@ -291,10 +251,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // The Mail Room: parcels, and more parcels.
   10: {
-    from: 54,
-    to: 760,
-    bend: 1.5,
-    scale: 1.7,
     waves: [
       'courier 1',
       'newhire 1, courier 1',
@@ -322,10 +278,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // The Merger: one company that never got e-mail, and one that never got anything else.
   11: {
-    from: 56,
-    to: 720,
-    bend: 1.5,
-    scale: 2.2,
     waves: [
       'intern 1',
       'newhire 1, intern 1',
@@ -354,10 +306,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // HR Room: people who need a word, and then another word.
   12: {
-    from: 56,
-    to: 780,
-    bend: 1.5,
-    scale: 2.3,
     waves: [
       'newhire 1',
       'intern 2, courier 1',
@@ -386,10 +334,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // Server Room: everybody from IT, and a tour of the racks.
   13: {
-    from: 48,
-    to: 860,
-    bend: 2,
-    scale: 1.95,
     waves: [
       'intern 1, newhire 1',
       'intern 1, courier 1',
@@ -418,10 +362,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // Release Night: everybody is still here, and half of them are asleep.
   14: {
-    from: 34,
-    to: 880,
-    bend: 1.5,
-    scale: 2.65,
     waves: [
       'intern 1',
       '=sleepyhead 2, intern 1',
@@ -450,10 +390,6 @@ export const THEMES: Record<number, Theme> = {
   },
   // The Top Floor: all of it.
   15: {
-    from: 60,
-    to: 860,
-    bend: 1.45,
-    scale: 2.5,
     waves: [
       'intern 1, newhire 1',
       'courier 1, newhire 1',

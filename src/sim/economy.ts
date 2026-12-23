@@ -29,7 +29,7 @@ export const STAR_EVERY = 5;
 export const STAR_BONUS = 0.1;
 
 /** An easy day: what everybody has left of their HP, and Coffee to begin with. */
-export const EASY_HP = 0.62;
+export const EASY_HP = 0.55;
 export const EASY_COFFEE = 20;
 
 /** Ctrl+Alt+Del: seconds before the keys work again, how long everything hangs, what bosses lose. */
@@ -53,8 +53,12 @@ export const UNDO_TIME = 10;
 export const RECOGNITION_LEVEL = 12;
 export const RECOGNITION_FLAWLESS = 8;
 
+/** In a team everybody starts with Coffee of their own, so people are this much heavier for every extra player. */
+export const TEAM_HP = 0.07;
+
+/** Higher up the first waves are fuller, so there is more to build before the doors open. */
 export function startCoffee(level: number): number {
-  return 40 + 5 * (level - 1);
+  return 40 + 9 * (level - 1);
 }
 
 export function damping(wave: number): number {
