@@ -31,6 +31,8 @@
 .hand .key > .cap { min-height: 50px; min-width: 54px; padding: 0 14px; gap: 5px; font: 700 23px/1 var(--n); } .hand .key svg { width: 26px; height: 26px; }
 
 @media (max-width: 699px) and (orientation: portrait) {
+  /* The hand key sits on the right: leave it room. */
+  .plate { left: calc(50% - 29px); width: min(430px, calc(100vw - 78px)); }
   .memo b { font-size: 18px; } .memo span { font-size: 14px; } .memo { padding: 7px 14px 8px; } .memo.boss b { font-size: 21px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {

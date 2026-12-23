@@ -526,7 +526,7 @@ export class Flow {
         sound: app.sound,
         cards: { face: (k, big) => app.face(k, big), towerPic: (k, t) => app.towerPic(k, t), films: app.films, shop: g.shop },
         easy: team ? null : { on: p.settings.easy, set: this.easy },
-        next: next ? { label: `Up to floor ${id + 1}`, go: first(() => void this.play(id + 1)) } : null,
+        next: next ? { label: `Floor ${id + 1}`, go: first(() => void this.play(id + 1)) } : null,
         again: first(() => void this.play(id, { mode: g.s.mode })),
         lift: first(() => void this.home(Math.min(id + (g.s.phase === 'won' && next ? 1 : 0), app.store.reach))),
         team: team ? {

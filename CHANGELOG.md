@@ -2,6 +2,12 @@
 
 What changed for players, newest first.
 
+## [0.25.1] - 2026-12-23
+
+- Phone: the hand key no longer covers the number on a boss's name plate, and a note no longer covers the name.
+- Phone: after a day you won, the three buttons are on one line.
+- Small phones: the result, the top bar and the title fit on the screen.
+
 ## [0.25.0] - 2026-12-23
 
 You can play the whole game without reading a word.
