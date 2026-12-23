@@ -29,6 +29,12 @@ export interface BossDef {
   rush?: { perSec: number; max: number };
   /** Every so often two of your towers trade places. */
   swap?: { every: number; every3: number };
+  /** Every so often everybody this close is taken this many tiles further. Whoever stands still stays behind. */
+  bell?: { every: number; every3: number; r: number; tiles: number };
+  /** Every so often a parcel lands on the tower you spent most on. It works again when somebody opens it, or after a while. */
+  post?: { every: number; every3: number; time: number };
+  /** Every so often the strongest person this close walks on twice. */
+  copy?: { every: number; every3: number; r: number };
   /** Earlier bosses come back at phase 2 and 3, with this share of their HP. */
   reviewers?: { two: string; three: string; hp: number };
 }
@@ -357,6 +363,48 @@ const list: ColleagueDef[] = [
     payFlat: 35,
     stunShare: 0.4,
     boss: { calls: { who: 'newhire', every: 8, n: 2, burst: 4 }, hurry: 1.3, swap: { every: 9, every3: 5 } },
+  },
+  {
+    id: 'attendant',
+    name: 'The Lift Attendant',
+    quote: 'Going up!',
+    what: 'Rings a bell. Everyone close by jumps ahead.',
+    help: 'Put strong towers near your desk. Or make people stand still.',
+    counters: ['headphones', 'calendar', 'fan'],
+    hp: 840,
+    speed: 0.95,
+    focus: 25,
+    payFlat: 35,
+    stunShare: 0.4,
+    boss: { calls: { who: 'newhire', every: 7, n: 2, burst: 4 }, hurry: 1.3, bell: { every: 6, every3: 4, r: 3, tiles: 4 } },
+  },
+  {
+    id: 'postmaster',
+    name: 'The Postmaster',
+    quote: 'Too big for the letter box.',
+    what: 'Drops a parcel on your best tower. The tower stops.',
+    help: 'Tap the parcel to open it!',
+    counters: ['stapler', 'shredder', 'phone'],
+    hp: 900,
+    speed: 0.9,
+    focus: 25,
+    payFlat: 35,
+    stunShare: 0.4,
+    boss: { calls: { who: 'courier', every: 7, n: 4, burst: 8 }, hurry: 1.3, post: { every: 7, every3: 4.5, time: 9 } },
+  },
+  {
+    id: 'sysadmin',
+    name: 'The Sysadmin',
+    quote: 'I always keep a copy.',
+    what: 'Copies the strongest person close by. Now there are two!',
+    help: 'Hit the strong people first: set your tower to Most HP.',
+    counters: ['stamp', 'headphones', 'lamp'],
+    hp: 900,
+    speed: 0.95,
+    focus: 25,
+    payFlat: 35,
+    stunShare: 0.4,
+    boss: { calls: { who: 'itguy', every: 12, n: 1, burst: 1 }, hurry: 1.3, copy: { every: 5, every3: 3, r: 4 } },
   },
   {
     id: 'consultant',

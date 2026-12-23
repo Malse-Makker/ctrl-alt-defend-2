@@ -66,7 +66,7 @@ export const L15: LevelDef = {
     put('plant_big', 21, 13),
     put('plant_big', 21, 11),
   ],
-  pay: 0.45,
+  pay: 0.5,
   waves: [
     'intern:19@0.62 + newhire:6@1.00',
     'courier:29@0.23 + newhire:7@0.98',

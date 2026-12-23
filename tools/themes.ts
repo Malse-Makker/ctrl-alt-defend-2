@@ -286,7 +286,7 @@ export const THEMES: Record<number, Theme> = {
       '=guide 3, =safety 2, newhire 1',
       'x1.1 speakerphone 1, longcoat 1, courier 1',
       '=guide 4, =archivist 2, newhire 1',
-      '=repairguy 1, =intern 16, =guide 2',
+      '=attendant 1, =intern 16, =newhire 8',
     ],
   },
   // The Mail Room: parcels, and more parcels.
@@ -317,7 +317,7 @@ export const THEMES: Record<number, Theme> = {
       '=archivist 4, =guide 2, longcoat 1',
       '=itguy 3, =safety 3, courier 1',
       '=archivist 5, =baker 3, newhire 1',
-      '=linemanager 1, =archivist 2, =courier 16',
+      '=postmaster 1, =archivist 2, =courier 16',
     ],
   },
   // The Merger: one company that never got e-mail, and one that never got anything else.
@@ -413,7 +413,7 @@ export const THEMES: Record<number, Theme> = {
       '=itguy 5, =oldhand 2, newhire 1',
       'x1.1 courier 1, longcoat 1',
       '=archivist 4, =itguy 3, =baker 3, intern 1',
-      '=cleaner 1, =courier 12, =itguy 3',
+      '=sysadmin 1, =newhire 10, =archivist 3',
     ],
   },
   // Release Night: everybody is still here, and half of them are asleep.

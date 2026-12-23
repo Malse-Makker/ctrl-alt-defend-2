@@ -426,7 +426,9 @@ export class Round {
       if (kind === 'pizza') return void this.send({ c: 'pizza' }, x, y);
       if (kind === 'phone') return void this.send({ c: 'phone', hang: true }, x, y);
     }
-    const t = this.towerUnder(x, y);
+    const wrapped = g.s.towers.find((w) => w.wrap > 0 && tile?.tx === w.tx && tile.ty === w.ty);
+    const t = wrapped ?? this.towerUnder(x, y);
+    if (t && t.wrap > 0) return void this.send({ c: 'unwrap', id: t.id }, x, y);
     if (t) {
       if (this.picked === t.id) this.select(null);
       else this.select(t.id);

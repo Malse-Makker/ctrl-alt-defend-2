@@ -101,6 +101,6 @@ export const L10: LevelDef = {
     'archivist:4@1.31 + guide:2@1.69 + longcoat:24@1.09x1.3',
     'itguy:3@1.57 + safety:3@1.26 + courier:42@0.20x7.5',
     'archivist:5@1.24 + baker:3@1.63 + newhire:32@0.90x2.0',
-    'linemanager:1@2.00 + archivist:2@1.20 + courier:16@0.12',
+    'postmaster:1@2.00 + archivist:2@1.20 + courier:16@0.12',
   ],
 };

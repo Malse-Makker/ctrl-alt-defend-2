@@ -42,6 +42,9 @@ const GLYPH = {
   shield: { fill: 'M12 2l8.500 3v6c0 5.500-3.500 9-8.500 11-5-2-8.500-5.500-8.500-11V5z', slit: 'M8 11.800l3 3 5.200-5.600' },
   audit: { line: 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM14.500 14.500 21 21', w: 3 },
   rush: { line: 'M20.500 12.500a8.500 8.500 0 1 1-17 0 8.500 8.500 0 0 1 17 0zM12 7.500v5l3.500 2.500M9.500 1.800h5', w: 2.500 },
+  bell: { fill: 'M12 1.800a1.700 1.700 0 0 1 1.700 1.900c3 .8 4.800 3.300 4.800 6.800v4l2.300 3v1.500H3.200v-1.500l2.300-3v-4c0-3.500 1.800-6 4.800-6.800A1.700 1.700 0 0 1 12 1.800zM9.300 20.300h5.400a2.700 2.700 0 0 1-5.400 0z' },
+  parcel: { fill: 'M10.300 1h3.400v3.800h3L12 9.700 7.300 4.800h3zM2.500 11.200h19V22.500h-19z', slit: 'M12 11.200v5', w: 3.400 },
+  double: { fill: `${head(7, 6.500, 3.500)}M7 11.300c4 0 5.800 2.900 6 9.200H1c.2-6.300 2-9.200 6-9.200z`, line: 'M15.500 9.500c0-3.700 6-3.700 6 0 0 3-6 5-6 9H22', w: 2.600 },
   boss: { fill: 'M3 7l4.500 4L12 4l4.500 7L21 7l-1.700 10H4.700zM4.700 18.500h14.600V21H4.700z' },
   // ---- what towers do
   plug: { fill: PLUG },
@@ -65,6 +68,7 @@ const GLYPH = {
   spark: { fill: 'M13.500 1.500 4.500 13.500h6L9 22.500l10-13h-6.300z' },
   // ---- judgement
   mark: { fill: `${head(8.500, 8, 4)}M8.500 13.300c4.800 0 7.100 2.700 7.500 8.200H1c.4-5.500 2.700-8.200 7.500-8.200zM13.500 1.500h9v9h-9z`, cut: 'M17.200 3h1.600v2.200H21v1.600h-2.200V9h-1.600V6.800H15V5.200h2.200z' },
+  tap: { fill: 'M8.700 3.300a2 2 0 0 1 4 0V10.200l5.900 1.400c1.400.3 2.300 1.600 2.100 3l-.8 4.900a3 3 0 0 1-3 2.500h-6.100a3 3 0 0 1-2.400-1.200L3.600 14.900a1.700 1.700 0 0 1 2.500-2.300l2.600 2.200z' },
   up: { fill: 'M12 2.500 21.500 12.200H16V21.500H8V12.200H2.500z' },
   nobuild: { fill: 'M3 10h18v11H3zM7 5h10v4H7z', slit: 'M5.500 2.500l16 16', line: NO },
   noup: { fill: 'M12 2.500 21.500 12.200H16V21.500H8V12.200H2.500z', slit: 'M5.500 2.500l16 16', line: NO },
@@ -154,6 +158,6 @@ export function paint(c: CanvasRenderingContext2D, name: SignName, tone: Exclude
 export const SAY: Record<SignName, string> = {
   box: 'Carries a box', hidden: 'Hides', helmet: 'PHYSICAL towers hardly hurt', noplug: 'DIGITAL towers hardly hurt', fast: 'Fast', heal: 'Makes others stronger', haste: 'Makes others faster', off: 'Turns DIGITAL towers off', loud: 'Every tower aims here',
   two: 'Two in one', sleep: 'Wakes up when you hit', many: 'Many people', nocup: 'Stops your Coffee', slide: 'Hides behind a slide', sweep: 'Cleans the floor', slow: 'Slow', cry: 'Makes towers stop', smoke: 'Smoke', swap: 'Swaps towers', shield: 'Protects others',
-  audit: 'Stops your biggest tower', rush: 'Everyone gets faster', boss: 'Boss', plug: 'DIGITAL', hammer: 'PHYSICAL', hit: 'Damage', speed: 'Speed', range: 'Range', hold: 'Makes them stand still', push: 'Pushes them back', crack: 'Boxes do not stop it', eye: 'Finds who is hiding',
-  coffee: 'Makes Coffee', target: 'Who it aims at', everywhere: 'Reaches everywhere', through: 'Goes through people', help: 'Helps the towers next to it', heat: 'Gets hotter', wind: 'Wind', water: 'Water', copy: 'Copies a tower', mark: 'Every tower hurts them more', up: 'A better model', nobuild: 'You cannot build', noup: 'You cannot upgrade', spark: 'Sparks', yes: 'Works', no: 'Does not work',
+  audit: 'Stops your biggest tower', rush: 'Everyone gets faster', bell: 'Makes people jump ahead', parcel: 'Puts a parcel on your tower', double: 'Copies people', boss: 'Boss', plug: 'DIGITAL', hammer: 'PHYSICAL', hit: 'Damage', speed: 'Speed', range: 'Range', hold: 'Makes them stand still', push: 'Pushes them back', crack: 'Boxes do not stop it', eye: 'Finds who is hiding',
+  coffee: 'Makes Coffee', target: 'Who it aims at', everywhere: 'Reaches everywhere', through: 'Goes through people', help: 'Helps the towers next to it', heat: 'Gets hotter', wind: 'Wind', water: 'Water', copy: 'Copies a tower', mark: 'Every tower hurts them more', up: 'A better model', tap: 'Tap it', nobuild: 'You cannot build', noup: 'You cannot upgrade', spark: 'Sparks', yes: 'Works', no: 'Does not work',
 };

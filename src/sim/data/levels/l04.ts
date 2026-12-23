@@ -66,6 +66,7 @@ export const L4: LevelDef = {
     put('plant_big', 20, 11),
     put('plant_snake', 0, 11),
   ],
+  pay: 1.1,
   waves: [
     'intern:13@0.62 + newhire:2@1.00',
     'courier:15@0.23 + intern:11@0.61',

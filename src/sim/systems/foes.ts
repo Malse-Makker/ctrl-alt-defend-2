@@ -9,6 +9,8 @@ import { hazardPace } from './hazards';
 
 /** How far people stop in front of a lane with cars, or a closed door. */
 const CROSS_GAP = { car: 1.35, door: 0.7 };
+/** Tiles a second after the bell. */
+const LIFT_V = 8;
 /** Tiles a second for somebody who has just been given another date. */
 const BACK_V = 3.4;
 const at = { x: 0, y: 0, dx: 1, dy: 0 };
@@ -60,7 +62,9 @@ export function spawnFoe(g: Game, k: string, track: number, d: number, extra: bo
     awake: false,
     phase: 1,
     callT: 4,
-    actT: def.boss?.cry?.every ?? def.boss?.smoke?.every ?? def.boss?.swap?.every ?? def.heal?.every ?? 0,
+    actT: def.boss?.cry?.every ?? def.boss?.smoke?.every ?? def.boss?.swap?.every ?? def.boss?.bell?.every ?? def.boss?.post?.every ?? def.boss?.copy?.every ?? def.heal?.every ?? 0,
+    lift: 0,
+    twin: 0,
     gone: false,
   };
   g.s.foes.push(f);
@@ -168,8 +172,10 @@ export function stepFoes(g: Game): void {
       f.dy = at.dy;
       continue;
     }
-    const legsGo = pace(f, floor);
-    const belt = g.board.belt(f.track, f.d) * g.beltWay();
+    const going = f.lift > 0 && f.stunT <= 0;
+    const legsGo = going ? LIFT_V : pace(f, floor);
+    if (going) f.lift = Math.max(0, f.lift - LIFT_V * DT);
+    const belt = going ? 0 : g.board.belt(f.track, f.d) * g.beltWay();
     // A moving floor carries you even when you stand still. Walking against it you always win a little.
     const v = belt ? (legsGo > 0 ? Math.max(legsGo * 0.3, legsGo + belt) : belt) : legsGo;
     let next = Math.max(0, f.d + v * DT);
@@ -261,10 +267,12 @@ export function stepAuras(g: Game): void {
     t.rate = rate;
     if (t.hush > 0) t.hush = Math.max(0, t.hush - DT);
     if (t.mop > 0) t.mop = Math.max(0, t.mop - DT);
+    if (t.wrap > 0 && (t.wrap = Math.max(0, t.wrap - DT)) === 0) g.emit({ t: 'unwrap', by: t.id, player: -1, n: 0 });
     const was = t.quiet;
     t.quiet = null;
     const undisturbed = calm.some((q) => q === t || nextTo(q, t));
-    if (s.stuck && s.stuck.tx === t.tx && s.stuck.ty === t.ty) t.quiet = 'phone';
+    if (t.wrap > 0) t.quiet = 'parcel';
+    else if (s.stuck && s.stuck.tx === t.tx && s.stuck.ty === t.ty) t.quiet = 'phone';
     else if (s.audit && s.audit.k === t.k && g.time < s.audit.until) t.quiet = 'audit';
     else if (g.role(t) !== 'economy') {
       if (

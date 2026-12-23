@@ -658,6 +658,63 @@ describe('bosses', () => {
     expect(pm.g.rush).toBeCloseTo(1.2, 1);
   });
 
+  it('the Lift Attendant takes everybody close by a bit further, except who stands still', () => {
+    const { g, f } = boss('attendant');
+    const near = put(g, 'intern', 9);
+    const held = put(g, 'intern', 9);
+    const far = put(g, 'intern', 1);
+    held.stunT = 2;
+    f.actT = 0.1;
+    const [a, b, c] = [near.d, held.d, far.d];
+    wait(g, 0.7);
+    expect(near.d - a).toBeGreaterThan(3.9);
+    expect(held.d - b).toBe(0);
+    expect(far.d - c).toBeLessThan(2);
+  });
+
+  it('the Postmaster puts a parcel on your best tower, and it works again when you open it', () => {
+    const { g, f } = boss('postmaster');
+    const good = build(g, 'stapler', 8, 3);
+    build(g, 'stapler', 11, 3);
+    g.upgrade(good, 0);
+    f.actT = 0.1;
+    wait(g, 0.3);
+    const t = g.tower(good)!;
+    expect(t.quiet).toBe('parcel');
+    const before = g.coffee();
+    expect(g.unwrap(good).ok).toBe(true);
+    expect(g.coffee()).toBeGreaterThan(before);
+    wait(g, 0.1);
+    expect(t.quiet).toBe(null);
+    expect(g.unwrap(good).ok).toBe(false);
+    f.actT = 0.01;
+    wait(g, 0.1);
+    // Nobody looks: after a while it falls open by itself.
+    f.actT = 99;
+    expect(t.quiet).toBe('parcel');
+    wait(g, 9);
+    expect(t.quiet).toBe(null);
+  });
+
+  it('the Sysadmin copies the strongest person, once, and never a copy', () => {
+    const { g, f } = boss('sysadmin');
+    put(g, 'intern', 9);
+    const big = put(g, 'newhire', 7);
+    big.hp = 5;
+    f.actT = 0.1;
+    wait(g, 0.2);
+    const two = g.s.foes.filter((o) => o.k === 'newhire');
+    expect(two.length).toBe(2);
+    expect(two[1].hp).toBe(5);
+    f.actT = 0.01;
+    wait(g, 0.1);
+    expect(g.s.foes.filter((o) => o.k === 'newhire').length).toBe(2);
+    expect(g.s.foes.filter((o) => o.k === 'intern').length).toBe(2);
+    f.actT = 0.01;
+    wait(g, 0.1);
+    expect(g.s.foes.length).toBe(5);
+  });
+
   it('the annual review brings back earlier bosses', () => {
     const { g, f } = boss('finalreview');
     build(g, 'stapler', 8, 3);

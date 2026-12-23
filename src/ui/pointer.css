@@ -16,3 +16,6 @@
   .coach { font-size: 16px; } .helpkey { right: 8px; bottom: calc(var(--deck, 104px) + 8px); } .helpkey > .cap { width: 46px; min-height: 46px; }
   .coach { max-width: calc(100vw - 130px); }
 }
+/* Above the name plate of a boss. */
+:has(.plate:not(.off)) > .coach { bottom: calc(var(--deck, 104px) + 76px); }
+@media (max-height: 520px) and (orientation: landscape) { :has(.plate:not(.off)) > .coach { bottom: calc(70px + var(--safe-b)); } }

@@ -91,6 +91,8 @@ interface Look {
   blow: number;
   /** Moved to another spot: from there, and how much of the way is left. */
   from: { x: number; y: number; left: number } | null;
+  /** The parcel on top: seconds since it landed. Below zero it is still in the air. */
+  box: number;
   /** Half Coffees from customers, until there is a whole one to show. */
   purse: number;
 }
@@ -252,7 +254,7 @@ export class RoundView {
 
   private look(t: Tower): Look {
     let l = this.looks.get(t.id);
-    if (!l) this.looks.set(t.id, (l = { aim: 0, want: 0, kick: 0, pop: 1, spin: own(t.id) * 6, open: 0, blow: 0, from: null, purse: 0 }));
+    if (!l) this.looks.set(t.id, (l = { aim: 0, want: 0, kick: 0, pop: 1, spin: own(t.id) * 6, open: 0, blow: 0, from: null, purse: 0, box: 0 }));
     return l;
   }
 
@@ -579,6 +581,72 @@ export class RoundView {
         if (t) fx.burst('drop', 10, t.x, 0.5, t.y, { speed: 1.4, up: 2, g: 5, size: 0.18, to: 0.1, life: 0.8, c: [C.sky], floor: true });
         break;
       }
+      case 'bell': {
+        const b = this.bodies.get(e.id);
+        if (!b) break;
+        b.squash = 0.25;
+        fx.bit('wave', b.sx, 0.05, b.sy, { life: 0.6, s0: 0.5, s1: e.r * 2, c: C.mustard, flat: true, a: 1 });
+        fx.burst('note', 4, b.sx, b.tall + 0.2, b.sy, { speed: 1, up: 1.2, size: 0.3, to: 0.2, life: 0.8, c: [C.mustard, C.cream], spin: 1 });
+        for (const id of e.who) {
+          const o = this.bodies.get(id);
+          if (!o) continue;
+          o.squash = 0.3;
+          fx.burst('puff', 3, o.sx, 0.08, o.sy, { speed: 0.9, up: 0.3, size: 0.2, to: 0.45, life: 0.45, c: [C.cream], a: 0.7, drag: 4 });
+        }
+        sound.play('lift', { pan: this.pan(b.sx, b.sy), rate: 1.25 });
+        break;
+      }
+      case 'parcel': {
+        const b = this.bodies.get(e.id);
+        const t = g.tower(e.by);
+        if (!t) break;
+        const l = this.look(t);
+        const len = 0.55;
+        l.box = -len;
+        if (b) {
+          b.squash = 0.3;
+          this.flying.push({ item: 'movers/parcel0', x: b.sx, y: b.tall, z: b.sy, fx: b.sx, fy: b.tall, fz: b.sy, to: 0, tx: t.x, tz: t.y, t: 0, len, arc: 2, spin: 6, land: () => undefined });
+        }
+        this.wait(len, () => {
+          l.pop = 0.75;
+          fx.burst('puff', 9, t.x, 0.5, t.y, { speed: 1.8, up: 0.4, size: 0.26, to: 0.6, life: 0.5, c: [C.cream], a: 0.8, drag: 4 });
+          this.stage.addShake(0.22);
+          sound.play('slam', { pan: this.pan(t.x, t.y), vol: 0.6 });
+        });
+        sound.play('lob', { pan: this.pan(t.x, t.y) });
+        break;
+      }
+      case 'unwrap': {
+        const t = g.tower(e.by);
+        if (!t) break;
+        const y = this.high(t) * 0.7 + 0.3;
+        this.look(t).pop = 0.75;
+        fx.burst('chip', 14, t.x, y, t.y, { speed: 2.4, up: 3, g: 7, size: 0.2, to: 0.15, life: 0.9, c: [C.cork, C.cream], floor: true, spin: 9 });
+        fx.burst('paper', 10, t.x, y, t.y, { speed: 2, up: 3.4, g: 5, size: 0.18, to: 0.14, life: 1.3, c: [C.white, C.cream, C.pink], floor: true, spin: 8 });
+        if (e.n) fx.number(`+${Math.round(e.n)}`, t.x, y + 0.4, t.y, C.mustard, 0.34, 'cup');
+        sound.play('paper', { pan: this.pan(t.x, t.y) });
+        sound.play(e.n ? 'pop' : 'clank', { pan: this.pan(t.x, t.y) });
+        break;
+      }
+      case 'copied': {
+        const b = this.bodies.get(e.id);
+        const f = g.foe(e.to);
+        if (!b || !f) break;
+        const c = this.bodies.get(e.to) ?? this.body(f);
+        c.flash = 1;
+        c.squash = 0.35;
+        b.squash = 0.2;
+        for (const id of [e.from, e.to]) {
+          const o = this.bodies.get(id) ?? c;
+          const [x, z] = id === e.to ? [f.x, f.y] : [o.sx, o.sy];
+          this.flying.push({ item: '', streak: C.screen, x: b.sx, y: 0.9, z: b.sy, fx: b.sx, fy: 0.9, fz: b.sy, to: 0, tx: x, tz: z, t: 0, len: 0.18, arc: 0.4, spin: 0, land: () => undefined });
+          fx.bit('ring', x, 0.04, z, { life: 0.5, s0: 0.3, s1: 1.7, c: C.screen, flat: true, a: 1 });
+          fx.burst('spark', 7, x, 0.7, z, { speed: 1.6, up: 1.4, size: 0.16, to: 0.04, life: 0.5, c: [C.screen, C.white], add: 0.7 });
+        }
+        fx.number('+1', f.x, 1.5, f.y, C.screen, 0.36);
+        sound.play('zap', { pan: this.pan(f.x, f.y), rate: 1.35, vol: 0.7 });
+        break;
+      }
       case 'collapse':
         fx.burst('paper', 40, this.bodies.get(e.id)?.sx ?? 0, 1, this.bodies.get(e.id)?.sy ?? 0, { speed: 3.4, up: 5, g: 6, size: 0.2, to: 0.18, life: 2, c: [C.white, C.cream, C.pink], floor: true, spin: 9 });
         this.stage.addShake(0.8);
@@ -804,12 +872,14 @@ export class RoundView {
       const gt = gait(b.k);
       const stunned = (f?.stunT ?? 0) > 0;
       const slowed = f ? f.slowT > 0 : false;
-      b.chill += ((stunned ? (this.freeze > 0 ? 1 : 0.55) : slowed ? 0.3 : 0) - b.chill) * Math.min(1, dt * 9);
+      // A copy never comes out quite as fresh as the original.
+      b.chill += ((stunned ? (this.freeze > 0 ? 1 : 0.55) : slowed || f?.twin === 2 ? 0.3 : 0) - b.chill) * Math.min(1, dt * 9);
       const ghost = def.hidden && !f?.shown;
       const enter = Math.min(1, b.seen * 3);
       const nervous = g.rush > 1.15 ? 0.1 : 0;
       const ride = f ? this.inLift(f) : null;
       // A room without a door: whoever still waits for the lift is on the floor below.
+      const hop = f && f.lift > 0 ? Math.sin(Math.min(1, f.lift / 4) * Math.PI) * 0.55 : 0;
       if (sealed && f && this.outside(ride?.x ?? f.x, ride?.z ?? f.y)) continue;
       if (ride) {
         b.sx = ride.x;
@@ -821,7 +891,7 @@ export class RoundView {
       }
       pup.add(kind, {
         x: b.sx,
-        y: ride?.y ?? 0,
+        y: ride?.y ?? hop,
         z: b.sy,
         turn: b.turn + (stunned && !f?.wait ? Math.sin(this.time * 3 + b.id) * 0.12 : 0),
         phase: b.phase,
@@ -1015,6 +1085,8 @@ export class RoundView {
       const lit = o.picked === t.id ? 0.04 : o.hover === t.id ? 0.03 : 0;
       const scale = (top > 0 ? 0.92 : 1.02) * (1 - Math.max(0, l.pop - 0.75) * 2.4);
       const open = this.opened(t, l, role, dt, scale);
+      l.box += dt;
+      const boxed = t.wrap > 0 && l.box >= 0;
       pup.add(kindOf(t), {
         x,
         y: up,
@@ -1023,7 +1095,7 @@ export class RoundView {
         aim: t.k === 'copier' ? 0 : l.aim,
         kick: l.kick,
         // A stamp jumps by itself; the desk under it does not.
-        squash: (t.k === 'stamp' ? 0 : l.kick * -0.05) + bounce,
+        squash: (t.k === 'stamp' ? 0 : l.kick * -0.05) + bounce + (boxed ? 0.2 : 0),
         spin: l.spin,
         open,
         chill: t.quiet ? 0.75 : 0,
@@ -1041,7 +1113,15 @@ export class RoundView {
       for (let i = 0; i < Math.min(4, t.stars); i++) pup.add('items/star', { x: t.x + 0.36 - i * 0.24, y: top + 0.24 + 0.02 * Math.sin(this.time * 2 + i), z: t.y + 0.5, turn: 0.3 * Math.sin(this.time * 1.4 + i), spin: 0, scale: 1.15 });
       if (!t.quiet) this.work(t, l, role, top, dt);
       const head = top + this.high(t) + 0.3;
-      if (t.quiet) {
+      if (t.wrap > 0) {
+        if (boxed) {
+          const y0 = top + this.high(t) * 0.62;
+          pup.add('movers/parcel0', { x, y: y0, z: y, turn: 0.25 * Math.sin(t.id * 5), squash: bounce, spin: 0, scale: 2.3 });
+          const beat = Math.sin(this.time * 7);
+          fx.now('ring', t.x, top + 0.03, t.y, 1.35 + 0.12 * beat, C.mustard, 0.9, { flat: true });
+          fx.now('sTap', x, y0 + 1.02 + 0.06 * beat, y, (0.46 + 0.04 * beat) * this.big, C.white, 1, { near: 0.3 });
+        }
+      } else if (t.quiet) {
         const icon = t.quiet === 'net' ? 'wifi' : t.quiet === 'cry' ? 'drop' : t.quiet === 'audit' ? 'eye' : 'bang';
         fx.now(icon, x, head, y, 0.36, C.tomato, 0.7 + 0.3 * Math.sin(this.time * 6));
         if (t.quiet !== 'phone') fx.now('cross', x + 0.13, head - 0.1, y, 0.2, C.white, 0.9, { near: 0.2 });

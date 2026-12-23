@@ -3,7 +3,7 @@
 import { thinker, spend, type Bot, type Buy } from './bots';
 import type { Game } from './game';
 
-export type Step = Buy | { do: 'next' } | { do: 'cad' };
+export type Step = Buy | { do: 'next' } | { do: 'cad' } | { do: 'unwrap'; id: number };
 
 /** This many people at once, or somebody this far along, is a moment for Ctrl Alt Del. */
 const CROWD = 9;
@@ -19,6 +19,8 @@ export class Advisor {
   /** Null: you are doing fine, wait for Coffee. */
   step(g: Game): Step | null {
     if (g.over) return null;
+    const parcel = g.s.towers.find((t) => t.wrap > 0);
+    if (parcel) return { do: 'unwrap', id: parcel.id };
     if (g.cadReady && g.s.phase === 'running') {
       const here = g.s.foes.filter((f) => !f.gone && g.onFloor(f));
       const late = here.filter((f) => f.d > g.board.tracks[f.track].len * LATE).length;
@@ -33,6 +35,7 @@ export class Advisor {
 export function take(g: Game, s: Step, me = 0): boolean {
   if (s.do === 'next') return g.callWave().ok;
   if (s.do === 'cad') return g.ctrlAltDel(me).ok;
+  if (s.do === 'unwrap') return g.unwrap(s.id, me).ok;
   return spend(g, s, me);
 }
 

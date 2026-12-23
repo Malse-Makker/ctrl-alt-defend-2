@@ -90,6 +90,7 @@ export class Guide {
   private holds(s: Step): boolean {
     const { g, me } = this.d;
     if (s.do === 'place') return g.canPlace(s.k, s.tx, s.ty, me).ok;
+    if (s.do === 'unwrap') return (g.tower(s.id)?.wrap ?? 0) > 0;
     if (s.do === 'upgrade') {
       const t = g.tower(s.id);
       return !!t && g.canUpgrade(t, s.line, me).ok;
@@ -111,6 +112,12 @@ export class Guide {
     // A job on the desk is new for everybody the first time.
     const job = this.idle > (wait < 8 ? 1.5 : 4) || this.asked > 0 ? d.chore() : null;
     if (job) return this.point(dt, job.to, job.from);
+    // So is a parcel on a tower, and it does not wait either.
+    const box = g.s.towers.find((t) => t.wrap > 0);
+    if (box && (this.idle > (wait < 8 ? 0.9 : 3) || this.asked > 0)) {
+      this.step = { do: 'unwrap', id: box.id };
+      return this.act(dt);
+    }
     if (this.asked <= 0 && this.idle < wait) return this.rest();
     this.thinkT -= dt;
     if (this.step && !this.holds(this.step)) {
@@ -147,6 +154,9 @@ export class Guide {
       case 'next':
         this.tell(['yes', g.s.wave ? 'Start the next wave.' : 'Start the day!']);
         return this.at(dt, $('.go'));
+      case 'unwrap':
+        this.tell(['tap', 'Open the parcel!']);
+        return this.at(dt, d.tower(step.id));
       case 'cad':
         this.tell(['many', 'Too many people! Press this.']);
         return this.at(dt, $('.cad'));

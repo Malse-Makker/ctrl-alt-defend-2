@@ -11,14 +11,14 @@ export interface WaveSource {
   wave(i: number): Group[];
 }
 
-export const RUSH_ORDER = ['headofcomms', 'repairguy', 'presenter', 'cleaner', 'baby', 'linemanager', 'smoker', 'facilities', 'consultant', 'hrmanager', 'projectmanager', 'finalreview'] as const;
+export const RUSH_ORDER = ['headofcomms', 'repairguy', 'presenter', 'cleaner', 'baby', 'linemanager', 'smoker', 'facilities', 'attendant', 'postmaster', 'consultant', 'hrmanager', 'sysadmin', 'projectmanager', 'finalreview'] as const;
 export const RUSH_COFFEE = 260;
 export const RUSH_GAP = 45;
 
 /** One boss a wave, each with a bit of company, each a little heavier than on his own floor. */
 function rushWave(i: number): Group[] {
   const who = RUSH_ORDER[i];
-  const hp = 0.55 + i * 0.13;
+  const hp = 0.55 + i * 0.105;
   const escort: Group[] =
     i % 3 === 0 ? [{ who: 'intern', n: 8 + i, gap: 0.5 }] : i % 3 === 1 ? [{ who: 'courier', n: 8 + i, gap: 0.3 }] : [{ who: 'newhire', n: 4 + i, gap: 0.9 }];
   return [{ who, n: 1, gap: 2, hp }, ...escort];

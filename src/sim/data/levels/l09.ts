@@ -126,6 +126,6 @@ export const L9: LevelDef = {
     'guide:3@1.69 + safety:2@1.29 + newhire:32@1.01x2.5',
     'speakerphone:9@1.17 + longcoat:18@0.94 + courier:42@0.20x3.5',
     'guide:4@1.63 + archivist:2@1.24 + newhire:32@0.96x2.7',
-    'repairguy:1@2.00 + intern:16@0.38 + guide:2@1.60',
+    'attendant:1@2.00 + intern:16@0.38 + newhire:8@0.80',
   ],
 };

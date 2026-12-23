@@ -6,8 +6,8 @@ import type { Line, TargetMode } from './data/towers';
 export type Mode = 'career' | 'bossrush' | 'endless';
 export type Phase = 'plan' | 'running' | 'won' | 'lost';
 export type EndReason = 'won' | 'burnout' | 'gaveup';
-/** Why a tower is quiet: somebody is restarting it, a crying fit, no internet, a phone call, an audit. */
-export type Quiet = 'off' | 'cry' | 'net' | 'phone' | 'audit';
+/** Why a tower is quiet: somebody is restarting it, a crying fit, no internet, a phone call, an audit, a parcel on top. */
+export type Quiet = 'off' | 'cry' | 'net' | 'phone' | 'audit' | 'parcel';
 
 export interface Foe {
   id: number;
@@ -58,6 +58,10 @@ export interface Foe {
   phase: 1 | 2 | 3;
   callT: number;
   actT: number;
+  /** Tiles still to go after the bell. */
+  lift: number;
+  /** 1: has been copied. 2: is the copy. */
+  twin: 0 | 1 | 2;
   gone: boolean;
 }
 
@@ -87,6 +91,8 @@ export interface Tower {
   quiet: Quiet | null;
   hush: number;
   mop: number;
+  /** Seconds until the parcel on top of it opens by itself. */
+  wrap: number;
   rate: number;
   /** Nobody to shoot at although somebody is close: hidden, or behind something. */
   idle: 'hidden' | 'sight' | null;
@@ -295,6 +301,10 @@ export type Ev =
   | { t: 'swept'; id: number; n: number }
   | { t: 'mopped'; by: number }
   | { t: 'audit'; k: string }
+  | { t: 'bell'; id: number; r: number; who: number[] }
+  | { t: 'parcel'; id: number; by: number }
+  | { t: 'unwrap'; by: number; player: number; n: number }
+  | { t: 'copied'; id: number; from: number; to: number }
   | { t: 'collapse'; id: number }
   | { t: 'heal'; id: number; r: number; n: number }
   | { t: 'warn'; kind: HazardDef['kind']; at: number }

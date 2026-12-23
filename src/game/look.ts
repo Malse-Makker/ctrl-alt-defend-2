@@ -88,6 +88,10 @@ export const GAIT: Record<string, Gait> = {
   guide: G(5, -0.02, 1.3, 0.95),
   baby: G(3.6, 0, 2, 1.9, 1.45),
   consultant: G(3.8, 0.02, 2.3, 1.7, 1.36),
+  attendant: G(4, 0, 1.86, 1.5, 1.36),
+  // With that parcel over his head.
+  postmaster: G(3.8, -0.02, 2.4, 1.7, 1.36),
+  sysadmin: G(3.6, 0.05, 1.9, 1.6, 1.36),
 };
 /** Bosses are a third larger, so they take longer steps. */
 const BOSS = G(3.8, 0.02, 1.72, 1.5, 1.36);

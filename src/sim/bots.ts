@@ -447,6 +447,8 @@ export const BOTS: Record<string, () => Bot> = { idle: () => idle, spam: () => s
 
 /** What any player does with a phone, a pizza or a crooked projector, a few seconds late. */
 function chores(g: Game, late: number): void {
+  // Everybody wants to know what is in a parcel. It takes a moment to see it.
+  for (const t of g.s.towers) if (t.wrap > 0 && t.wrap < COLLEAGUES.postmaster.boss!.post!.time - 3) g.unwrap(t.id);
   if (!hazardOpen(g, 0) || g.s.hazard.until - g.time > late) return;
   const k = g.level.hazard!.kind;
   if (k === 'phone') answerPhone(g, 0, true);

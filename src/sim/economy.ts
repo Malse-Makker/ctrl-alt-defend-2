@@ -37,6 +37,8 @@ export const CAD_COOLDOWN = 80;
 export const CAD_FIRST = 30;
 export const CAD_FREEZE = 2.5;
 export const CAD_BOSS = 0.08;
+/** What is in a parcel from the Postmaster. */
+export const PARCEL_COFFEE = 2;
 
 export const RECOGNITION_LEVEL = 12;
 export const RECOGNITION_FLAWLESS = 8;

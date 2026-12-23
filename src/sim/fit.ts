@@ -9,7 +9,7 @@ import { computeStats, needsSight } from './stats';
 export type Habit =
   | 'box' | 'hidden' | 'helmet' | 'noplug' | 'off'
   | 'fast' | 'two' | 'sleep' | 'heal' | 'haste' | 'loud' | 'many'
-  | 'nocup' | 'slide' | 'sweep' | 'slow' | 'cry' | 'smoke' | 'swap' | 'shield' | 'audit' | 'rush';
+  | 'nocup' | 'slide' | 'sweep' | 'slow' | 'cry' | 'smoke' | 'swap' | 'shield' | 'audit' | 'rush' | 'bell' | 'parcel' | 'double';
 
 export const HARD: readonly Habit[] = ['box', 'hidden', 'helmet', 'noplug', 'off'];
 
@@ -39,6 +39,9 @@ export const ANSWER: Record<Habit, readonly Talent[]> = {
   shield: ['hit'],
   audit: ['hit'],
   rush: ['hit'],
+  bell: ['hold', 'push'],
+  parcel: ['hit'],
+  double: ['hit', 'many'],
 };
 
 export function habits(d: ColleagueDef): Habit[] {
@@ -63,6 +66,9 @@ export function habits(d: ColleagueDef): Habit[] {
   if (b?.cover) out.push('shield');
   if (b?.audit) out.push('audit');
   if (b?.rush) out.push('rush');
+  if (b?.bell) out.push('bell');
+  if (b?.post) out.push('parcel');
+  if (b?.copy) out.push('double');
   if (d.haste && !b) out.push('haste');
   if (d.taunt && !b) out.push('loud');
   if (b?.calls || d.id === 'intern') out.push('many');

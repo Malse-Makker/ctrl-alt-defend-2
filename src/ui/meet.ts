@@ -42,7 +42,7 @@ export function films(api: MeetApi, k: string): HTMLElement {
       h(
         'figcaption',
         {},
-        h('span', { class: 'cast' }, cast.map((t) => h('img', { src: api.towerPic(t.k, modelKey(t.lv ?? 1, t.line ?? 0)) ?? '', alt: modelName(TOWERS[t.k], t.lv ?? 1, t.line ?? 0) })), ok ? badge(trick(a, k), 'power', 34) : habits(d).slice(0, 1).map((x) => badge(x, 'warn', 38))),
+        h('span', { class: 'cast' }, cast.map((t) => h('img', { src: api.towerPic(t.k, modelKey(t.lv ?? 1, t.line ?? 0)) ?? '', alt: modelName(TOWERS[t.k], t.lv ?? 1, t.line ?? 0) })), ok ? badge(a.tap !== undefined ? 'tap' : trick(a, k), 'power', 34) : habits(d).slice(0, 1).map((x) => badge(x, 'warn', 38))),
         h('span', { class: 'say' }, ok ? d.help : d.what),
       ),
     );

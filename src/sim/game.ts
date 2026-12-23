@@ -556,6 +556,7 @@ export class Game {
       quiet: null,
       hush: 0,
       mop: 0,
+      wrap: 0,
       rate: 1,
       idle: null,
       idleT: 0,
@@ -800,6 +801,16 @@ export class Game {
   breather(n: number): Check {
     if (this.over || this.s.focus >= this.s.focusMax) return no('You are as focused as you will ever be.');
     this.s.focus = Math.min(this.s.focusMax, this.s.focus + n);
+    return { ok: true };
+  }
+
+  /** Opens the parcel on a tower. Anybody in the team can, and there is Coffee in it. */
+  unwrap(id: number, player = 0): Check {
+    const t = this.tower(id);
+    if (!t || !(t.wrap > 0)) return no('There is no parcel.');
+    t.wrap = 0;
+    this.s.totals.fromBonus += this.earnFor(player, E.PARCEL_COFFEE);
+    this.emit({ t: 'unwrap', by: t.id, player, n: E.PARCEL_COFFEE });
     return { ok: true };
   }
 

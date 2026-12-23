@@ -128,6 +128,7 @@ export const QUIET: Record<string, string> = {
   net: 'No internet.',
   phone: 'On the phone.',
   audit: 'Being audited.',
+  parcel: 'There is a parcel on it. Tap the tower to open it.',
 };
 
 /** What a floor throws at you, in one line each. */

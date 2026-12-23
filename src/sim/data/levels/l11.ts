@@ -89,7 +89,7 @@ export const L11: LevelDef = {
     put('moving_dolly', 8, 9),
     put('moving_dolly', 12, 9, 1, 1, 2),
   ],
-  pay: 0.65,
+  pay: 0.73,
   waves: [
     'intern:31@0.62',
     'newhire:6@0.98 + intern:17@0.61',

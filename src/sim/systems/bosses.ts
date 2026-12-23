@@ -38,6 +38,24 @@ export function stepBosses(g: Game): void {
       s.clouds.push({ x: f.x, y: f.y, r: b.smoke.cloudR, reach: b.smoke.reach, life: b.smoke.cloudTime });
       g.emit({ t: 'puff', id: f.id });
     }
+    if (b.bell && (f.actT -= DT) <= 0) {
+      f.actT = f.phase >= 3 ? b.bell.every3 : b.bell.every;
+      const who = s.foes.filter((o) => o !== f && !o.gone && o.back < 0 && o.stunT <= 0 && g.onFloor(o) && hyp(o.x - f.x, o.y - f.y) <= b.bell!.r);
+      for (const o of who) o.lift = b.bell.tiles;
+      g.emit({ t: 'bell', id: f.id, r: b.bell.r, who: who.map((o) => o.id) });
+    }
+    if (b.post && (f.actT -= DT) <= 0) {
+      f.actT = f.phase >= 3 ? b.post.every3 : b.post.every;
+      const top = s.towers.filter((t) => t.wrap <= 0 && TOWERS[t.k].role !== 'economy').sort((a, c) => c.spent - a.spent || a.id - c.id)[0];
+      if (top) {
+        top.wrap = b.post.time;
+        g.emit({ t: 'parcel', id: f.id, by: top.id });
+      }
+    }
+    if (b.copy && (f.actT -= DT) <= 0) {
+      f.actT = f.phase >= 3 ? b.copy.every3 : b.copy.every;
+      copyOne(g, f, b.copy.r);
+    }
     if (b.cry && (f.actT -= DT) <= 0) {
       f.actT = b.cry.every;
       for (const t of s.towers) if (TOWERS[t.k].role !== 'economy' && hyp(t.x - f.x, t.y - f.y) <= b.cry.r && g.noticed(f, t)) t.hush = Math.max(t.hush, b.cry.time);
@@ -50,6 +68,23 @@ export function stepBosses(g: Game): void {
       g.emit({ t: 'calls', id: f.id, n: c.n });
     }
   }
+}
+
+/** The strongest person around, once more. Nobody is copied twice, and a copy is not copied at all. */
+function copyOne(g: Game, f: Foe, r: number): void {
+  let best: Foe | null = null;
+  for (const o of g.s.foes) {
+    if (o.gone || o.twin || o.back >= 0 || COLLEAGUES[o.k].boss || !g.onFloor(o) || hyp(o.x - f.x, o.y - f.y) > r) continue;
+    if (!best || o.hp + o.shield > best.hp + best.shield) best = o;
+  }
+  if (!best) return;
+  const twin = spawnFoe(g, best.k, best.track, best.d - 0.6, true, best.max / COLLEAGUES[best.k].hp);
+  twin.hp = best.hp;
+  twin.shield = best.shield;
+  twin.awake = best.awake;
+  best.twin = 1;
+  twin.twin = 2;
+  g.emit({ t: 'copied', id: f.id, from: best.id, to: twin.id });
 }
 
 /** Nothing stays on the floor, and somebody finally opens a window. */

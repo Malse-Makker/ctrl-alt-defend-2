@@ -8,7 +8,7 @@ import { answerPhone, solve, takePizza } from './systems/hazards';
 export type Command =
   | { c: 'place'; k: string; tx: number; ty: number }
   | { c: 'upgrade'; id: number; line: Line }
-  | { c: 'sell'; id: number }
+  | { c: 'sell' | 'unwrap'; id: number }
   | { c: 'mode'; id: number; mode: TargetMode }
   | { c: 'turn'; id: number; dir: number }
   | { c: 'aim'; id: number; tx: number; ty: number }
@@ -32,6 +32,7 @@ export function parseCommand(raw: unknown): Command | null {
     case 'upgrade':
       return tower && int(o.line, 0, 2) ? { c, id, line: o.line as Line } : null;
     case 'sell':
+    case 'unwrap':
       return tower ? { c, id } : null;
     case 'mode':
       return tower && TARGET_MODES.includes(o.mode as TargetMode) ? { c, id, mode: o.mode as TargetMode } : null;
@@ -63,6 +64,8 @@ export function apply(g: Game, player: number, m: Command): Check & { id?: numbe
       return g.upgrade(m.id, m.line, player);
     case 'sell':
       return g.sell(m.id, player);
+    case 'unwrap':
+      return g.unwrap(m.id, player);
     case 'mode':
       return g.aimMode(m.id, m.mode, player);
     case 'turn':

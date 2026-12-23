@@ -883,6 +883,108 @@ def projectmanager():
     return person('projectmanager', skin='skin3', hair='h_black', hairdo='mop', top='mustard', lapel='mustard_d', shirt='chalk', legs='petrol', shoes='tomato', arms='carry', wide=1.14, tall=1.08, extra=ex, flare=1.15)
 
 
+def attendant():
+    def ex(m, k):
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with on_body(m):
+            # two rows of buttons, braid across the chest and brushes on the shoulders
+            for i in range(4):
+                y = y0 + 0.29 - i * 0.085
+                m.tube([(-0.085, y, f - 0.004 - (0.03 if i == 0 else 0)), (0.085, y, f - 0.004 - (0.03 if i == 0 else 0))], 0.0085, 'mustard', 'fabric', seg=5)
+                for sx in (-1, 1):
+                    m.ball(0.022, 0.022, 0.014, at=(sx * 0.09, y, f - 0.002 - (0.03 if i == 0 else 0)), c='brass', s='metal', seg=10, rings=6)
+            for sx in (-1, 1):
+                m.pad(0.13, 0.03, 0.12, at=(sx * 0.17, y0 + 0.335, 0), c='brass', s='metal', b=0.02, n=2, r=(0, 0, -sx * 18))
+                for i in range(5):
+                    m.tube([(sx * 0.225, y0 + 0.335, -0.05 + i * 0.025), (sx * 0.24, y0 + 0.27, -0.055 + i * 0.027)], 0.008, 'mustard', 'fabric', seg=5)
+            band(m, k, -0.035, 0.05, 'ink', 0.18)
+            m.box(0.06, 0.055, 0.014, at=(0, y0 - 0.037, f + 0.006), c='brass', s='metal', b=0.006)
+            m.ring(0.085, 0.03, at=(0, y0 + 0.39, 0), c='mustard', s='fabric', seg=16, tseg=6, sq=(1.05, 0.88))
+        with on_head(m, k):
+            # the little round hat, with a strap that nobody has ever closed
+            m.lathe([(0, 0.15), (0.125, 0.15), (0.135, 0.14), (0.142, 0.0), (0.135, -0.005), (0, -0.005)], at=(0.02, hc + 0.165, -0.01), c='tomato', s='fabric', seg=22, r=(-6, 0, -9))
+            m.ring(0.141, 0.013, at=(0.02, hc + 0.18, -0.01), c='brass', s='metal', seg=22, tseg=6, r=(-6, 0, -9))
+            m.ball(0.022, at=(0.045, hc + 0.325, -0.025), c='brass', s='metal', seg=8, rings=6)
+            m.tube([(-0.135, hc + 0.16, 0.02), (-0.175, hc - 0.02, 0.075), (-0.07, hc - 0.19, 0.12), (0.07, hc - 0.19, 0.12), (0.175, hc - 0.02, 0.075), (0.16, hc + 0.13, 0.02)], 0.007, 'ink', 'fabric', seg=5, smooth=3)
+        with m.part('armR', (0.2, hy, 0), CARRY):
+            # the bell, as big as his head
+            m.tube([(0.17, hy - 0.17, 0.235), (0.2, hy - 0.02, 0.29)], [0.024, 0.02], 'walnut', 'wood', seg=8)
+            m.ball(0.034, at=(0.165, hy - 0.185, 0.23), c='brass', s='metal', seg=10, rings=6)
+            with m.at(0.205, hy + 0.01, 0.3, r=(16, 0, -10)):
+                m.lathe([(0, 0), (0.045, 0.0), (0.075, 0.03), (0.092, 0.11), (0.125, 0.185), (0.17, 0.215), (0.172, 0.228), (0.155, 0.226), (0.108, 0.19), (0.07, 0.11), (0, 0.06)], c='brass', s='metal', seg=26)
+                m.ring(0.118, 0.008, at=(0, 0.168, 0), c='mustard', s='gloss', seg=24, tseg=5)
+                m.ball(0.04, at=(0.03, 0.225, 0.02), c='ink', s='gloss', seg=10, rings=8)
+    return person('attendant', skin='skin4', hair='h_black', hairdo='short', top='tomato', lapel=False, legs='petrol', shoes='ink', arms='right', wide=1.16, tall=1.12, collar=False, tache='h_black', extra=ex)
+
+
+def postmaster():
+    def ex(m, k):
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with held(m, k):
+            # this one is for you
+            y = hc + 0.25
+            m.box(0.66, 0.44, 0.48, at=(0, y, 0.03), c='cork', s='paper', b=0.014)
+            m.box(0.1, 0.446, 0.486, at=(0, y - 0.002, 0.03), c='putty', s='paper', b=0.004)
+            m.box(0.2, 0.15, 0.008, at=(0.2, y + 0.17, 0.271), c='chalk', s='paper', b=0.002, r=(0, 0, 3))
+            for i in range(3):
+                m.box((0.14, 0.11, 0.07)[i], 0.013, 0.004, at=(0.19 - i * 0.012, y + 0.275 - i * 0.034, 0.277), c='ink', s='matte', b=0.001, r=(0, 0, 3))
+            m.box(0.17, 0.11, 0.008, at=(-0.2, y + 0.05, 0.271), c='tomato', s='paper', b=0.002, r=(0, 0, -5))
+            m.box(0.025, 0.05, 0.004, at=(-0.2, y + 0.085, 0.277), c='chalk', s='paper', b=0.001, r=(0, 0, -5))
+            m.box(0.025, 0.014, 0.004, at=(-0.203, y + 0.062, 0.277), c='chalk', s='paper', b=0.001, r=(0, 0, -5))
+        with on_body(m):
+            for i in range(4):
+                m.ball(0.018, 0.018, 0.012, at=(0, y0 + 0.24 - i * 0.075, f - 0.006), c='brass', s='metal', seg=8, rings=6)
+            for sx in (-1, 1):
+                m.pad(0.095, 0.075, 0.016, at=(sx * 0.095, y0 + 0.15, f - 0.014), c='petrol_d', s='fabric', b=0.012, n=2, r=(-4, sx * 16, 0))
+            # a bag that has seen every street
+            m.tube([(-0.12, y0 + 0.385, 0.03), (0.02, y0 + 0.24, f + 0.012), (0.17, y0 + 0.02, f * 0.72)], 0.022, 'leather', 'gloss', seg=6, smooth=3, flat=0.5)
+            m.box(0.12, 0.25, 0.3, at=(0.25, y0 - 0.17, 0.02), c='leather', s='gloss', b=0.03, r=(0, 0, 5))
+            m.box(0.125, 0.12, 0.31, at=(0.258, y0 - 0.03, 0.02), c='walnut', s='gloss', b=0.03, r=(0, 0, 5))
+            for i, c in enumerate(('chalk', 'pink', 'sky')):
+                m.box(0.014, 0.16, 0.2, at=(0.215 + i * 0.03, y0 - 0.01 + i * 0.008, 0.02), c=c, s='paper', b=0.002, r=(i * 9 - 9, 0, 5))
+        with on_head(m, k):
+            # peaked cap with a post horn on it
+            m.lathe([(0.17, 0.0), (0.19, 0.0), (0.19, 0.055), (0.225, 0.115), (0.2, 0.145), (0, 0.16)], at=(0, hc + 0.095, -0.012), c='petrol', s='fabric', seg=22, r=(-7, 0, 0))
+            m.ring(0.19, 0.012, at=(0, hc + 0.112, -0.012), c='mustard', s='fabric', seg=22, tseg=5, r=(-7, 0, 0))
+            m.lathe([(0, 0), (0.15, 0), (0.158, 0.012), (0, 0.02)], at=(0, hc + 0.088, 0.13), c='ink', s='gloss', seg=20, r=(12, 0, 0))
+            m.ring(0.03, 0.0085, at=(0, hc + 0.185, 0.205), c='brass', s='metal', seg=14, tseg=5, r=(80, 0, 0))
+            m.tube([(0.02, hc + 0.163, 0.208), (0.06, hc + 0.165, 0.2)], [0.008, 0.02], 'brass', 'metal', seg=7)
+    return person('postmaster', skin='skin2', hair='h_white', hairdo='cap', top='petrol', lapel=False, legs='petrol_d', shoes='boots', tache='h_white', arms='up', wide=1.26, tall=1.06, belly=0.045, extra=ex, brow='h_white')
+
+
+def sysadmin():
+    def ex(m, k):
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with on_body(m):
+            # the backup, always with him
+            m.box(0.44, 0.62, 0.2, at=(0, y0 - 0.06, -f - 0.12), c='soot', s='gloss', b=0.02)
+            for i in range(5):
+                y = y0 - 0.02 + i * 0.112
+                for sx in (-1, 1):
+                    m.box(0.06, 0.082, 0.16, at=(sx * 0.196, y, -f - 0.115), c='slate', s='metal', b=0.006)
+                    m.box(0.012, 0.014, 0.05, at=(sx * 0.229, y + 0.046, -f - 0.09), c=('g_screen', 'g_amber', 'g_screen', 'g_red', 'g_screen')[i], s='glow', b=0.003)
+            for sx in (-1, 1):
+                m.tube([(sx * 0.17, y0 + 0.53, -f - 0.12), (sx * 0.25, y0 + 0.98, -f - 0.16)], [0.012, 0.007], 'chrome', 'metal', seg=6)
+                m.ball(0.026, at=(sx * 0.25, y0 + 0.99, -f - 0.16), c='g_screen' if sx < 0 else 'g_red', s='glow', seg=8, rings=6)
+                m.tube([(sx * 0.1, y0 + 0.375, -0.09), (sx * 0.11, y0 + 0.33, f - 0.06), (sx * 0.115, y0 + 0.1, f - 0.012), (sx * 0.14, y0 - 0.02, 0)], 0.024, 'ink', 'fabric', seg=6, smooth=3, flat=0.55)
+            # hood, cord, and a prompt that waits
+            m.ring(0.13, 0.05, at=(0, y0 + 0.375, -0.03), c='pine', s='fabric', seg=18, tseg=7, sq=(1.1, 0.9), r=(-10, 0, 0))
+            m.text('>_', 0.13, at=(0, y0 + 0.12, f + 0.012), c='g_screen', depth=0.01)
+        with m.part('box', (0, hy, 0), CARRY):
+            # C and V, worn out more than the rest
+            for sx, ch in ((-1, 'C'), (1, 'V')):
+                with m.at(sx * 0.135, hy - 0.16, 0.3, r=(68, 0, -sx * 7)):
+                    m.pad(0.25, 0.1, 0.25, c='bone' if sx < 0 else 'tomato', s='gloss', b=0.03, n=2)
+                    m.box(0.19, 0.02, 0.19, at=(0, 0.095, 0), c='chalk' if sx < 0 else 'orange', s='gloss', b=0.012)
+                    with m.at(0, 0.12, 0.055, r=(-90, 0, 0)):
+                        m.text(ch, 0.15, at=(0, 0, 0), c='ink' if sx < 0 else 'chalk', depth=0.008)
+        with on_head(m, k):
+            m.tube([(0, hc + 0.06, -0.19), (0.02, hc - 0.05, -0.27), (0.0, hc - 0.22, -0.25)], [0.06, 0.055, 0.015], 'h_red', 'matte', seg=9, smooth=3)
+            m.ring(0.05, 0.014, at=(0.003, hc + 0.03, -0.215), c='mustard', s='fabric', seg=12, tseg=5, r=(60, 0, 0))
+            m.tube([(-0.08, hc - 0.18, 0.13), (0, hc - 0.31, 0.15), (0.08, hc - 0.18, 0.13)], [0.05, 0.06, 0.05], 'h_red', 'matte', seg=9, smooth=2)
+    return person('sysadmin', skin='skin1', hair='h_red', hairdo='slick', top='pine', lapel=False, legs='slate', shoes='slippers', beard='h_red', glasses='ink', jacket=False, arms='carry', wide=1.2, tall=1.08, belly=0.03, extra=ex, collar=False)
+
+
 PEOPLE = {f.__name__: f for f in (
     intern, newhire, courier, longcoat, sleepyhead, safety, ficus, baker, archivist, oldhand, speakerphone, itguy, guide,
-    headofcomms, repairguy, presenter, cleaner, linemanager, baby, smoker, facilities, consultant, hrmanager, projectmanager, finalreview)}
+    headofcomms, repairguy, presenter, cleaner, linemanager, baby, smoker, facilities, consultant, hrmanager, projectmanager, finalreview, attendant, postmaster, sysadmin)}

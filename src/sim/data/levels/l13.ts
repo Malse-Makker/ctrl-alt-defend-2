@@ -107,6 +107,6 @@ export const L13: LevelDef = {
     'itguy:5@1.60 + oldhand:2@1.30 + newhire:32@1.01x2.8',
     'courier:42@0.20x6.1 + longcoat:24@1.07x1.3',
     'archivist:4@1.24 + itguy:3@1.53 + baker:3@1.63 + intern:40@0.59x6.8',
-    'cleaner:1@2.00 + courier:12@0.12 + itguy:3@1.50',
+    'sysadmin:1@2.00 + newhire:10@0.60 + archivist:3@1.50',
   ],
 };

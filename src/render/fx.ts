@@ -10,7 +10,7 @@ export const CELL = {
   confetti: 16, mail: 17, check: 18, plus: 19, d0: 20, d1: 21, d2: 22, d3: 23, d4: 24, d5: 25, d6: 26, d7: 27, d8: 28, d9: 29, minus: 30, pct: 31, clock: 32,
   bolt: 33, chip: 34, tile: 35, dash: 36, disc: 37, wave: 38, arrow: 39, hole: 40, eye: 41, shield: 42, heart: 43, crown: 44, wifi: 45, focus: 46, glow: 47, bar: 48, staple: 49, slip: 50,
   // The signs over people's heads: the same ones as on their card.
-  sBox: 51, sHidden: 52, sHelmet: 53, sNoplug: 54, sOff: 55, sLoud: 56, sHeal: 57, sHaste: 58, sTwo: 59, sSleep: 60, sNo: 61, sUp: 62,
+  sBox: 51, sHidden: 52, sHelmet: 53, sNoplug: 54, sOff: 55, sLoud: 56, sHeal: 57, sHaste: 58, sTwo: 59, sSleep: 60, sNo: 61, sUp: 62, sTap: 63,
 } as const;
 export type Cell = keyof typeof CELL;
 
@@ -337,6 +337,7 @@ function atlas(): THREE.CanvasTexture {
   for (const [k, name] of [['sBox', 'box'], ['sHidden', 'hidden'], ['sHelmet', 'helmet'], ['sNoplug', 'noplug'], ['sOff', 'off'], ['sLoud', 'loud'], ['sHeal', 'heal'], ['sHaste', 'haste'], ['sTwo', 'two'], ['sSleep', 'sleep']] as const) cell(k, (x) => paint(x, name, 'warn'));
   cell('sNo', (x) => paint(x, 'no', 'bad'));
   cell('sUp', (x) => paint(x, 'up', 'good'));
+  cell('sTap', (x) => paint(x, 'tap', 'good'));
   const t = new THREE.CanvasTexture(cv);
   t.flipY = false;
   t.premultiplyAlpha = false;
