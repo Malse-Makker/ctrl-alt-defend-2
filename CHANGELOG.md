@@ -23,7 +23,7 @@ The last six floors are redrawn from scratch. Every floor now has its own shape 
 Also: a job from HR appears on the other side of the screen when your desk is on the left.
 - The title is your own desk now, with Ctrl, Alt and Defend on it as big as buildings, and people walking between the keys.
 - Letters on signs, posters and keys are drawn properly (the A had a hole in it).
-- Loading takes a third of the data it used to.
+- The first load takes about a third of the data it used to.
 - Work From Home, The Car Park, Hot Desks and the Server Room start gentler.
 - The keys on the tower cards are readable, and empty places in the tray are quiet.
 - Handbook: speed is in tiles a second.
