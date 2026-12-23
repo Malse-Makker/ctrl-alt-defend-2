@@ -8,15 +8,24 @@ import { TARGET_HELP, TARGET_LABELS, TARGET_MODES, TOWERS, TOWER_ORDER, TRAP_TAR
 import { BOX_COST, EARLY_PER_COFFEE, STAR_BONUS, TICK_RATE } from '../sim/economy';
 import type { Ev, Tower } from '../sim/state';
 import { bossOf } from '../sim/modes';
-import { habits, marks } from '../sim/fit';
+import { parseWave } from '../sim/waves';
+import { habits, marks, talents } from '../sim/fit';
 import type { App } from '../app/app';
 import type { Room } from '../render/room';
 import { C } from '../render/fx';
 import { Hud, type HudView, type OrderPage } from '../ui/hud';
-import { meetCard } from '../ui/meet';
+import { meetCard, toolCard, toolTip, type MeetApi } from '../ui/meet';
+import { aimPic } from '../ui/aim';
+import { ICON } from '../ui/icons';
+import { changes } from './gauges';
+import { showcase } from './acts';
+import { computeStats } from '../sim/stats';
+import { spotsFor } from '../sim/bots';
 import { Notes } from '../ui/notes';
 import { cls, h, text } from '../ui/dom';
 import type { Driver } from './driver';
+import { Guide } from './guide';
+import { middle } from '../ui/pointer';
 import { Reach } from './overlay';
 import { HELP, RoundView } from './view';
 import { HAZARD_LINE, QUIET, facts, favour, traits } from './facts';
@@ -56,6 +65,10 @@ export class Round {
   /** Touch: the tower waits on this tile until you say yes. */
   private readonly ask: HTMLElement;
   private askYes!: HTMLButtonElement;
+  private askCost!: HTMLElement;
+  /** The best tiles for the tower in your hand. */
+  private best: Tile[] = [];
+  private readonly reels = new Map<string, HTMLElement>();
   private picked: number | null = null;
   private hover: Tile | null = null;
   /** Choosing where the paper lands. */
@@ -84,8 +97,7 @@ export class Round {
   private marks: { by: number; x: number; y: number; t: number }[] = [];
   /** In a team: towers you put down that the server has not answered yet. */
   private wanted: { k: string; tx: number; ty: number; t: number }[] = [];
-  private coach: HTMLElement | null = null;
-  private coachStep = 0;
+  private readonly guide: Guide;
   private time = 0;
 
   constructor(
@@ -96,7 +108,9 @@ export class Round {
   ) {
     const { g } = this;
     const { stage, pup, fx, sound, ui } = app;
+    this.cards = { face: (k, big) => app.face(k, big), towerPic: (k, m) => app.towerPic(k, m), films: app.films, shop: g.shop };
     this.view = new RoundView(g, pup, fx, stage, sound, this.me);
+    this.view.tips = true;
     this.reach = new Reach(stage);
     stage.scene.add(this.reach.mesh);
     this.shown = { focus: g.s.focus, focusMax: g.s.focusMax, coffee: 0, hour: 9, wave: 0, waves: 0, phase: 'ready', speed: app.store.p.settings.speed, paused: false, cad: 0, picked: null, prices: {} };
@@ -109,6 +123,7 @@ export class Round {
       pause: () => this.pause(),
       menu: () => hooks.menu(),
       sound: () => app.toggleSound(),
+      tip: (id) => toolTip(this.cards, id, this.g.price(id, this.me)),
     });
     this.notes = new Notes(this.hud.el);
     this.hud.setShop(
@@ -120,16 +135,38 @@ export class Round {
     this.ask = h(
       'div',
       { class: 'hand hide' },
-      h('button', { class: 'key dark', type: 'button', onclick: () => this.drop() }, h('span', { class: 'cap' }, 'Cancel')),
-      (this.askYes = h('button', { class: 'key red', type: 'button', onclick: () => this.confirm() }, h('span', { class: 'cap' }, 'Place'))),
+      h('button', { class: 'key dark', type: 'button', 'aria-label': 'Cancel', onclick: () => this.drop() }, h('span', { class: 'cap', html: ICON.close })),
+      (this.askYes = h('button', { class: 'key petrol', type: 'button', 'aria-label': 'Place it here', onclick: () => this.confirm() }, h('span', { class: 'cap' }, h('span', { html: ICON.check, style: 'display:contents' }), (this.askCost = h('span', { class: 'num' })), h('span', { html: ICON.cup, style: 'display:contents' })))),
     );
     this.hud.el.append(this.ask);
     this.hour = this.targetHour();
     if (driver.crew) this.withCrew(driver.crew);
     this.listen();
     this.fit();
+    if (g.s.phase === 'plan') this.newTools();
     this.nextUp();
-    if (g.level.id === 1 && g.s.phase === 'plan' && g.s.mode === 'career' && !app.store.p.stars[1]) this.teach();
+    this.guide = new Guide(
+      {
+        g,
+        me: this.me,
+        root: this.hud.el,
+        tile: (tx, ty) => stage.project(tx + 0.5, g.board.tops[ty * g.board.w + tx], ty + 0.5),
+        tower: (id) => {
+          const t = g.tower(id);
+          return t ? stage.project(t.x, g.board.tops[t.ty * g.board.w + t.tx] + 0.35, t.y) : null;
+        },
+        pic: (k, m) => app.towerPic(k, m),
+        hand: () => this.hand,
+        yes: (tx, ty) => (this.touch && this.ghost?.tx === tx && this.ghost.ty === ty ? middle(this.askYes) : null),
+        open: () => this.picked,
+        away: () => this.paused || this.covered || this.aiming !== null || !!this.drag?.on,
+        card: () => this.notes.busy,
+        chore: () => this.chore?.hint() ?? null,
+        click: () => sound.play('click'),
+      },
+      g.level.id === 1 && g.s.mode === 'career' && !app.store.p.stars[1],
+      () => app.store.p.settings.hints,
+    );
   }
 
   get g(): Driver['game'] {
@@ -464,7 +501,7 @@ export class Round {
     this.ghost = this.touch ? null : this.hover;
     this.look();
     this.app.sound.play('click');
-    if (this.touch && !this.drag?.on) this.notes.say('Tap a spot on the floor.', innerWidth / 2, innerHeight * 0.45, false);
+    if (this.touch) this.hud.showTip(id);
   }
 
   /** Where the tower in your hand may stand. */
@@ -472,9 +509,11 @@ export class Round {
     const { hand, g } = this;
     this.free = [];
     if (hand) for (let ty = 0; ty < g.board.h; ty++) for (let tx = 0; tx < g.board.w; tx++) if (!g.tileWhy(hand, tx, ty) && !g.towerAt(tx, ty)) this.free.push({ tx, ty });
+    this.best = hand && TOWERS[hand].role !== 'economy' && !TOWERS[hand].base.global ? spotsFor(g, hand).slice(0, 5) : [];
   }
 
   private drop(): void {
+    if (this.hand) this.hud.hideTip();
     this.hand = null;
     this.ghost = null;
     cls(this.ask, 'hide', true);
@@ -521,6 +560,7 @@ export class Round {
 
   private select(id: number | null): void {
     if (id !== null) this.app.sound.play('click');
+    if (id !== this.picked) this.reels.clear();
     this.picked = id;
     this.sheetKey = '';
     if (id === null) this.hud.showSheet(null);
@@ -596,15 +636,30 @@ export class Round {
 
   // ---------------------------------------------------------------- telling
 
+  private readonly cards: MeetApi;
+
   /** Their card. The day waits while you look, unless there are others in the room. */
   private meet(k: string): void {
+    this.card((close) => meetCard(this.cards, k, close));
+  }
+
+  private card(make: (close: () => void) => HTMLElement): void {
     if (this.g.over) return;
-    this.app.sound.play('paper');
-    const { app } = this;
-    this.notes.meet((close) => meetCard({ face: (x, big) => app.face(x, big), towerPic: (x, m) => app.towerPic(x, m), films: app.films, shop: this.g.shop }, k, () => {
-      app.sound.play('click');
+    const { sound } = this.app;
+    sound.play('paper');
+    this.drop();
+    this.select(null);
+    this.notes.meet((close) => make(() => {
+      sound.play('click');
       close();
     }), this.driver.crew ? 14 : Infinity);
+  }
+
+  /** Towers that came with this floor. On the first floor the hand shows what they do. */
+  private newTools(): void {
+    const { g, app } = this;
+    const met = [...app.store.p.met, ...new Set(g.level.waves.flatMap((w) => parseWave(w)).map((w) => w.who))];
+    for (const k of g.shop) if (app.store.first('tools', k) && TOWERS[k].unlockLevel === g.level.id && g.level.id > 1) this.card((close) => toolCard(this.cards, k, met, close));
   }
 
   private nextUp(): void {
@@ -724,41 +779,6 @@ export class Round {
     this.chore = null;
   }
 
-  // ---------------------------------------------------------------- somebody's first day
-
-  private teach(): void {
-    this.coach = h('div', { class: 'coach' }, h('span', { class: 'n' }), h('span', { class: 't' }));
-    this.hud.el.append(this.coach);
-    this.coachStep = 0;
-  }
-
-  private coachTick(): void {
-    if (!this.coach) return;
-    const { g } = this;
-    const mine = g.s.towers.filter((t) => t.k === 'stapler');
-    const steps: [string, () => boolean, string?][] = [
-      [this.touch ? 'Everybody wants something from you. Drag the Stapler onto the floor, next to the walkway.' : 'Everybody wants something from you. Take the Stapler and put it next to the walkway.', () => mine.length > 0, '[data-id="stapler"]'],
-      ['A Coffee Machine pays for the rest. Put one anywhere you like, or save up for another Stapler.', () => g.s.towers.length > 1 || g.s.phase !== 'plan', '[data-id="coffee"]'],
-      ['Ready? Clock in and the first people walk through the door.', () => g.s.phase !== 'plan', '.go'],
-      ['Tap a tower to order a better model. One good tower does more than two plain ones.', () => g.s.totals.upgrades > 0],
-      ['Too many at once? Ctrl Alt Del freezes the whole floor and closes the worst one.', () => g.s.totals.cad > 0 || g.s.wave >= 7, '.cad'],
-    ];
-    while (this.coachStep < steps.length && steps[this.coachStep][1]()) this.coachStep++;
-    this.hud.el.querySelectorAll('.point').forEach((e) => e.classList.remove('point'));
-    const s = steps[this.coachStep];
-    // The last two wait until they mean something.
-    const wait = !s || (this.coachStep === 3 && g.coffee(this.me) < 40) || (this.coachStep === 4 && (!g.cadReady || g.s.foes.length < 6));
-    cls(this.coach, 'hide', wait || this.notes.busy || this.picked !== null);
-    if (!s) {
-      this.coach.remove();
-      this.coach = null;
-      return;
-    }
-    text(this.coach.querySelector('.n')!, `${this.coachStep + 1}/5`);
-    text(this.coach.querySelector('.t')!, s[0]);
-    if (!wait && s[2] && !this.hand) this.hud.el.querySelector(s[2])?.classList.add('point');
-  }
-
   // ---------------------------------------------------------------- the picture
 
   private targetHour(): number {
@@ -790,6 +810,8 @@ export class Round {
     this.hour = want < this.hour - 3 ? want : this.hour + (want - this.hour) * Math.min(1, real * 0.8);
     stage.setHour(this.hour, g.level.look.indoor);
 
+    const [p, q] = [stage.project(0, 0, 1), stage.project(1, 0, 1)];
+    this.view.big = Math.max(1, Math.min(2.4, 52 / Math.hypot(q.x - p.x, q.y - p.y)));
     pup.begin();
     this.view.draw(alpha, dt, real, { picked: this.picked, hover: this.hover && !this.hand ? (g.towerAt(this.hover.tx, this.hover.ty)?.id ?? null) : null });
     this.overlay();
@@ -800,7 +822,7 @@ export class Round {
     if (this.g.s.hazard.on) this.openChore();
     this.chore?.step(this.g.s.hazard.until - this.g.time);
     this.crew?.step(real);
-    this.coachTick();
+    this.guide.frame(real);
     stage.render(real);
     if (this.endT > 0 && (this.endT -= real) <= 0 && !this.ended) {
       this.ended = true;
@@ -820,6 +842,13 @@ export class Round {
       fx.now('disc', m.x, 0.05, m.y, 0.34, PLAYER[m.by], Math.min(1, 4.5 - m.t), { flat: true });
     }
     this.marks = this.marks.filter((m) => m.t < 4.5);
+    const goal = this.guide.spot;
+    if (goal) {
+      const y = board.tops[goal.ty * board.w + goal.tx] + 0.02;
+      const beat = 0.5 + 0.5 * Math.sin(this.time * 5);
+      fx.now('tile', goal.tx + 0.5, y, goal.ty + 0.5, 1.02, C.mustard, 0.65 + 0.35 * beat, { flat: true });
+      fx.now('ring', goal.tx + 0.5, y, goal.ty + 0.5, 1.3 + 0.25 * beat, C.mustard, 0.9, { flat: true });
+    }
     for (const w of this.wanted) {
       w.t += 1 / 60;
       pup.add(`towers/${w.k}/1`, { x: w.tx + 0.5, y: board.tops[w.ty * board.w + w.tx] + 0.02, z: w.ty + 0.5, turn: 0, spin: 0, fade: 0.4 });
@@ -828,7 +857,13 @@ export class Round {
     if (this.hand) {
       const a = 0.2 + 0.05 * Math.sin(this.time * 4);
       for (const f of this.free) fx.now('tile', f.tx + 0.5, board.tops[f.ty * board.w + f.tx] + 0.012, f.ty + 0.5, 0.94, C.cream, a, { flat: true });
+      const beat = 0.5 + 0.5 * Math.sin(this.time * 5);
+      for (const f of this.best) {
+        const top = board.tops[f.ty * board.w + f.tx];
+        fx.now('tile', f.tx + 0.5, top + 0.016, f.ty + 0.5, 0.96, C.mustard, 0.55 + 0.35 * beat, { flat: true });
+      }
       const at = this.ghost;
+      if (at) this.hud.hideTip();
       cls(this.ask, 'hide', !(this.touch && at && !this.drag));
       if (!at) return reach.hide();
       const def = TOWERS[this.hand];
@@ -867,7 +902,7 @@ export class Round {
         this.ask.style.left = `${Math.max(100, Math.min(innerWidth - 100, q.x))}px`;
         this.ask.style.top = `${Math.min(innerHeight - 60, q.y + 14)}px`;
         this.askYes.disabled = !good;
-        text(this.askYes.firstElementChild!, good ? `Place for ${check.cost}` : 'Not here');
+        text(this.askCost, check.cost ?? g.price(this.hand, this.me));
       }
       return;
     }
@@ -1000,14 +1035,14 @@ export class Round {
     hud.showSheet({
       name: modelName(def, t.lv, t.line),
       model: `${t.lv > 1 ? `${def.name}, model` : 'Model'} ${t.lv} of ${TOP}${def.damageClass ? `, ${def.damageClass.toUpperCase()}` : ''}`,
-      quote: t.line ? def.lines[t.line - 1].quote : def.flavour,
       image: this.app.towerPic(t.k, modelKey(t.lv, t.line)) ?? '',
       facts: facts(def, st, t, copied),
+      can: talents(t.k, t.lv, t.line),
       pages: lines.map((l, i) => this.page(t, def, l, costs[i])),
       end: t.lv >= TOP ? 'The last page of the catalogue. There is no better one.' : undefined,
       coffee,
       sell: g.sellValue(t),
-      target: modes && mine ? { label: (trap ? TRAP_TARGET_LABELS[t.mode] : null) ?? TARGET_LABELS[t.mode], help: (trap ? TRAP_TARGET_HELP[t.mode] : null) ?? TARGET_HELP[t.mode], prev: () => this.aimMode(-1), next: () => this.aimMode(1) } : null,
+      target: modes && mine ? { label: (trap ? TRAP_TARGET_LABELS[t.mode] : null) ?? TARGET_LABELS[t.mode], help: (trap ? TRAP_TARGET_HELP[t.mode] : null) ?? TARGET_HELP[t.mode], pic: aimPic(t.mode, trap), prev: () => this.aimMode(-1), next: () => this.aimMode(1) } : null,
       buy: (l) => this.buy(l),
       sellIt: () => this.sell(),
       close: () => this.select(null),
@@ -1026,6 +1061,8 @@ export class Round {
     const lv = t.lv + 1;
     const m = nextModel(def, t.lv, line)!;
     const fork = lv === FORK;
+    const [now, then] = [computeStats(def, t.lv, t.line), computeStats(def, lv, line)];
+    const had = talents(t.k, t.lv, t.line);
     const later =
       lv < FORK
         ? { title: 'After that you choose:', list: ([1, 2] as const).map((l) => ({ name: def.lines[l - 1].name, image: pic(FORK, l) })) }
@@ -1035,13 +1072,23 @@ export class Round {
       head: fork ? def.lines[line - 1] : undefined,
       name: m.name,
       desc: m.desc,
-      image: pic(lv, line),
+      film: this.reel(def.id, lv, line, fork),
+      bars: changes(def, now, then),
+      gains: talents(t.k, lv, line).filter((x) => !had.includes(x)),
       cost,
       why: this.g.modelWhy(t, line),
       hotkey: line === 2 && fork ? 'S' : 'A',
       later,
       note: lv === TOP ? 'You can have one of these.' : undefined,
     };
+  }
+
+  /** The film of a model. The sheet is drawn again whenever your Coffee changes; the film goes on. */
+  private reel(k: string, lv: number, line: Line, half: boolean): HTMLElement {
+    const key = `${k}${modelKey(lv, line)}`;
+    let f = this.reels.get(key);
+    if (!f) this.reels.set(key, (f = this.app.films.film(showcase(k, lv, line), half ? 164 : 150, half ? 112 : 112)));
+    return f;
   }
 
   /** On a phone the sheet covers half the floor: slide the floor until the tower is in the other half. */
@@ -1059,6 +1106,7 @@ export class Round {
   }
 
   dispose(): void {
+    this.guide.dispose();
     this.abort.abort();
     this.hud.dispose();
     this.app.stage.scene.remove(this.reach.mesh);

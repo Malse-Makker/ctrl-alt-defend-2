@@ -13,7 +13,7 @@ export type Habit =
 
 export const HARD: readonly Habit[] = ['box', 'hidden', 'helmet', 'noplug', 'off'];
 
-export type Talent = 'plug' | 'hammer' | 'crack' | 'eye' | 'many' | 'hit' | 'hold' | 'slow' | 'push' | 'everywhere' | 'coffee' | 'help' | 'copy' | 'water' | 'wind' | 'heat';
+export type Talent = 'plug' | 'hammer' | 'crack' | 'eye' | 'many' | 'hit' | 'hold' | 'slow' | 'push' | 'everywhere' | 'coffee' | 'help' | 'mark' | 'copy' | 'water' | 'wind' | 'heat';
 
 /** The talents that answer a habit, best first. */
 export const ANSWER: Record<Habit, readonly Talent[]> = {
@@ -95,6 +95,7 @@ export function talents(k: string, lv = 1, line: Line = 0): Talent[] {
   if (s.hold || s.meet || def.role === 'lure') out.push('hold');
   if (s.slow || s.drag < 1 || s.litter) out.push('slow');
   if (s.push || def.role === 'recall') out.push('push');
+  if (s.mark || s.held > 1) out.push('mark');
   if (s.near) out.push('help');
   return out;
 }

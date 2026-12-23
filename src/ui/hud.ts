@@ -2,7 +2,7 @@
 import './hud.css';
 import { calm, cls, fill, h, text } from './dom';
 import { ICON } from './icons';
-import { sign, type SignName } from './signs';
+import { SAY, sign, type SignName } from './signs';
 import type { Line } from '../sim/data/towers';
 
 export interface ShopKey {
@@ -50,7 +50,12 @@ export interface HudApi {
   pause(): void;
   menu(): void;
   sound(): boolean;
+  /** What is on the note above a key. */
+  tip(id: string): Node[];
 }
+
+/** One thing on the sheet: a sign, what it is called, and how much. */
+export type Fact = [sign: SignName, name: string, value: string];
 
 /** One order page of the catalogue: the next model, and what comes after it. */
 export interface OrderPage {
@@ -59,7 +64,12 @@ export interface OrderPage {
   head?: { name: string; quote: string };
   name: string;
   desc: string;
-  image: string;
+  /** The model at work. */
+  film: HTMLElement;
+  /** What gets better, as bars from 0 to 1. */
+  bars: { sign: SignName; from: number; to: number }[];
+  /** What it learns. */
+  gains: SignName[];
   cost: number;
   /** Why it cannot be ordered. Too little Coffee is not a reason: that only takes time. */
   why: string | null;
@@ -70,17 +80,18 @@ export interface OrderPage {
 
 export interface TowerSheet {
   name: string;
-  quote: string;
   /** "Model 3 of 5" */
   model: string;
   image: string;
-  facts: [string, string][];
+  facts: Fact[];
+  /** What it can do, in signs. */
+  can: SignName[];
   pages: OrderPage[];
   /** When there is nothing left to order. */
   end?: string;
   coffee: number;
   sell: number;
-  target: { label: string; help: string; prev(): void; next(): void } | null;
+  target: { label: string; help: string; pic: string; prev(): void; next(): void } | null;
   buy(line: Line): void;
   sellIt(): void;
   close(): void;
@@ -237,7 +248,7 @@ export class Hud {
         if (s.lockedUntil) return h('span', { class: 'sw', title: `Comes with floor ${s.lockedUntil}` }, h('i'), h('span', { class: 'sr' }, `${s.name}: comes with floor ${s.lockedUntil}`));
         const b: HTMLButtonElement = h(
           'button',
-          { class: `key tk ${s.special ? 'special' : ''}`, type: 'button', 'aria-label': `${s.name}, ${s.price} Coffee`, 'data-id': s.id, onclick: () => this.api.pick(s.id), onpointerdown: (e) => this.api.grab(s.id, e as PointerEvent), onpointerenter: (e) => (e as PointerEvent).pointerType === 'mouse' && this.showTip(s, b), onpointerleave: () => this.hideTip() },
+          { class: `key tk ${s.special ? 'special' : ''}`, type: 'button', 'aria-label': `${s.name}, ${s.price} Coffee`, 'data-id': s.id, onclick: () => this.api.pick(s.id), onpointerdown: (e) => this.api.grab(s.id, e as PointerEvent), onpointerenter: (e) => (e as PointerEvent).pointerType === 'mouse' && this.showTip(s.id), onpointerleave: (e) => (e as PointerEvent).pointerType === 'mouse' && this.hideTip() },
           h('span', { class: 'cap' }, h('span', { class: 'hk' }, s.hotkey), s.image ? h('img', { src: s.image, alt: '', draggable: 'false' }) : null, s.sort ? h('span', { class: 'sort', html: sign(s.sort, 'power', 18) }) : null),
           h('span', { class: 'price num' }, s.price),
         );
@@ -247,12 +258,16 @@ export class Hud {
     );
   }
 
-  private showTip(s: ShopKey, at: HTMLElement): void {
+  /** The note above a key: what this tower does. Without a key it is the tower in your hand. */
+  showTip(id: string): void {
+    const at = this.keys.get(id);
+    if (!at) return;
     this.hideTip();
     const r = at.getBoundingClientRect();
     const b = this.board.getBoundingClientRect();
-    const x = Math.max(146 - b.left, Math.min(innerWidth - 146 - b.left, r.left + r.width / 2 - b.left));
-    this.tip = h('div', { class: 'tip', style: `left:${x}px` }, h('b', {}, h('span', {}, s.name), h('span', { class: 'num' }, `${this.last.prices?.[s.id] ?? s.price}`)), s.short);
+    const side = b.height > innerHeight * 0.8;
+    const x = Math.max(142 - b.left, Math.min(innerWidth - 142 - b.left, r.left + r.width / 2 - b.left));
+    this.tip = h('div', { class: `tip ${side ? 'side' : ''}`, style: side ? '' : `left:${x}px` }, this.api.tip(id));
     this.board.append(this.tip);
   }
 
@@ -342,10 +357,10 @@ export class Hud {
   }
 
   /** Numbers that change while the sheet is open. */
-  sheetFacts(facts: [string, string][], sell: number): void {
+  sheetFacts(facts: Fact[], sell: number): void {
     if (!this.sheet) return;
-    this.sheet.querySelectorAll('.facts b').forEach((b, i) => text(b, facts[i]?.[1] ?? ''));
-    const n = this.sheet.querySelector('.sell .num');
+    this.sheet.querySelectorAll('.facts b').forEach((b, i) => text(b, facts[i]?.[2] ?? ''));
+    const n = this.sheet.querySelector('.sell .amt');
     if (n) text(n, sell);
   }
 
@@ -358,24 +373,26 @@ export class Hud {
     this.sheet = null;
     if (!s) return;
     const x = h('button', { class: 'x', 'data-k': 'x', type: 'button', 'aria-label': 'Close', html: ICON.close, onclick: () => s.close() });
+    const cup = (): HTMLElement => h('span', { html: ICON.cup, style: 'display:contents' });
+    const bar = (b: OrderPage['bars'][number]): HTMLElement => h('div', { class: 'grow', title: SAY[b.sign] }, h('span', { class: 'sgn', role: 'img', 'aria-label': `${SAY[b.sign]}: better`, html: sign(b.sign, 'power', 24) }), h('span', { class: 'track' }, h('i', { style: `width:${(b.to * 100).toFixed(1)}%` }), h('b', { style: `width:${(b.from * 100).toFixed(1)}%` })));
     const order = (p: OrderPage): HTMLElement =>
       h(
         'article',
         { class: 'order' },
         p.head ? h('h3', { class: 'line' }, p.head.name) : null,
-        p.head ? h('p', { class: 'said' }, p.head.quote) : null,
-        h('img', { class: 'next', src: p.image, alt: '' }),
+        h('div', { class: 'next' }, p.film),
         h('div', { class: 'what' }, h('h4', {}, p.name), h('p', {}, p.desc), p.note ? h('p', { class: 'once' }, p.note) : null),
+        h('div', { class: 'bars' }, p.bars.map(bar), p.gains.length ? h('div', { class: 'gains' }, h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), p.gains.map((g) => h('span', { class: 'sgn', role: 'img', 'aria-label': SAY[g], title: SAY[g], html: sign(g, 'power', 28) }))) : null),
         p.why
-          ? h('p', { class: 'why' }, p.why)
-          : h('button', { class: 'key petrol buy', type: 'button', 'data-k': `b${p.line}`, disabled: s.coffee < p.cost, 'aria-label': `Order ${p.name} for ${p.cost} Coffee`, onclick: () => s.buy(p.line) }, h('span', { class: 'cap' }, h('span', { class: 'hk' }, p.hotkey), p.cost, h('span', { html: ICON.cup, style: 'display:contents' }))),
+          ? h('p', { class: 'why' }, h('span', { class: 'sgn', html: sign('no', 'bad', 22) }), p.why)
+          : h('button', { class: 'key petrol buy', type: 'button', 'data-k': `b${p.line}`, disabled: s.coffee < p.cost, 'aria-label': `Order ${p.name} for ${p.cost} Coffee`, onclick: () => s.buy(p.line) }, h('span', { class: 'cap' }, h('span', { class: 'hk' }, p.hotkey), h('span', { class: 'upp', html: ICON.up }), p.cost, cup())),
         p.later.list.length ? h('div', { class: 'after' }, p.later.title ? h('p', {}, p.later.title) : null, p.later.list.map((m) => h('figure', {}, h('img', { src: m.image, alt: '' }), h('figcaption', {}, m.name)))) : null,
       );
     this.sheet = h(
       'aside',
       { class: `sheet ${s.left ? 'left' : ''} ${had ? '' : 'in'}`, 'aria-label': s.name },
-      h('header', {}, h('img', { src: s.image, alt: '' }), h('div', {}, h('h2', {}, s.name), h('p', { class: 'nth' }, s.model), h('p', { class: 'fl' }, s.quote)), x),
-      h('div', { class: 'facts' }, s.facts.map(([a, b]) => h('span', {}, a, h('b', {}, b)))),
+      h('header', {}, h('img', { src: s.image, alt: '' }), h('div', {}, h('h2', {}, s.name), h('p', { class: 'nth' }, s.model), h('div', { class: 'can' }, s.can.map((c) => h('span', { class: 'sgn', role: 'img', 'aria-label': SAY[c], title: SAY[c], html: sign(c, 'power', 26) })))), x),
+      h('div', { class: 'facts' }, s.facts.map(([a, name, v]) => h('span', { title: name }, h('span', { class: 'sgn', role: 'img', 'aria-label': name, html: sign(a, 'power', 22) }), h('b', {}, v)))),
       s.extra ?? null,
       s.pages.length ? h('div', { class: s.pages.length > 1 ? 'orders both' : 'orders' }, s.pages.map(order)) : null,
       s.end ? h('p', { class: 'last' }, s.end) : null,
@@ -383,10 +400,10 @@ export class Hud {
         'footer',
         {},
         s.target
-          ? h('div', { class: 'dial' }, h('button', { type: 'button', 'data-k': 'prev', 'aria-label': 'Previous target', html: ICON.back, onclick: () => s.target!.prev() }), h('span', {}, s.target.label), h('button', { type: 'button', 'data-k': 'next', 'aria-label': 'Next target', html: ICON.next, onclick: () => s.target!.next() }))
+          ? h('div', { class: 'dial' }, h('button', { type: 'button', 'data-k': 'prev', 'aria-label': 'Previous target', html: ICON.back, onclick: () => s.target!.prev() }), h('span', { class: 'who' }, h('span', { html: s.target.pic, style: 'display:contents' }), s.target.label), h('button', { type: 'button', 'data-k': 'next', 'aria-label': 'Next target', html: ICON.next, onclick: () => s.target!.next() }))
           : h('span'),
         s.target ? h('p', { class: 'aims' }, s.target.help) : null,
-        h('button', { class: 'key sell', type: 'button', 'data-k': 'sell', onclick: () => s.sellIt() }, h('span', { class: 'cap' }, 'Sell for', h('span', { class: 'num' }, s.sell))),
+        h('button', { class: 'key sell', type: 'button', 'data-k': 'sell', onclick: () => s.sellIt() }, h('span', { class: 'cap' }, 'Sell', h('span', { class: 'plus num' }, '+'), h('span', { class: 'num amt' }, s.sell), cup())),
       ),
     );
     this.el.append(this.sheet);

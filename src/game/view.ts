@@ -7,9 +7,9 @@ import { trackAt, type Spot } from '../sim/path';
 import type { Crossing } from '../sim/data/level-types';
 import type { Ev, Foe, Tower } from '../sim/state';
 import { LOB_TIME, WIND_R } from '../sim/systems/towers';
-import { TOWERS, modelKey, type Near } from '../sim/data/towers';
+import { FORK, TOWERS, modelKey, type Near } from '../sim/data/towers';
 import type { Puppets } from '../render/puppets';
-import { C, type Fx, type RGB } from '../render/fx';
+import { C, type Cell, type Fx, type RGB } from '../render/fx';
 import { PLAYER } from './colours';
 import type { Eyes } from '../render/stage';
 import type { Sfx } from '../audio/sound';
@@ -74,6 +74,8 @@ interface Body {
   call: number;
   /** The sticky note they are wearing. */
   note: string | null;
+  /** A shot just bounced off: 1 and running down. */
+  nag: number;
   /** Which of the two models: the box in both hands, the plant in front, wide awake. */
   other: boolean;
 }
@@ -130,6 +132,12 @@ export class RoundView {
   /** Stamps coming down, and what they leave on the floor. */
   private stamps: { item: string; x: number; y: number; r: number; t: number; rot: number }[] = [];
   /** Who helps whom, worked out twice a second. */
+  /** Point out what you can buy: for whoever plays, not on the title or in a film. */
+  tips = false;
+  /** Signs grow when the floor is small on the screen: they have to stay readable on a phone. */
+  big = 1;
+  private readonly ups = new Set<number>();
+  private lapse = 0;
   private links: { from: Tower; to: Tower; near: Near }[] = [];
   private linksT = 0;
   /** Sparks from a plug in a puddle. */
@@ -233,6 +241,7 @@ export class RoundView {
       tall: gait(f.k).tall,
       call: 0,
       note: null,
+      nag: 0,
       other: false,
     };
     this.bodies.set(f.id, b);
@@ -616,6 +625,7 @@ export class RoundView {
         fx.bit('shield', x, 0.85, z, { life: 0.35, s0: 0.3, s1: 0.5, c: C.white, a: 0.9 });
         fx.burst('spark', 2, x, 0.8, z, { speed: 1.6, up: 1, size: 0.12, to: 0.03, life: 0.25, c: [C.white] });
         sound.play('clank', { pan: this.pan(x, z), vol: 0.5 });
+        if (b) b.nag = 1;
         return;
       }
       if (b) {
@@ -625,7 +635,10 @@ export class RoundView {
       const kind = src && TOWERS[src.k].damageClass;
       const thick = b && kind && (COLLEAGUES[b.k].takes?.[kind] ?? 1) < 0.5;
       // A helmet, or somebody who does not read e-mail: it hardly lands.
-      if (thick) fx.bit('shield', x, 0.95, z, { life: 0.3, s0: 0.24, s1: 0.36, c: C.grey, a: 0.8 });
+      if (thick) {
+        fx.bit('shield', x, 0.95, z, { life: 0.3, s0: 0.24, s1: 0.36, c: C.grey, a: 0.8 });
+        b.nag = 1;
+      }
       const big = !thick && e.dmg >= 8;
       fx.burst(look.bits, big ? 6 : 2, x, 0.8, z, { speed: big ? 2.2 : 1.3, up: big ? 2.4 : 1.6, g: 5, size: 0.13, to: 0.1, life: 0.7, c: look.c, floor: true });
       fx.bit('spark', x, 0.8, z, { life: 0.14, s0: 0.22, s1: big ? 1 : 0.55, c: big ? C.cream : C.mustard, add: 1, rot: own(e.foe + this.time) * 6 });
@@ -690,6 +703,7 @@ export class RoundView {
   draw(alpha: number, dt: number, real: number, o: Shown): void {
     const { g } = this;
     this.time += dt;
+    this.lapse = dt;
     if (this.later.length) {
       const due = this.later.filter((l) => (l.t -= dt) <= 0);
       this.later = this.later.filter((l) => l.t > 0);
@@ -852,6 +866,21 @@ export class RoundView {
     return [m[8] / n, m[10] / n];
   }
 
+  /** The one thing to know about somebody, as long as it is true. */
+  private sign(b: Body, f: Foe, ghost: boolean): Cell | null {
+    const def = COLLEAGUES[b.k];
+    if (def.boss) return null;
+    if (ghost) return 'sHidden';
+    if (f.shield > 0) return 'sBox';
+    if (def.takes?.physical !== undefined && def.takes.physical < 0.5) return 'sHelmet';
+    if (def.takes?.digital !== undefined && def.takes.digital < 0.5) return 'sNoplug';
+    if (def.reboots) return 'sOff';
+    if (def.taunt) return 'sLoud';
+    if (def.haste) return 'sHaste';
+    if (def.heal) return 'sHeal';
+    return null;
+  }
+
   /** What hangs over somebody's head. */
   private marks(b: Body, f: Foe, stunned: boolean, ghost: boolean, boss: boolean): void {
     const { fx } = this;
@@ -869,8 +898,17 @@ export class RoundView {
       if (say > 0.15) this.pup.add(cooler.line === 1 && b.id % 2 ? 'items/chat_red' : 'items/chat', { x: b.sx + 0.1, y: top + 0.22 + 0.02 * Math.sin(this.time * 4 + b.id), z: b.sy, turn: Math.atan2(...this.toEye()), scale: say * (boss ? 1.5 : 1.1) });
     } else if (f.back >= 0) this.pup.add('items/date', { x: b.sx, y: top + 0.22 + 0.03 * Math.sin(this.time * 5 + b.id), z: b.sy, turn: Math.atan2(...this.toEye()) + 0.2 * Math.sin(this.time * 3 + b.id), scale: boss ? 1.4 : 1 });
     else if (stunned && b.call <= 0) fx.now(this.freeze > 0 || b.chill > 0.8 ? 'clock' : 'note', b.sx + 0.05 * Math.sin(this.time * 5 + b.id), top + 0.26, b.sy, 0.24, C.cream, 0.95);
-    if (ghost) fx.now('eye', b.sx, top + 0.2, b.sy, 0.27, C.white, 0.55 + 0.3 * Math.sin(this.time * 4 + b.id));
     const def = COLLEAGUES[b.k];
+    // Why your shots do nothing. It jumps out whenever one bounces off.
+    b.nag = Math.max(0, b.nag - this.lapse * 2.2);
+    const why = this.sign(b, f, ghost);
+    if (why && !cooler && f.back < 0 && !(stunned && b.call <= 0)) {
+      const pop = b.nag > 0 ? Math.sin(Math.min(1, b.nag) * Math.PI) : 0;
+      const size = (0.36 + 0.26 * pop) * this.big;
+      const y = top + 0.09 + size / 2 + pop * 0.1;
+      fx.now(why, b.sx, y, b.sy, size, C.white, 1);
+      if (b.nag > 0) fx.now('sNo', b.sx + 0.24 * this.big, y + 0.16 * this.big, b.sy, (0.26 + 0.1 * pop) * this.big, C.white, Math.min(1, b.nag * 2), { near: 0.2 });
+    }
     if (def.reboots && !stunned && this.g.onFloor(f)) {
       const t = (this.time * 0.8 + own(b.id)) % 1;
       fx.now('wave', b.sx, 0.03, b.sy, def.reboots * 2 * (0.4 + 0.6 * t), C.petrol, 0.6 * (1 - t), { flat: true });
@@ -1011,9 +1049,27 @@ export class RoundView {
         fx.now('drop', x, head, y, 0.3, C.sky, 0.6 + 0.3 * Math.sin(this.time * 5));
         this.bar(x, head - 0.26, y, 0.6, 0.07, 1 - t.cd / Math.max(0.1, g.stats(t).fill), C.sky);
       } else if (t.idle) fx.now(t.idle === 'hidden' ? 'eye' : 'cross', x, head, y, 0.3, C.cream, 0.5 + 0.3 * Math.sin(this.time * 3));
+      if (this.ups.has(t.id) && !t.quiet) fx.now('sUp', x + 0.02, head + 0.12 + 0.05 * Math.sin(this.time * 4 + t.id), y, 0.32 * this.big, C.white, 1, { near: 0.2 });
       // In a team: whose is it?
       if (g.s.players > 1) fx.now('ring', t.x, top + 0.02, t.y, 1.25, PLAYER[t.owner], t.owner === this.me ? 0.95 : 0.6, { flat: true });
     }
+  }
+
+  /** The towers you can buy a better model for right now: the cheapest few, or the floor would be full of arrows. */
+  private better(): void {
+    const { g, me } = this;
+    this.ups.clear();
+    if (!this.tips || g.over) return;
+    const cash = g.coffee(me);
+    const list: [number, number][] = [];
+    for (const t of g.s.towers) {
+      if (t.owner !== me) continue;
+      const lines = t.lv === FORK - 1 ? ([1, 2] as const) : [t.line];
+      const cost = Math.min(...lines.map((l) => (g.modelWhy(t, l) ? Infinity : (g.upgradePrice(t, l) ?? Infinity))));
+      if (cost <= cash) list.push([cost, t.id]);
+    }
+    list.sort((a, b) => a[0] - b[0]);
+    for (const [, id] of list.slice(0, 4)) this.ups.add(id);
   }
 
   /** Good neighbours: a small light on whoever gets help, and cords when you look at one of them. */
@@ -1022,6 +1078,7 @@ export class RoundView {
     this.linksT -= dt;
     if (this.linksT <= 0 || !dt) {
       this.linksT = 0.5;
+      this.better();
       this.links = g.s.towers.flatMap((to) => g.neighbours(to).map(({ from, near }) => ({ from, to, near })));
     }
     const eye = o.picked ?? o.hover;

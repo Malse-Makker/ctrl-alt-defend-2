@@ -6,7 +6,7 @@
 .chore header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .chore h3 { font-size: 20px; line-height: 1.15; font-weight: 770; }
 .chore header .num { font-size: 24px; line-height: 1; }
-.chore p { font-size: 15px; line-height: 1.32; margin: 4px 0 10px; color: #4b4638; }
+.chore p { font-size: 15px; line-height: 1.32; margin: 6px 0 10px; color: #4b4638; display: flex; align-items: center; gap: 9px; } .chore p .sgn { line-height: 0; }
 .chore .left { height: 6px; margin: 12px -14px 0; background: #d9ccae; }
 .chore .left i { display: block; height: 100%; background: var(--tomato); transform-origin: 0 50%; }
 .chore.good .left i { background: #4f9a52; }
@@ -14,13 +14,13 @@
 .chore .screen { aspect-ratio: 16 / 9; margin-bottom: 8px; background: #26302d; border-radius: 3px; overflow: hidden; display: grid; place-items: center; box-shadow: 0 2px 10px #000000a6 inset; }
 .chore .slide { width: 78%; box-shadow: 0 0 34px #fff3d073; } .chore .slide svg { width: 100%; height: auto; }
 .chore .slide text { font-family: var(--f); }
-.knob { display: grid; grid-template-columns: 88px 1fr; align-items: center; min-height: 44px; font-weight: 650; font-size: 16px; }
+.knob { display: grid; grid-template-columns: 60px 1fr; align-items: center; min-height: 44px; font-weight: 650; font-size: 16px; }
 .knob input { appearance: none; -webkit-appearance: none; width: 100%; height: 40px; margin: 0; background: linear-gradient(#1d2421, #1d2421) center / 100% 6px no-repeat; cursor: grab; touch-action: none; }
 .knob input::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 34px; border-radius: 50%; border: 0; background: radial-gradient(circle at 50% 22%, var(--chalk) 0 3px, transparent 3.5px), radial-gradient(circle at 40% 30%, #e8654d, var(--tomato-d)); box-shadow: 0 3px 0 #6d1c10, 0 5px 9px #00000073; }
 .knob input::-moz-range-thumb { width: 34px; height: 34px; border-radius: 50%; border: 0; background: radial-gradient(circle at 50% 22%, var(--chalk) 0 3px, transparent 3.5px), radial-gradient(circle at 40% 30%, #e8654d, var(--tomato-d)); box-shadow: 0 3px 0 #6d1c10, 0 5px 9px #00000073; }
 
-.chore .names { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 14px; line-height: 1; font-weight: 600; margin: 0 -7px; }
-.chore .names .me { color: var(--tomato-d); font-weight: 800; }
+.chore .names { align-items: end; justify-items: center; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 14px; line-height: 1; font-weight: 600; margin: 0 -7px; }
+.chore .names svg { display: block; }
 .chore .knot svg { width: 100%; height: auto; } .chore .knot path { fill: none; stroke-linecap: round; }
 .chore .knot .u path { stroke: var(--paper); stroke-width: 13; } .chore .knot .c path { stroke-width: 7; stroke: #2b3330; }
 .chore .knot .c path:nth-child(2) { stroke: #48534f; } .chore .knot .c path:nth-child(3) { stroke: #39433f; } .chore .knot .c path:nth-child(4) { stroke: #5a665f; }
@@ -42,13 +42,13 @@
 .autograph.on span { opacity: 0; } .autograph.on path { stroke-dashoffset: 0; transition: stroke-dashoffset .4s; }
 
 .chore .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.chore .two .cap { min-height: 46px; font-size: 17px; }
+.chore .two .cap { min-height: 50px; font-size: 17px; gap: 5px; } .chore .two .red .cap svg:last-child { width: 22px; height: 22px; }
 
 @media (max-width: 699px) and (orientation: portrait) {
   .chore { left: 50%; margin-left: -159px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .chore { top: calc(6px + var(--safe-t)); width: 270px; padding: 8px 10px 0; } .chore p { display: none; } .chore h3 { font-size: 17px; }
+  .chore { top: calc(6px + var(--safe-t)); width: 270px; padding: 8px 10px 0; } .chore p > span:last-child { display: none; } .chore p { margin: 0; position: absolute; right: 44px; top: 5px; } .chore h3 { font-size: 17px; }
   .chore .job { margin-top: 6px; } .chore .left { margin: 8px -10px 0; } .chore .screen { margin: 0 auto 2px; width: 74%; } .knob { min-height: 40px; }
   .chore .boxes { min-height: 128px; gap: 0; } .tick { min-height: 42px; font-size: 15px; } .autograph { height: 44px; }
 }

@@ -1,0 +1,18 @@
+.pointer { position: absolute; inset: 0; pointer-events: none; z-index: 9; overflow: hidden; }
+.pointer > * { position: absolute; left: 0; top: 0; will-change: transform; }
+.finger { width: 88px; height: 98px; transform-origin: 20px 6px; filter: drop-shadow(0 7px 5px #00000066); } .finger svg { display: block; }
+.carry { width: 84px; height: 84px; filter: drop-shadow(0 9px 6px #00000059); }
+.ripple { width: 104px; height: 104px; border: 6px solid #ffd84f; border-radius: 50%; box-shadow: 0 0 0 2px #1d242180, 0 0 0 2px #1d242180 inset; }
+/* what the hand means, for whoever likes to read */
+.coach { position: absolute; left: 50%; bottom: calc(var(--deck, 104px) + 14px); transform: translateX(-50%); display: flex; gap: 10px; align-items: center; width: max-content; max-width: calc(100vw - 24px); padding: 7px 18px 8px 12px; border-radius: 5px; background: #ffe48f; color: var(--ink); box-shadow: 0 8px 22px #00000059; font-size: 18px; line-height: 1.25; font-weight: 700; pointer-events: none; z-index: 4; }
+.coach img { width: 46px; height: 46px; margin: -8px -2px; } .coach .sgn { line-height: 0; }
+.helpkey { position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(var(--deck, 104px) + 14px); pointer-events: auto; z-index: 2; }
+.helpkey > .cap { width: 52px; min-height: 52px; padding: 0; } .helpkey svg { width: 30px; height: 30px; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .coach { bottom: calc(10px + var(--safe-b)); left: calc(50% - 57px); font-size: 15px; padding: 4px 12px 5px 9px; }
+  .helpkey { right: calc(236px + var(--safe-r)); bottom: calc(8px + var(--safe-b)); } .helpkey > .cap { width: 44px; min-height: 40px; } .helpkey svg { width: 26px; height: 26px; }
+}
+@media (max-width: 699px) and (orientation: portrait) {
+  .coach { font-size: 16px; } .helpkey { right: 8px; bottom: calc(var(--deck, 104px) + 8px); } .helpkey > .cap { width: 46px; min-height: 46px; }
+  .coach { max-width: calc(100vw - 130px); }
+}

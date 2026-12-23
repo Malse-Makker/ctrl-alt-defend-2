@@ -130,3 +130,58 @@ export const CARDS: Record<string, Card> = {
   projectmanager: { no: { who: 'projectmanager', hp: 0.05, towers: [{ k: 'stapler', x: 2, y: 0 }] }, yes: [{ who: 'projectmanager', hp: 0.05, towers: [{ k: 'stapler', x: 1, y: 0, lv: 3, line: 1 }, { k: 'stamp', x: 3, y: 0, lv: 3, line: 1 }] }] },
   finalreview: { no: { who: 'finalreview', hp: 0.07, towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: [{ who: 'finalreview', hp: 0.07, towers: [{ k: 'lamp', x: 1, y: 0, lv: 3, line: 1 }, { k: 'stamp', x: 3, y: 0, lv: 3, line: 1 }] }] },
 };
+
+/** What is left of the HP of the people in a showcase, so that this model just manages: 1, 2, 3 left, 3 right, 4, 4, 5, 5. */
+const LEFT: Record<string, readonly number[]> = {
+  stapler: [0.35, 0.6, 0.85, 0.7, 2.2, 1.6, 7, 6],
+  computer: [0.7, 1, 0.85, 1.2, 1.6, 4.2, 3.6, 9],
+  headphones: [0.6, 1, 1.2, 0.7, 2.2, 1.4, 8, 4.2],
+  stamp: [1.6, 3, 2.4, 2.4, 8, 6, 9, 9],
+  notes: [1, 1.9, 1.2, 1.4, 2.2, 2.6, 2.6, 8],
+  wetfloor: [1.6, 2.2, 1.9, 2.6, 3.6, 9, 6, 9],
+  bin: [3, 4, 3.2, 3.2, 8, 6, 9, 9],
+  shredder: [0.42, 0.7, 1.4, 1, 2.2, 2.2, 5, 6],
+  phone: [2.6, 3.2, 1.5, 2.7, 6, 6, 9, 9],
+  fan: [1.7, 2.6, 1.4, 2.6, 2, 7, 4, 9],
+  lamp: [1.6, 1.9, 3.6, 2.6, 6, 3, 9, 5],
+  calendar: [1.9, 1.9, 0.85, 1, 0.85, 1, 0.85, 1],
+  copier: [1.4, 1.6, 0.85, 0.7, 1, 0.85, 1.6, 1.2],
+  chair: [4, 6, 4.5, 2.4, 8, 3.3, 9, 9],
+  cooler: [3.4, 3.4, 1.8, 1.1, 6, 1, 9, 0.9],
+};
+const MODEL = (lv: number, line: Line): number => (lv < 3 ? lv - 1 : 2 * (lv - 2) + (line === 2 ? 1 : 0));
+
+/** A tower at work: for the tips on the keyboard, the card of a new tower, and both sides of the catalogue. */
+export function showcase(k: string, lv = 1, line: Line = 0): Act {
+  const own = { k, lv, line, y: 0 };
+  const a = { who: lv < 3 ? 'intern' : 'newhire', n: 5, gap: 0.45, hp: LEFT[k]?.[MODEL(lv, line)] ?? 1, sec: 7.5 };
+  const stapler = { k: 'stapler', y: 0, lv: 2 };
+  switch (k) {
+    case 'coffee':
+      return line === 2 ? { ...a, hp: 1, towers: [{ ...own, x: 2 }] } : { ...a, who: 'intern', hp: 1, n: 3, gap: 0.8, lead: 3.4, towers: [{ ...own, x: 2 }, { ...stapler, x: 3, lv: 1 }] };
+    case 'stamp':
+    case 'chair':
+    case 'bin':
+      return { ...a, n: 2, gap: 0.13, towers: [{ ...own, x: 2 }] };
+    case 'notes':
+      return { ...a, towers: [{ ...own, x: 1 }, { ...stapler, x: 3 }] };
+    case 'wetfloor':
+      return { ...a, lead: 5, towers: [{ ...own, x: 2 }] };
+    case 'fan':
+      return { ...a, towers: [{ ...own, x: 4, dir: 2 }, { ...stapler, x: 2 }] };
+    case 'lamp':
+      return { ...a, who: 'ficus', n: 2, gap: 1, towers: [{ ...own, x: 2 }, { ...stapler, x: 3 }] };
+    case 'copier':
+      return { ...a, towers: [{ ...stapler, x: 2 }, { ...own, x: 3, dir: 2 }] };
+    case 'calendar':
+      return { ...a, n: 2, sec: 8, towers: [{ ...own, x: 3 }, { ...stapler, x: 1 }] };
+    case 'cooler':
+      return { ...a, towers: [{ ...own, x: 2, y: 2 }, { k: 'headphones', x: 2, y: 0, lv: 2 }] };
+    case 'shredder':
+      return { ...a, who: 'archivist', n: 1, towers: [{ ...own, x: 2 }] };
+    case 'phone':
+      return { ...a, n: 2, gap: 1.4, towers: [{ ...own, x: 4 }] };
+    default:
+      return { ...a, towers: [{ ...own, x: 2 }] };
+  }
+}

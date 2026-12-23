@@ -11,6 +11,10 @@ export interface Settings {
   /** No screen shake, no pulses. */
   calm: boolean;
   speed: number;
+  /** The hand comes out by itself when you do nothing. */
+  hints: boolean;
+  /** An easy day: everybody gives up sooner. */
+  easy: boolean;
 }
 
 export interface Profile {
@@ -27,6 +31,8 @@ export interface Profile {
   met: string[];
   /** Hints that have been shown. */
   told: string[];
+  /** Towers you have seen the card of. */
+  tools: string[];
   rounds: number;
   /** Most waves (Endless) or bosses (Boss Rush) per floor, as `endless:4`. */
   records: Record<string, number>;
@@ -48,10 +54,11 @@ const fresh = (): Profile => ({
   perks: {},
   met: [],
   told: [],
+  tools: [],
   rounds: 0,
   records: {},
   promoted: 0,
-  settings: { sfx: 0.8, music: 0.6, sound: true, quality: 'auto', calm: false, speed: 1 },
+  settings: { sfx: 0.8, music: 0.6, sound: true, quality: 'auto', calm: false, speed: 1, hints: true, easy: false },
 });
 
 const read = <A>(key: string): A | null => {
@@ -92,7 +99,7 @@ export class Store {
   }
 
   /** True the first time you ask about something. */
-  first(list: 'met' | 'told', key: string): boolean {
+  first(list: 'met' | 'told' | 'tools', key: string): boolean {
     if (this.p[list].includes(key)) return false;
     this.p[list].push(key);
     this.keep();

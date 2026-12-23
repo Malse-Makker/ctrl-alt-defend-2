@@ -5,10 +5,11 @@ import { h } from './dom';
 import { ICON } from './icons';
 import { SAY, sign, type SignName } from './signs';
 import type { Theatre } from '../game/demo';
-import { CARDS, answer, type Act } from '../game/acts';
-import { COLLEAGUES } from '../sim/data/colleagues';
+import { CARDS, answer, showcase, type Act } from '../game/acts';
+import { COLLEAGUES, COLLEAGUE_ORDER } from '../sim/data/colleagues';
 import { TOWERS, TOWER_ORDER, modelKey, modelName } from '../sim/data/towers';
 import { ANSWER, fit, habits, talents, type Talent } from '../sim/fit';
+import type { Line } from '../sim/data/towers';
 
 export interface MeetApi {
   face(k: string, big?: boolean): string;
@@ -66,4 +67,42 @@ export function meetCard(api: MeetApi, k: string, close: () => void): HTMLElemen
     films(api, k),
     h('footer', {}, helpers(api, k), h('button', { class: 'key petrol ok', type: 'button', onclick: close }, h('span', { class: 'cap' }, h('span', { html: ICON.check, style: 'display:contents' }), 'Got it'))),
   );
+}
+
+/** What a tower can do, in signs. */
+export const powers = (k: string, lv = 1, line: Line = 0, size = 30, most = 6): HTMLElement => h('div', { class: 'signs' }, talents(k, lv, line).slice(0, most).map((t) => badge(t, 'power', size)));
+
+/** Who it is good for, and who does not mind it. */
+function against(api: MeetApi, k: string, who: readonly string[]): HTMLElement | null {
+  const row = (v: 'good' | 'bad'): HTMLElement | null => {
+    const list = who.filter((w) => fit(k, w).v === v).slice(0, innerWidth < 700 ? 4 : 5);
+    return list.length ? h('div', { class: 'faces', role: 'group', 'aria-label': v === 'good' ? 'Good against' : 'No use against' }, badge(v === 'good' ? 'yes' : 'no', v, 28), list.map((w) => h('img', { src: api.face(w), alt: COLLEAGUES[w].name, title: COLLEAGUES[w].name }))) : null;
+  };
+  const [good, bad] = [row('good'), row('bad')];
+  return good || bad ? h('div', { class: 'versus' }, good, bad) : null;
+}
+
+/** A new tower: what it does, and against whom. */
+export function toolCard(api: MeetApi, k: string, met: readonly string[], close: () => void): HTMLElement {
+  const d = TOWERS[k];
+  const small = innerWidth < 700 || innerHeight < 520;
+  return h(
+    'article',
+    { class: 'meet tool', role: 'dialog', 'aria-label': d.name },
+    h('header', {}, h('img', { src: api.towerPic(k) ?? '', alt: '' }), h('div', {}, h('h2', {}, d.name), powers(k, 1, 0, 38, small ? 4 : 6))),
+    h('div', { class: 'win' }, api.films.film(showcase(k), small ? 300 : 460, small ? 156 : 224), h('span', { class: 'cost num' }, d.cost, h('span', { html: ICON.cup, style: 'display:contents' }))),
+    h('p', { class: 'say' }, d.short),
+    h('footer', {}, against(api, k, COLLEAGUE_ORDER.filter((w) => met.includes(w))), h('button', { class: 'key petrol ok', type: 'button', onclick: close }, h('span', { class: 'cap' }, h('span', { html: ICON.check, style: 'display:contents' }), 'Got it'))),
+  );
+}
+
+/** The note above a key: the same, small. */
+export function toolTip(api: MeetApi, k: string, cost: number): Node[] {
+  const d = TOWERS[k];
+  return [
+    api.films.film(showcase(k), 244, 128),
+    h('b', {}, h('span', {}, d.name), h('span', { class: 'cost num' }, cost, h('span', { html: ICON.cup, style: 'display:contents' }))),
+    powers(k, 1, 0, 28, 7),
+    h('p', {}, d.short),
+  ];
 }

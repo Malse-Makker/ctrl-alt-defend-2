@@ -1,6 +1,8 @@
 // The numbers on the sheet of a tower, in the words of a player.
 import type { HazardDef } from '../sim/data/level-types';
 import type { Tower } from '../sim/state';
+import type { Fact } from '../ui/hud';
+import type { SignName } from '../ui/signs';
 import type { Stats } from '../sim/stats';
 import { TOWERS, type Near, type TowerDef } from '../sim/data/towers';
 
@@ -10,7 +12,15 @@ const pc = (v: number): string => `${Math.round(v * 100)}%`;
 const tiles = (v: number): string => `${n1(v)} ${v === 1 ? 'tile' : 'tiles'}`;
 
 /** `from` is the tower a copier copies. */
-export function facts(own: TowerDef, s: Stats, t: Tower, from: Tower | null = null): [string, string][] {
+const SIGN: Record<string, SignName> = {
+  Copies: 'copy', Strength: 'copy', Range: 'range', Every: 'speed', 'Calls every': 'speed', Rest: 'speed', 'New bottle': 'speed', 'Holds them': 'hold', 'They stop for': 'hold', Meeting: 'hold', 'Pushes back': 'push', Gust: 'push', 'Sends back': 'push',
+  Brews: 'coffee', 'Per wave': 'coffee', 'Per customer': 'coffee', Made: 'coffee', Targets: 'many', 'At a time': 'many', 'At once': 'many', Stamps: 'many', Circle: 'many', 'Bumps a run': 'many', 'Falls a puddle': 'many', 'Goes through': 'through', 'Passed on': 'through',
+  'They take': 'mark', Puddles: 'water', Water: 'water', 'When hot': 'heat', 'Into the wind': 'slow', 'They walk at': 'slow', 'They forget': 'hit', Blows: 'range', Lane: 'range', Confetti: 'spark', 'Dealt with': 'yes',
+};
+
+export const facts = (own: TowerDef, s: Stats, t: Tower, from: Tower | null = null): Fact[] => words(own, s, t, from).map(([a, b]) => [SIGN[a] ?? 'hit', a, b]);
+
+function words(own: TowerDef, s: Stats, t: Tower, from: Tower | null): [string, string][] {
   const def = from ? TOWERS[from.k] : own;
   const out: [string, string][] = from ? [['Copies', `${def.name}, ${pc(s.share)}`]] : [];
   const reach: [string, string] = ['Range', s.global ? 'Everywhere' : n1(s.range)];

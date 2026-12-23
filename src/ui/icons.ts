@@ -22,6 +22,8 @@ export const ICON = {
   book: svg('<path d="M5 4.500h11.500a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2zM5 17.500a2 2 0 0 1 2-2h11.500M9 8.500h6"/>'),
   retry: svg('<path d="M5 12a7 7 0 1 0 2.3-5.200M5 4.500V8h3.5"/>'),
   check: svg('<path d="M5 12.5 10 17.5 19.5 7"/>'),
+  up: svg('<path d="M12 3.500 20.500 12.500H15.500V20.500H8.500V12.500H3.500z" fill="currentColor" stroke-linejoin="round"/>'),
+  hand: svg('<path d="M9 12.500V5a1.700 1.700 0 0 1 3.400 0v5.500l5.200 1c1.500.3 2.400 1.500 2.200 3l-.6 4c-.2 1.500-1.400 2.500-2.900 2.500h-4.100c-1 0-1.900-.4-2.500-1.200L5 14.800c-.6-.8-.4-1.800.3-2.300.7-.5 1.600-.4 2.200.2z" fill="currentColor" stroke-linejoin="round"/>'),
   turn: svg('<path d="M18.5 8.500A7.5 7.5 0 1 0 19.5 13M19 4v4.800h-4.8"/>'),
 } as const;
 export type IconName = keyof typeof ICON;

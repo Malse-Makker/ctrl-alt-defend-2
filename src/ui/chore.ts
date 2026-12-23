@@ -2,6 +2,9 @@
 // a loose cable, a form from HR, a ringing phone. Each is a few seconds of work.
 import './chore.css';
 import { cls, h, text } from './dom';
+import { ICON } from './icons';
+import { middle, type Spot } from './pointer';
+import { sign, type SignName } from './signs';
 
 export interface ChoreHooks {
   /** The job is done. */
@@ -14,17 +17,36 @@ export interface ChoreHooks {
 export type ChoreKind = 'projector' | 'nointernet' | 'form' | 'phone';
 
 const TITLE: Record<ChoreKind, [string, string]> = {
-  projector: ['Fix the projector', 'You cannot build until the picture is straight and sharp.'],
-  nointernet: ['No internet', 'Which plug belongs to the modem? DIGITAL towers wait for you.'],
-  form: ['A form from HR', 'You cannot upgrade until it is signed.'],
-  phone: ['The desk phone is ringing', 'Hang up for Coffee. Pick up, and that desk is stuck on the call.'],
+  projector: ['Fix the projector', 'Slide until you can read it. You cannot build before that.'],
+  nointernet: ['No internet', 'Which plug belongs to the modem? DIGITAL towers are off.'],
+  form: ['A form from HR', 'Tick all the boxes. You cannot upgrade before that.'],
+  phone: ['Ring ring!', 'Hang up: you get Coffee.'],
 };
+
+/** What does not work until it is done. */
+const STOPS: Partial<Record<ChoreKind, SignName>> = { projector: 'nobuild', nointernet: 'noplug', form: 'noup' };
+
+const art = (body: string, w = 44): string => `<svg viewBox="0 0 44 34" width="${w}" height="${(w * 34) / 44}" fill="none" stroke="#1d2421" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
+const THING = {
+  Modem: art('<path d="M5 20h34v10H5z" fill="#c9331d"/><path d="M11 25h.1M17 25h.1M23 25h9" stroke="#fbf8f0"/><path d="M15 12.500a10 10 0 0 1 14 0M18.500 16a5 5 0 0 1 7 0M11.500 8.500a15 15 0 0 1 21 0"/>', 52),
+  Toaster: art('<path d="M12 10h20a5 5 0 0 1 5 5v13H7V15a5 5 0 0 1 5-5z" fill="#c9c0a8"/><path d="M14 10V5h7v5M23 10V5h7v5" fill="#dc9626"/><path d="M37 17h4v5"/>'),
+  Printer: art('<path d="M11 13V4h22v9" fill="#fbf8f0"/><path d="M6 13h32v13H6z" fill="#8fb4ac"/><path d="M12 21h20v9H12z" fill="#fbf8f0"/>'),
+  'Fish tank': art('<path d="M7 5h30v24H7z" fill="#a9d8e6"/><path d="M7 10h30"/><path d="M15 19c3-5 9-5 12 0-3 5-9 5-12 0zM27 19l5-3.500v7z" fill="#e0752a"/>'),
+  Lamp: art('<path d="M14 29h16M22 29V17"/><path d="M15 5h14l5 12H10z" fill="#efb640"/>'),
+};
+const KNOB = {
+  tilt: art('<g transform="rotate(-14 20 17)"><path d="M6 7h26v18H6z" fill="#fbf8f0"/><path d="M10 20l5-6 4 4 5-7"/></g><path d="M38 9a14 14 0 0 1 1 13M36.500 20l2.300 3 2.700-2.700" stroke="#c9331d"/>', 52),
+  blur: art('<path d="M3 17C10 6 26 6 33 17 26 28 10 28 3 17z" fill="#fbf8f0"/><circle cx="18" cy="17" r="5" fill="#14696a"/><path d="M38 9v16M34.500 12 38 8.500 41.500 12M34.500 22l3.500 3.500 3.500-3.500" stroke="#c9331d"/>', 52),
+};
+const RECEIVER = (turn: number): string => `<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path transform="rotate(${turn} 12 12)" d="M6.500 2.500 10 3l1 5-2.500 2c1 2.200 3.300 4.500 5.500 5.500l2-2.500 5 1 .5 3.500c0 2-1.500 4-4 4C10 21.500 2.500 14 2.500 6.500c0-2.500 2-4 4-4z"/></svg>`;
 
 export class Chore {
   readonly el: HTMLElement;
   private readonly bar: HTMLElement;
   private readonly secs: HTMLElement;
   private finished = false;
+  /** What to do next, for the pointing hand. */
+  private show: () => { to: Spot; from?: Spot } | null = () => null;
   private readonly t0: number;
 
   constructor(
@@ -40,10 +62,14 @@ export class Chore {
     this.bar = h('i');
     this.secs = h('span', { class: 'num' });
     const body = kind === 'projector' ? this.projector() : kind === 'nointernet' ? this.cables() : kind === 'form' ? this.form() : this.phone();
-    this.el = h('section', { class: `chore ${kind}${right ? ' other' : ''}`, role: 'dialog', 'aria-label': title }, h('header', {}, h('h3', {}, title), this.secs), h('p', {}, line), body, h('div', { class: 'left' }, this.bar));
+    this.el = h('section', { class: `chore ${kind}${right ? ' other' : ''}`, role: 'dialog', 'aria-label': title }, h('header', {}, h('h3', {}, title), this.secs), h('p', {}, STOPS[kind] ? h('span', { class: 'sgn', html: sign(STOPS[kind], 'warn', 30) }) : null, h('span', {}, line)), body, h('div', { class: 'left' }, this.bar));
     root.append(this.el);
     this.step(left);
     hooks.sound('paper');
+  }
+
+  hint(): { to: Spot; from?: Spot } | null {
+    return this.finished ? null : this.show();
   }
 
   step(left: number): void {
@@ -76,13 +102,20 @@ export class Chore {
       slide.style.filter = b < 0.35 ? 'none' : `blur(${b.toFixed(2)}px)`;
       if (Math.abs(now.tilt - want.tilt) < 4.5 && Math.abs(now.blur - want.blur) < 5) this.finish();
     };
+    const bars = {} as Record<'tilt' | 'blur', HTMLInputElement>;
     const knob = (key: 'tilt' | 'blur', label: string): HTMLElement =>
-      h('label', { class: 'knob' }, h('span', {}, label), h('input', { type: 'range', min: 0, max: 100, step: 1, value: now[key], oninput: (e) => {
+      h('label', { class: 'knob' }, h('span', { title: label, 'aria-label': label, role: 'img', html: KNOB[key] }), (bars[key] = h('input', { 'aria-label': label, type: 'range', min: 0, max: 100, step: 1, value: now[key], oninput: (e) => {
         if (this.finished) return;
         now[key] = Number((e.target as HTMLInputElement).value);
         show();
-      } }));
+      } })));
     show();
+    this.show = () => {
+      const key = Math.abs(now.tilt - want.tilt) >= 4.5 ? 'tilt' : 'blur';
+      const r = bars[key].getBoundingClientRect();
+      const x = (v: number): Spot => ({ x: r.left + 17 + ((r.width - 34) * v) / 100, y: r.top + r.height / 2 });
+      return { from: x(now[key]), to: x(want[key]) };
+    };
     return h('div', { class: 'job' }, h('div', { class: 'screen' }, slide), knob('tilt', 'Straighten'), knob('blur', 'Focus'));
   }
 
@@ -92,7 +125,7 @@ export class Chore {
     const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
     if (order.every((v, i) => v === i)) order.reverse();
     const from = Math.floor(Math.random() * n);
-    const top = ['Toaster', 'Printer', 'Fish tank', 'Lamp'].sort(() => Math.random() - 0.5);
+    const top: (keyof typeof THING)[] = (['Toaster', 'Printer', 'Fish tank', 'Lamp'] as const).slice().sort(() => Math.random() - 0.5);
     top[from] = 'Modem';
     const X = (i: number): number => 38 + i * 75;
     const paths = order.map((to, i) => {
@@ -117,7 +150,11 @@ export class Chore {
         (b as HTMLButtonElement).disabled = true;
       } }, h('i')),
     );
-    return h('div', { class: 'job' }, h('div', { class: 'names' }, top.map((t, i) => h('span', { class: i === from ? 'me' : '' }, t))), knot, h('div', { class: 'plugs' }, plugs));
+    this.show = () => {
+      const to = middle(plugs[order[from]]);
+      return to && { to };
+    };
+    return h('div', { class: 'job' }, h('div', { class: 'names' }, top.map((t, i) => h('span', { class: i === from ? 'me' : '', role: 'img', 'aria-label': t, title: t, html: THING[t] }))), knot, h('div', { class: 'plugs' }, plugs));
   }
 
   /** Three boxes that turn up one after the other, and your name. */
@@ -145,6 +182,10 @@ export class Chore {
       list.append(row);
     };
     next(0);
+    this.show = () => {
+      const to = middle(sign.disabled ? list.querySelector('.tick:not(.on) i') : sign);
+      return to && { to };
+    };
     return h('div', { class: 'job' }, list, sign);
   }
 
@@ -154,7 +195,12 @@ export class Chore {
       this.finished = true;
       this.hooks.phone?.(hang);
     };
-    return h('div', { class: 'job two' }, h('button', { class: 'key red', type: 'button', onclick: go(true) }, h('span', { class: 'cap' }, 'Hang up')), h('button', { class: 'key', type: 'button', onclick: go(false) }, h('span', { class: 'cap' }, 'Pick up')));
+    const hang = h('button', { class: 'key red', type: 'button', onclick: go(true) }, h('span', { class: 'cap' }, h('span', { html: RECEIVER(135), style: 'display:contents' }), 'Hang up', h('span', { html: ICON.cup, style: 'display:contents' })));
+    this.show = () => {
+      const to = middle(hang);
+      return to && { to };
+    };
+    return h('div', { class: 'job two' }, hang, h('button', { class: 'key', type: 'button', onclick: go(false) }, h('span', { class: 'cap' }, h('span', { html: RECEIVER(0), style: 'display:contents' }), 'Pick up')));
   }
 }
 

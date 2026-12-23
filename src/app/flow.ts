@@ -360,7 +360,7 @@ export class Flow {
 
   async play(id: number, o: Options = {}, save?: Saved): Promise<void> {
     await this.once(async () => {
-      const g = save ? Game.from(LEVELS[id], save.state) : new Game(LEVELS[id], { seed: (Math.random() * 2 ** 31) | 0, ...perkOptions(this.app.store.p), ...o });
+      const g = save ? Game.from(LEVELS[id], save.state) : new Game(LEVELS[id], { seed: (Math.random() * 2 ** 31) | 0, ...perkOptions(this.app.store.p), easy: this.app.store.p.settings.easy, ...o });
       await this.work(new LocalDriver(g));
     });
   }
