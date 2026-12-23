@@ -2,6 +2,13 @@
 
 What changed for players, newest first.
 
+## [0.23.1] - 2026-12-23
+
+- The Top Floor: people waiting for the lift no longer stand outside the building.
+- Phone: the Focus number is readable again.
+- The Long Coat fits in his own picture.
+- When something fails to load, the message says so and no longer blames your browser.
+
 ## [0.23.0] - 2026-12-23
 
 The last six floors are redrawn from scratch. Every floor now has its own shape and one thing that moves.
@@ -18,6 +25,8 @@ Also: a job from HR appears on the other side of the screen when your desk is on
 - Letters on signs, posters and keys are drawn properly (the A had a hole in it).
 - Loading takes a third of the data it used to.
 - Work From Home, The Car Park, Hot Desks and the Server Room start gentler.
+- The keys on the tower cards are readable, and empty places in the tray are quiet.
+- Handbook: speed is in tiles a second.
 
 ## [0.22.0] - 2026-12-23
 

@@ -763,6 +763,7 @@ export class RoundView {
       }
       b.other = other;
     }
+    const sealed = !g.level.look.open && !g.level.look.doors.length;
     for (const b of this.bodies.values()) {
       const f = alive.has(b.id) ? g.foe(b.id) : undefined;
       b.seen += dt;
@@ -802,6 +803,8 @@ export class RoundView {
       const enter = Math.min(1, b.seen * 3);
       const nervous = g.rush > 1.15 ? 0.1 : 0;
       const ride = f ? this.inLift(f) : null;
+      // A room without a door: whoever still waits for the lift is on the floor below.
+      if (sealed && f && this.outside(ride?.x ?? f.x, ride?.z ?? f.y)) continue;
       if (ride) {
         b.sx = ride.x;
         b.sy = ride.z;
@@ -1222,6 +1225,11 @@ export class RoundView {
       if (on) fx.now('glow', s.x, 1.76, s.z + 0.5, shut ? 0.75 : 0.42, shut ? C.tomato : C.mustard, 0.95, { add: 1, near: 0.15 });
       if (shut) pup.add('movers/outoforder', { x: s.x, y: 0, z: s.z + 0.66, turn: 0, scale: 1.25 });
     }
+  }
+
+  private outside(x: number, z: number): boolean {
+    const { w, h } = this.g.level;
+    return x < 0 || z < 0 || x > w || z > h;
   }
 
   /** Where somebody in the lift is to be drawn: they step in, go up or down with the step, and come out on the other floor. */

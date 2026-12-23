@@ -8,7 +8,9 @@ function sorry(e: unknown): void {
   console.error(e);
   const p = document.createElement('p');
   p.style.cssText = 'position:fixed;inset:0;margin:auto;width:min(420px,90vw);height:fit-content;padding:22px 26px;background:#f6f0e1;border-radius:4px;font-size:17px;z-index:30';
-  p.textContent = 'This browser cannot draw the office. It needs WebGL 2: try a recent Chrome, Firefox, Edge or Safari, and check that hardware acceleration is on.';
+  // Only blame the browser when it really has no WebGL 2; a file that did not arrive is something else.
+  const draws = !!document.createElement('canvas').getContext('webgl2');
+  p.textContent = draws ? 'The office did not open: something did not load. Check your connection and refresh the page.' : 'This browser cannot draw the office. It needs WebGL 2: try a recent Chrome, Firefox, Edge or Safari, and check that hardware acceleration is on.';
   document.body.append(p);
 }
 

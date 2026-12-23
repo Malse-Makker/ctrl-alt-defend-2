@@ -4,17 +4,19 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
 
 ## Stand
 
-- **Live**: zie `VERSION`. Op de server op poort 8092. `cad2.makkers.net` werkt zodra mick de stap in
-  `docs/VOOR-MICK.md` heeft gedaan.
+- **Live**: zie `VERSION`. Op de server op poort 8092, die van buiten niet bereikbaar is: kijk via een tunnel
+  (`docs/VOOR-MICK.md`). `cad2.makkers.net` werkt zodra mick daar stap 1 heeft gedaan.
 - **Klaar**: 15 levels met mini-games en bazen, titel, lift, resultaat, handboek, bewaren, geluid, teams, perks, promotie,
   Endless, Boss Rush, Ctrl+Alt+Del.
 - **Klaar sinds 0.22**: alle 16 torens en alle 25 collega's opnieuw ontworpen en gemodelleerd. Het ontwerp en de
   denkregels staan in `docs/ONTWERP.md`: lees dat voordat je een toren of collega aanpast.
 - **Klaar sinds 0.23**: alle vloeren hebben een eigen vorm en één ding dat beweegt (`docs/LEVELPLAN.md`), en het titelscherm
   is een bureau met drie reuzentoetsen. Dat bureau is gewoon een level met nummer 0 (`levels/title.ts`, `open: true`).
-- **Bezig met**: de balansronde. Op 6, 7, 8 en 13 verliest de bot `beginner` nog, vaak rond golf 7 tot 11: de eerste golven
-  daar zijn te zwaar. Zwaardere golven maken het niet vanzelf moeilijker, want meer collega's is ook meer Coffee: draai
-  ook aan `pay` (`PAY=0.7 npx tsx tools/waves.ts 9 tune`).
+- **Balans** (3 rondes per bot op 7, 8 en 13, 1 ronde op 6, 9 t/m 12, 14 en 15; vloer 1 t/m 5 niet opnieuw gemeten): `greedy` en
+  `solid` halen al deze vloeren. `beginner` verliest nog op 7 (golf 13), 8 (golf 12) en 13 (laatste golf). Zwaardere golven maken het niet
+  vanzelf moeilijker, want meer collega's is ook meer Coffee: draai ook aan `pay` (`PAY=0.7 npx tsx tools/waves.ts 9 tune`).
+- **Snelheid** (deze pc, 0.23): 66 tot 84 beelden per seconde op 1440x810 (zeven vloeren), 137 tot 167 op
+  telefoonformaat (vloer 7, 13 en 15). Nog niet op een echte telefoon gemeten.
 
 ## Waar staat wat
 
@@ -26,8 +28,9 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
 
 ## Volgende stappen
 
-1. Balansronde met bots: vloer 6, 7, 8 en 13 vriendelijker in het begin, daarna Endless en Boss Rush.
-2. Polish: fps per level op telefoon, geluid voor de lift en de deuren, animatie, kleinere downloads.
+1. Eigen bazen voor vloer 9, 10 en 13: daar komen nu bazen van eerdere vloeren terug.
+2. Vloer 7 en 8 haalbaar maken voor de bot `beginner`.
+3. Polish: meten op een echte telefoon, geluid van de lift en de deuren naluisteren, minder driehoeken per toren.
 
 ## Hoe werk je hier
 

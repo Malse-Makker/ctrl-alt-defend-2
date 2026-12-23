@@ -135,6 +135,8 @@ export class App {
     if (!this.pup.has(`people/${k}`)) return '';
     const kind = `people/${k}/100`;
     if (k === 'baby') return this.shots.take({ kind, size: big ? 216 : 104, tall: big ? 1.35 : 0.95, mid: big ? 0.78 : 1.02, pitch: 0.16 });
+    // Two people in one coat are a head taller than everybody else.
+    if (k === 'longcoat' && !big) return this.shots.take({ kind, size: 104, tall: 0.86, mid: 1.2, pitch: 0.18 });
     return this.shots.take(big ? { kind, size: 216, tall: 0.98, mid: 0.84, pitch: 0.14, pose: { turn: 0.25 } } : { kind, size: 104, tall: 0.72, mid: 0.98, pitch: 0.18 });
   }
 
