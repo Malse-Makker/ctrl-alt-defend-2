@@ -4,6 +4,17 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
+| 2026-12-23 | Een kantoorkat slaapt op je bureau en houdt de eerste die doorkomt tegen. Daarna doet ze 90 seconden een dutje. Bij een baas helpt ze niet | Eén foutje kost dan nog niets, en je ziet meteen waarom. De bots winnen er niet vaker of minder vaak door |
+| 2026-12-23 | Sommige collega's laten een beker koffie staan. Tik erop en je krijgt Coffee | Er is iets te doen terwijl een golf loopt. Alle bekers samen zijn 75 tot 100 Coffee per dag, dus wie ze mist verliest niet |
+| 2026-12-23 | Je kunt je laatste zet 10 seconden lang terugnemen. Voor de dag begint heb je geen haast en krijg je bij verkopen alles terug | Op een telefoon tik je snel mis, en een kind durft dan meer te proberen |
+| 2026-12-23 | Easy kan nu ook in een team. De host kiest, iedereen ziet het staan | Vervangt het besluit hieronder. Een kind speelt juist vaak samen met iemand |
+| 2026-12-23 | Today's job: elke dag één verdieping die je al kent, met één regel die anders is. Uit de datum berekend, zonder perks, los van sterren en promotie | Een reden om morgen terug te komen. Broers en zussen krijgen hetzelfde als ze die verdieping allebei kennen. Er is geen server voor nodig |
+| 2026-12-23 | 24 stickers met een plaatje en een balkje. Elke sticker is 3 Recognition waard | Doelen die je zonder lezen snapt. Wie het spel al speelde krijgt de stickers die hij verdiend heeft meteen |
+| 2026-12-23 | Tot zes passen op één apparaat, elk met een eigen bewaarplek. Wisselen laadt de pagina opnieuw | In een gezin deel je een tablet. Opnieuw laden is de zekerste manier om niets door elkaar te halen |
+| 2026-12-23 | Voorlezen met de stem van het apparaat zelf. De knop staat er alleen als er een Engelse stem is | Er gaat niets naar buiten en het kost geen download |
+| 2026-12-23 | Het spel is te installeren en werkt zonder verbinding. Verdiepingen waar je heen kunt worden op de achtergrond opgehaald | Spelen in de trein of op vakantie. Teams en feedback hebben wel een verbinding nodig |
+| 2026-12-23 | Telefoons krijgen torens met een derde minder driehoeken (`towers.s.bin`) | Op dat formaat zie je het verschil niet. Mensen en spullen bleven hetzelfde, daar viel 5% te halen |
+| 2026-12-23 | Op je allereerste dag staan er alleen Clock in, Easy of Normal, Team, Handbook en Settings | Er valt dan nog niets te kiezen bij Floors, Perks en Stickers |
 | 2026-12-23 | Het spel moet te spelen zijn zonder te lezen. Alles wat je moet weten staat er als plaatje of filmpje, de tekst is extra | mick: ook een kind dat nog geen Engels leest moet het kunnen spelen en snappen |
 | 2026-12-23 | De filmpjes op de kaarten zijn echte rondes met de echte regels, geen opgenomen beeld. Een test speelt ze allemaal | Een filmpje kan dan nooit iets laten zien wat niet klopt, ook niet na een balansronde |
 | 2026-12-23 | Een vast setje tekens: geel is wat een collega doet, petrol is wat een toren kan, groen is goed, rood is fout | Je leert ze één keer en ziet ze daarna op elke kaart, op de toetsen en boven hoofden |

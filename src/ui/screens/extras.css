@@ -48,3 +48,8 @@
 .corner { position: fixed; right: calc(16px + var(--safe-r)); top: calc(16px + var(--safe-t)); display: flex; align-items: flex-start; gap: 8px; pointer-events: auto; }
 .corner .me { display: flex; align-items: center; gap: 9px; min-height: 54px; padding: 3px 14px 3px 4px; border: 0; border-radius: 9px; background: var(--paper); color: var(--ink); font-size: 17px; font-weight: 700; box-shadow: 0 0 0 2px #cfc3a6, 0 6px 14px #0000004d; } .corner .me:hover { background: #fffaf0; } .corner .me img { width: 48px; height: 48px; border-radius: 6px; background: #a9cdb4; } .corner .me span { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-height: 520px) and (orientation: landscape) { .daysheet { width: min(640px, 100%); } .daysheet .rings { height: 22px; } .daysheet .rings i { height: 20px; } .daysheet .date b { font-size: 56px; } .daysheet .what { grid-template-columns: 1fr 1fr; margin: 10px 0; padding: 8px 0; } .daysheet .in { padding: 8px 20px 14px; } .daysheet .had { min-height: 0; margin-bottom: 9px; } }
+/* a sticker comes down from above: that may not make the page wider for a moment */
+.panel-screen:has(> .lid) { overflow-x: hidden; }
+.memo2 .device { grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); } .memo2 .device p { grid-column: 1 / -1; font-size: 16px; line-height: 1.35; color: #4b4638; }
+@media (max-width: 345px) { .memo2 .row2 { grid-template-columns: 1fr; } }
+@media (max-height: 520px) and (orientation: landscape) { .memo2.wide { width: min(660px, 100%); padding: 14px 20px 10px; } .faces2 { grid-template-columns: repeat(8, 1fr); margin: 9px 0; } .memo2.wide .list { margin-top: 10px; } .passes { margin: 10px 0; } }

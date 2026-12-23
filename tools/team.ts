@@ -42,7 +42,7 @@ const place = (p: Page, k: string): Promise<unknown> => p.evaluate(`(()=>{const 
 const a = await open('Ana', sizes[0] ?? '1440x810', '/');
 let b: { b: Browser; p: Page } | null = null;
 try {
-  await press(a.p, 'Work as a team');
+  await press(a.p, 'Team');
   await until(a.p, "document.querySelector('.teamdoor')");
   await wait(900);
   await a.p.screenshot({ path: `${out}/door.png` });

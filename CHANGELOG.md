@@ -2,6 +2,34 @@
 
 What changed for players, newest first.
 
+## [0.26.0] - 2026-12-23
+
+More to find, more to come back for, and kinder to small mistakes.
+
+In a day:
+
+- A cat lives on your desk. She stops the first person who gets there, and then she needs a nap. You can stroke her.
+- Some people leave a cup of coffee behind. Tap it and it is yours.
+- Tapped the wrong thing? The new key with the arrow takes it back. Before the day starts, selling a tower gives all your Coffee back.
+- Arrows on the floor show which way people will walk.
+- The camera leans in when a boss walks in, and time slows down when he gives up.
+- Three stars under the Focus meter show what you still have.
+
+Around it:
+
+- Today's job: one floor a day with one rule that is different, the same for everybody who knows that floor.
+- 24 stickers for your laptop. Each one shows a picture and how far you are. Floors, stars and people you already met count.
+- Up to six people can play on one device, each with their own pass, stars and perks.
+- The game can read the cards and the hints out loud. Turn on "Read to me" in Settings, or press the speaker on a card.
+- Install it from Settings and play without a connection. There is a key for the whole screen too.
+- Teams can play an easy day. The host chooses.
+
+Also:
+
+- Phones get lighter towers, so there is less to download and draw. The screen stays on while you play.
+- On your very first day the title screen only shows what you need.
+- Arrows on the floor for the chair, the fan and other towers pointed the wrong way. They are right now.
+
 ## [0.25.1] - 2026-12-23
 
 - Phone: the hand key no longer covers the number on a boss's name plate, and a note no longer covers the name.

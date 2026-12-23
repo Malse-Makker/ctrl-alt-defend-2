@@ -8,6 +8,9 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
   (`docs/VOOR-MICK.md`). `cad2.makkers.net` werkt zodra mick daar stap 1 heeft gedaan.
 - **Klaar**: 15 levels met mini-games en bazen, titel, lift, resultaat, handboek, bewaren, geluid, teams, perks, promotie,
   Endless, Boss Rush, Ctrl+Alt+Del.
+- **Klaar sinds 0.26**: de kantoorkat, bekers om op te rapen, terugnemen, pijlen op de route, Today's job, stickers, passen voor
+  meer spelers op één apparaat, voorlezen, installeren en spelen zonder verbinding, Easy in teams, lichtere torens op
+  telefoons. Zie `docs/ONTWERP.md`, onder "Wat er elke dag anders is".
 - **Klaar sinds 0.25**: te spelen zonder te lezen. Filmpjes op de kaarten, tekens boven hoofden en op toetsen, een wijzend
   handje, Easy of Normal, en eigen bazen voor vloer 9, 10 en 13. Hoe het werkt: `docs/ONTWERP.md`, onder "Zonder lezen".
 - **Klaar sinds 0.24**: alle 16 torens vanaf nul opnieuw, met een catalogus in plaats van upgradepaden (vijf modellen, twee
@@ -21,7 +24,8 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
   Wat een toren per Coffee waard is: `npx tsx tools/worth.ts`.
 - **Snelheid** (deze pc, 0.24, 32 torens met alle modellen door elkaar en 36 collega's): 48 beelden per seconde op 1440x810,
   103 op telefoonformaat. Nog niet op een echte telefoon gemeten.
-- **Download**: `towers.bin` is ingepakt 2,2 MB (was 1,1).
+- **Download**: `towers.bin` is ingepakt 2,2 MB. Telefoons halen `towers.s.bin`. Bouw ze altijd samen:
+  `build.py -- towers towers.s`. Een test vergelijkt de onderdelen.
 
 ## Waar staat wat
 
@@ -35,7 +39,7 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
 
 1. Laten spelen door iemand die geen Engels leest, en kijken waar het hapert.
 2. Meten op een echte telefoon, geluiden naluisteren, minder driehoeken per toren.
-3. Easy als keuze van de host in een team.
+3. Voorlezen en installeren proberen op een echte iPhone en Android-telefoon.
 
 ## Hoe werk je hier
 
@@ -45,6 +49,10 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
   tijd (beelden komen dan in stoten).
 - Kan iemand die niet leest dit spelen: `npx tsx tools/follow.ts 7 390x844` (vloer, scherm). Hij doet alleen wat het handje
   toont.
+- Zonder verbinding: `public/sw.js` werkt alleen in de echte build. Alles met `?v=` of een hash in de naam komt uit de bewaarde
+  bestanden, de pagina zelf eerst van de server.
+- Meer spelers: `localStorage` heeft per pas een eigen `cad2.profile.N` en `cad2.save.N`, `cad2.who` zegt wie er speelt.
+- App-iconen: `npx tsx tools/icons.ts`.
 - Teams testen: `npm run mp` naast `npm run dev`, dan `npx tsx tools/team.ts uitmap` (twee browsers spelen samen een dag).
 - Modellen van dichtbij: `/tools/sheet.html?m=towers/coffee/a5,people/courier`.
 - Modellen staan ingepakt op schijf (`squeeze` in `art/blender/pack.py`, `unsqueeze` in `src/render/pack.ts`).

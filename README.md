@@ -7,7 +7,8 @@ to your desk. You put office gear along the walkway to keep them away. Each floo
 day: it starts in the morning sun and ends with a boss when the lamps are on.
 
 You can play it without reading. Little films show what somebody does and what helps, and a hand
-points at the next step.
+points at the next step. It can read the cards out loud, it runs on a phone, and once you have
+played a floor you can play it again without a connection.
 
 This is a new version, built from scratch, of
 [CTRL-ALT-DEFEND](https://github.com/Malse-Makker/ctrl-alt-defend-game). The rules come from

@@ -45,6 +45,10 @@ img[src=""] { visibility: hidden; }
   .title.desk .menu { justify-items: stretch; }
   .title.desk .more { display: grid; grid-template-columns: 1fr 1fr; } .title.desk .more .key:first-child, .title.desk .more .key:last-child:nth-child(even) { grid-column: 1 / -1; }
 }
+@media (max-width: 560px) and (orientation: portrait) {
+  .title:not(.desk) .menu { justify-items: stretch; } .title:not(.desk) .more { display: grid; grid-template-columns: 1fr 1fr; }
+  .title:not(.desk) .more .key:first-child, .title:not(.desk) .more .key:last-child:nth-child(even) { grid-column: 1 / -1; }
+}
 @media (max-height: 520px) and (orientation: landscape) { .title { width: 60vw; } .title .line { display: none; } .logo { --u: 52px; margin-bottom: 14px; } .menu .main > .cap { min-height: 50px; } }
 
 /* ---- a paper that lies over the floor */

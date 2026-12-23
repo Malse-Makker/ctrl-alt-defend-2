@@ -97,3 +97,15 @@ Iemand die geen Engels leest moet alles kunnen snappen. Zo doet het spel dat:
 
 Controleren: `npx tsx tools/follow.ts 7 390x844` speelt een vloer als iemand die alleen doet wat het handje toont, met een
 echte vinger of muis.
+Hetzelfde met voorlezen aan (`src/ui/voice.ts`): kaarten, notities en de zin bij het handje worden dan uitgesproken.
+
+## Wat er elke dag anders is
+
+- **De kat** (`leak()` in `src/sim/systems/foes.ts`): houdt de eerste tegen die bij je bureau komt en slaapt dan 90 seconden.
+  Bazen loopt ze voorbij. In de filmpjes op de kaarten slaapt ze altijd, anders klopt het kruis niet.
+- **Bekers**: ongeveer een op de zes collega's laat er een staan, tien seconden lang.
+- **Today's job** (`src/app/today.ts`): de datum schudt de verdiepingen, en jij krijgt de eerste die je al gehaald hebt. De regel
+  van die dag komt uit `src/sim/twists.ts`. Een nieuwe regel test je met `npx tsx tools/twists.ts`. Is hij op een vloer niet
+  leuk, zet die vloer dan in `not`.
+- **Stickers** (`src/app/stickers.ts`): een plaatje, een getal en hoe ver je bent. Wat je op een dag deed telt `remember()`
+  bij elkaar in `Profile.tally` en `Profile.done`.
