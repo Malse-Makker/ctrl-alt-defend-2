@@ -12,8 +12,7 @@ plint, en de zon loopt in één werkdag door de ramen.
 2. **Speelgoed van degelijk materiaal.** Afgeronde randen, halfglans, messing, noten, terrazzo.
    Elk model is code in Blender (`art/blender/`), met dezelfde bouwstenen.
 3. **Eén luide kleur per ding.** Ondergrond en behuizing zijn warm grijs en crème. Tomaat, mosterd en
-   petrol zijn voor wat ertoe doet. Upgradepaden hebben overal dezelfde kleur: pad 1 tomaat, pad 2
-   petrol, pad 3 mosterd.
+   petrol zijn voor wat ertoe doet.
 4. **De bediening is kantoorapparatuur.** Torens zijn toetsen op een toetsenbord, Focus is een
    naaldmeter, de tijd is een klapcijferklok, wie er komt staat op een strook telexpapier. Een
    gekozen toren opent een papieren blad.
@@ -24,11 +23,18 @@ plint, en de zon loopt in één werkdag door de ramen.
 |---|---|---|
 | ![Avond](02-avond.png) | ![Rechtop](03-telefoon.png) | ![Liggend](04-telefoon-liggend.png) |
 
-## Torens: elke upgrade is te zien
+## Torens: één voet, één ding
 
-Trap 1 en 2 zetten iets op een vaste plek. Trap 3 zet er iets nieuws bovenop en kleurt de randen. Trap
-4 kleurt de hele behuizing in de kleur van het pad. Er zijn 49 combinaties per toren en een test
-controleert dat ze allemaal verschillen.
+- Elke toren staat op dezelfde notenhouten plank. De rand zegt wat het is: petrol is DIGITAL, tomaat is PHYSICAL, mosterd
+  helpt anderen.
+- De messing streepjes voorop zijn het modelnummer, van 1 tot 5.
+- Model 5 krijgt een gouden rand en vier gouden hoeken, en is zelf een pronkstuk: een kluis die uit een prullenbak komt,
+  een spotlight, een telefooncentrale.
+- Het voorwerp staat rechtop, met de voorkant naar de camera, en past op zijn tegel. Een test controleert de maat en dat
+  alle acht modellen verschillen.
+- Wat een toren gooit of achterlaat is ook een model: nietjes, plakbriefjes, plassen, proppen, stempelafdrukken.
+
+De voet staat in `art/blender/desk.py`, de torens in `towers.py` en `towers2.py`.
 
 ![Torens](05-torens.png)
 
@@ -45,9 +51,9 @@ meubels ziet.
 |---|---|---|
 | bone, putty | `#ece4d2` `#d8cdb4` | behuizing, papier, toetsen |
 | ink, soot | `#1d2421` `#2b3330` | tekst, donkere apparatuur (groenzwart, nooit neutraal) |
-| tomato | `#d8402a` | de hoofdknop, gevaar, pad 1 |
-| petrol | `#0f5b5c` | looppad, tafelblad, pad 2 |
-| mustard | `#dc9626` | geld, aandacht, pad 3 |
+| tomato | `#d8402a` | de hoofdknop, gevaar, PHYSICAL |
+| petrol | `#0f5b5c` | looppad, tafelblad, DIGITAL, bestellen |
+| mustard | `#dc9626` | geld, aandacht, torens die helpen |
 | walnut, brass | `#7a4a2b` `#c8985a` | meubels en randen |
 
 Letters: National Park voor alles, Barlow Condensed voor cijfers op apparatuur.

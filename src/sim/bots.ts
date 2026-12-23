@@ -412,7 +412,9 @@ export const beginner: Bot = {
     const fighters = g.shop.filter((k) => TOWERS[k].role !== 'economy' && TOWERS[k].role !== 'copy');
     const turn = g.s.towers.length + g.s.totals.upgrades;
     if (g.s.towers.length < 7 && (turn % 3 !== 2 || g.s.towers.length < 2)) {
-      const k = fighters[(turn * 3 + (turn >> 1)) % fighters.length];
+      let k = fighters[(turn * 3 + (turn >> 1)) % fighters.length];
+      // Nobody waits minutes for one expensive thing on their first day.
+      if (TOWERS[k].special && g.price(k) > g.coffee()) k = 'stapler';
       const all = spotsFor(g, k).filter((c) => c.cover > 0);
       // A decent spot, not the best one.
       const s = all[Math.floor(all.length * 0.15) + (turn % 5)];

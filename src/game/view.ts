@@ -998,7 +998,7 @@ export class RoundView {
         pup.add(kindOf(from), { x, y: above, z: y, turn: 0.35, aim: l.aim - 0.35, kick: l.kick, spin: l.spin, open: role === 'recall' ? open : l.kick, chill: t.quiet ? 0.75 : 0.22, scale: 0.4 + 0.06 * l.kick });
       }
       // One for every month.
-      for (let i = 0; i < Math.min(4, t.stars); i++) pup.add('items/star', { x: t.x + 0.39 - i * 0.17, y: top + 0.19, z: t.y + 0.42, turn: 0.15 * Math.sin(this.time * 1.4 + i), spin: 0, scale: 0.62 });
+      for (let i = 0; i < Math.min(4, t.stars); i++) pup.add('items/star', { x: t.x + 0.36 - i * 0.24, y: top + 0.24 + 0.02 * Math.sin(this.time * 2 + i), z: t.y + 0.5, turn: 0.3 * Math.sin(this.time * 1.4 + i), spin: 0, scale: 1.15 });
       if (!t.quiet) this.work(t, l, role, top, dt);
       const head = top + this.high(t) + 0.3;
       if (t.quiet) {
@@ -1193,10 +1193,10 @@ export class RoundView {
     this.arcs = this.arcs.filter((a) => a.t > 0);
     g.s.craters.forEach((c, i) => {
       const by = g.tower(c.by);
-      const deep = by && (g.original(by) ?? by).lv >= 5 && i % 2 === 0;
+      const deep = by && (g.original(by) ?? by).lv >= 5 && i % 3 === 0;
       const full = g.tower(c.by) ? (g.stats(g.tower(c.by)!).litter?.time ?? 4) : 4;
       const k = Math.min(1, (full - c.life) * 6 + 0.2) * Math.min(1, c.life * 1.4);
-      pup.add(deep ? 'items/drift' : 'items/litter', { x: c.x, y: -0.12 * (1 - k), z: c.y, turn: own(Math.round(c.x * 97 + c.y * 31)) * 6, scale: c.r * (0.7 + 0.3 * k) });
+      pup.add(deep ? 'items/drift' : 'items/litter', { x: c.x, y: -0.12 * (1 - k), z: c.y, turn: own(Math.round(c.x * 97 + c.y * 31)) * 6, scale: c.r * (deep ? 0.72 : 0.95) * (0.7 + 0.3 * k) });
     });
     for (const c of g.s.clouds) {
       const a = Math.min(1, c.life / 1.5) * 0.42;

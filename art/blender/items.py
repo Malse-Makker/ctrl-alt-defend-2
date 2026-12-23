@@ -308,13 +308,15 @@ stamper('stamper_big', 'tomato', 'walnut', 0.95, 'NO')
 def denied():
     """What a stamp leaves behind. Flat on the floor, a tile across."""
     m = model('denied')
-    w, h = 0.94, 0.36
+    # White paint with red letters: it has to read on a red walkway and on a grey one.
+    w, h = 0.98, 0.4
     with m.at(0, 0, 0, r=(0, 12, 0)):
+        m.box(w + 0.06, 0.004, h + 0.06, at=(0, 0, 0), c='chalk', s='matte', b=0.001)
         for z in (-h / 2, h / 2):
-            m.box(w, 0.006, 0.035, at=(0, 0, z), c='tomato', s='matte', b=0.001)
+            m.box(w - 0.02, 0.006, 0.04, at=(0, 0.001, z), c='tomato', s='matte', b=0.001)
         for x in (-w / 2, w / 2):
-            m.box(0.035, 0.006, h + 0.035, at=(x, 0, 0), c='tomato', s='matte', b=0.001)
-        m.text('DENIED', 0.215, at=(0, 0.003, 0.078), c='tomato', r=(-90, 0, 0), depth=0.004)
+            m.box(0.04, 0.006, h + 0.02, at=(x, 0.001, 0), c='tomato', s='matte', b=0.001)
+        m.text('DENIED', 0.235, at=(0, 0.004, 0.085), c='tomato', r=(-90, 0, 0), depth=0.004)
     return m
 
 

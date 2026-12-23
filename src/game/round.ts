@@ -607,7 +607,8 @@ export class Round {
 
   private tell(list: Ev[]): void {
     const { app, g } = this;
-    for (const e of list) {
+    // The wave first, and then who earned a star.
+    for (const e of [...list.filter((x) => x.t !== 'star'), ...list.filter((x) => x.t === 'star')]) {
       switch (e.t) {
         case 'wave': {
           this.nextUp();
@@ -978,16 +979,15 @@ export class Round {
       tags.length ? h('p', { class: 'tags' }, tags.join(' · ')) : null,
       t.quiet ? h('p', { class: 'quiet' }, QUIET[t.quiet]) : null,
       t.stars ? h('p', { class: 'stars' }, `Employee of the Month${t.stars > 1 ? `, ${t.stars} times` : ''}: ${pct(t.stars * STAR_BONUS)} more damage.`) : null,
-      near.map((n) => h('p', { class: 'mode' }, `${modelName(TOWERS[n.from.k], n.from.lv, n.from.line)} next door: ${favour(n.near)}.`)),
-      st.near ? h('p', { class: 'mode' }, helps ? `Whoever stands next to it ${favour(st.near)}. ${helps === 1 ? 'One tower does.' : `${helps} towers do.`}` : `Put towers next to it: whoever stands there ${favour(st.near)}.`) : null,
-      modes ? h('p', { class: 'mode' }, trap ? (TRAP_TARGET_HELP[t.mode] ?? '') : TARGET_HELP[t.mode]) : null,
+      near.map((n) => [n, favour(n.near, role === 'economy' && !st.sells)] as const).filter(([, f]) => f).map(([n, f]) => h('p', { class: 'mode' }, `Thanks to the ${modelName(TOWERS[n.from.k], n.from.lv, n.from.line).replace(/^The /, '')} next to it, it ${f}.`)),
+      st.near ? h('p', { class: 'mode' }, `A tower next to it ${favour(st.near)}. ${helps ? (helps === 1 ? 'One stands there now.' : `${helps} stand there now.`) : 'Nothing stands there yet.'}`) : null,
       turns && !(role === 'fan' && st.around && !copied) ? h('button', { class: 'key', type: 'button', 'data-k': 'turn', onclick: () => this.send({ c: 'turn', id: t.id, dir: (t.dir + 1) % 4 }) }, h('span', { class: 'cap' }, turns)) : null,
       def.role === 'mortar' ? h('button', { class: 'key', type: 'button', 'data-k': 'aim', onclick: () => { this.aiming = t.id; this.notes.say('Tap where it should land.', innerWidth / 2, innerHeight / 2, false); } }, h('span', { class: 'cap' }, 'Choose where it lands')) : null,
     );
     const at = this.app.stage.project(t.x, 0.6, t.y);
     hud.showSheet({
       name: modelName(def, t.lv, t.line),
-      model: t.lv > 1 ? `${def.name}, model ${t.lv} of ${TOP}` : `Model 1 of ${TOP}`,
+      model: `${t.lv > 1 ? `${def.name}, model` : 'Model'} ${t.lv} of ${TOP}${def.damageClass ? `, ${def.damageClass.toUpperCase()}` : ''}`,
       quote: t.line ? def.lines[t.line - 1].quote : def.flavour,
       image: this.app.towerPic(t.k, modelKey(t.lv, t.line)) ?? '',
       facts: facts(def, st, t, copied),
@@ -995,7 +995,7 @@ export class Round {
       end: t.lv >= TOP ? 'The last page of the catalogue. There is no better one.' : undefined,
       coffee,
       sell: g.sellValue(t),
-      target: modes && mine ? { label: (trap ? TRAP_TARGET_LABELS[t.mode] : null) ?? TARGET_LABELS[t.mode], prev: () => this.aimMode(-1), next: () => this.aimMode(1) } : null,
+      target: modes && mine ? { label: (trap ? TRAP_TARGET_LABELS[t.mode] : null) ?? TARGET_LABELS[t.mode], help: (trap ? TRAP_TARGET_HELP[t.mode] : null) ?? TARGET_HELP[t.mode], prev: () => this.aimMode(-1), next: () => this.aimMode(1) } : null,
       buy: (l) => this.buy(l),
       sellIt: () => this.sell(),
       close: () => this.select(null),

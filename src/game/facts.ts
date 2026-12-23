@@ -29,7 +29,7 @@ export function facts(own: TowerDef, s: Stats, t: Tower, from: Tower | null = nu
       if (s.everyone) out.push(['Targets', 'Everyone in range']);
       else if (s.targets > 1) out.push(['At a time', String(s.targets)]);
       if (s.pierce) out.push(['Goes through', String(s.pierce)]);
-      if (s.hops && !s.everyone) out.push(['Passed on', `${s.hops} times`]);
+      if (s.hops && !s.everyone) out.push(['Passed on', s.hops === 1 ? 'once' : `${s.hops}x`]);
       holds();
       if (s.mark) out.push(['They take', `${pc(s.mark.more)} more`]);
       break;
@@ -92,25 +92,24 @@ export function facts(own: TowerDef, s: Stats, t: Tower, from: Tower | null = nu
 /** What this tower can do that others cannot, as short tags on the sheet. */
 export function traits(def: TowerDef, s: Stats): string[] {
   const out: string[] = [];
-  if (def.damageClass) out.push(def.damageClass === 'digital' ? 'DIGITAL' : 'PHYSICAL');
   if (s.breaks) out.push('Breaks boxes');
   else if (s.past) out.push('Goes past a box');
-  if (s.sees || s.reveals) out.push('Sees who is hiding');
+  if (def.role !== 'economy' && (s.sees || s.reveals)) out.push('Sees who is hiding');
   if (s.held > 1 && def.role === 'shoot') out.push(`${n1(s.held)}x damage while they stand still`);
   if (s.boss > 1) out.push(`${n1(s.boss)}x against bosses`);
   return out;
 }
 
-/** What a neighbour does for you, in half a sentence. */
-export function favour(n: Near): string {
+/** What a neighbour does for you, in half a sentence. `idle` is for whoever reaches nobody: only speed helps a coffee machine. */
+export function favour(n: Near, idle = false): string {
   const out: string[] = [];
-  if (n.damage) out.push(`hits ${Math.round((n.damage - 1) * 100)}% harder`);
-  if (n.speed) out.push(`works ${Math.round((1 / n.speed - 1) * 100)}% faster`);
-  if (n.range) out.push(`reaches ${Math.round((n.range - 1) * 100)}% further`);
-  if (n.sees) out.push('sees who is hiding');
+  if (n.damage && !idle) out.push(`hits ${Math.round((n.damage - 1) * 100)}% harder`);
+  if (n.speed) out.push(`works ${Math.round((1 - n.speed) * 100)}% faster`);
+  if (n.range && !idle) out.push(`reaches ${Math.round((n.range - 1) * 100)}% further`);
+  if (n.sees && !idle) out.push('sees who is hiding');
   if (n.calm) out.push('cannot be switched off');
-  if (n.discount) out.push(`better models cost ${Math.round(n.discount * 100)}% less`);
-  return out.join(', ');
+  if (n.discount) out.push(`gets better models ${Math.round(n.discount * 100)}% cheaper`);
+  return out.length > 1 ? `${out.slice(0, -1).join(', ')} and ${out[out.length - 1]}` : (out[0] ?? '');
 }
 
 export const QUIET: Record<string, string> = {

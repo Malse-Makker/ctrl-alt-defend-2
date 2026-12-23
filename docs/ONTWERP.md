@@ -3,55 +3,75 @@
 Eén regel voor alles: **een voorwerp doet wat het in een echt kantoor ook doet, alleen veel te goed.** Kun je niet in één
 zin uitleggen waarom een toren iemand tegenhoudt, dan klopt de toren niet.
 
+Een toren is iets van je bureau waarmee je je aandacht bij je werk houdt: het zegt "nu even niet", het stuurt iemand
+terug, of het geeft iemand anders iets te doen.
+
 Zo toetsen we elk ding:
 
 1. De naam is de gewone naam van het voorwerp. De grap staat in de quote.
-2. Een pad is een onderdeel van dat voorwerp. Een upgrade is iets wat je aan de toren ziet zitten.
-3. Tier 1 en 2 maken het onderdeel beter, tier 3 laat de toren iets nieuws doen, tier 4 overdrijft dat.
+2. Een beter model is hetzelfde voorwerp, alleen groter of gekker. Je ziet het verschil van een afstand.
+3. Elke lijn heeft één idee. Kun je de lijn niet in twee woorden noemen, dan is het geen lijn.
 4. Een collega heeft één gewoonte, en die zie je aan wat diegene draagt.
 5. Wat helpt, volgt uit die gewoonte. Je kunt het raden zonder het handboek.
 
+## De catalogus
+
+Upgraden is bestellen uit de catalogus van de kantoorhandel.
+
+- Elke toren heeft vijf modellen. Model 2 is overal hetzelfde ding in het beter. Bij model 3 kies je één van twee lijnen,
+  en die lijn loopt door tot model 5. Dat zijn acht modellen per toren, 128 in totaal.
+- **Van model 5 is er één.** Je mag van elke lijn één laatste model hebben. Een tweede kopen kan pas als je de eerste
+  verkoopt.
+- **Goede buren.** Vier torens helpen wat er direct naast staat (de acht tegels eromheen): Coffee Machine (sneller),
+  Headphones (kan niet uitgezet worden), Desk Lamp (ziet wie zich verstopt en reikt verder) en de drukkerijlijn van de
+  Copier (harder, sneller en goedkoper bestellen). Van elke soort hulp telt de beste.
+- **Employee of the Month.** Aan het begin van golf 6, 11, 16 enzovoort krijgt de toren die sinds de vorige keer het meeste
+  deed een ster: 10% meer schade, voor de rest van de dag. Sterren tellen op.
+
+De regels staan in `src/sim/data/towers.ts`. Een test vergelijkt elk getal in een tekst met wat het model echt doet.
+
 ## De regels die ze delen
 
-- **DIGITAL** heeft een lijn of een chip: computer, luidspreker, nummertjes, telefoon. De rest is **PHYSICAL**.
-- **Doos**: wie een doos draagt, heeft zijn handen vol. Nietjes en los papier ketsen af. Een mail lezen, de telefoon
-  opnemen, een nummertje trekken of een beker aanpakken lukt niet. Een geur, een punaise, plakband, licht en taart trekken
-  zich niets van de doos aan. Iets zwaars slaat hem kapot: archiefkast, katapult, bureaustoel, zware nietmachine, ordners.
+- **DIGITAL** heeft een lijn of een chip: Computer, Headphones, Telephone. De rest is **PHYSICAL**, behalve wat geen schade
+  doet.
+- **Doos**: wie een doos draagt, heeft zijn handen vol. Nietjes en los papier ketsen af. Een mail lezen of de telefoon
+  opnemen lukt niet. Geluid, licht, een natte vloer en een plakbriefje trekken zich niets van de doos aan. Iets zwaars
+  slaat hem kapot: stempel, zware nietmachine, telefoonboeken, bureaustoel. De papierversnipperaar eet hem op.
 - **Verstopt**: iemand die zich achter een plant verschuilt. Wat moet mikken, ziet een plant.
 
 ## Torens
 
-| Toren | Wat hij doet, en waarom | Paden (onderdelen) |
-|---|---|---|
-| Coffee Machine | Zet Coffee | Bonen, koffiepotje (sparen), decaf voor voorbijgangers |
-| Stapler | Schiet nietjes, één persoon tegelijk | Nietjes, veer, arm |
-| Computer | Mailt iemand, die stuurt het door | Bijlagen, mailinglijst, netwerk |
-| Loudspeaker | Roept iets om, iedereen blijft staan om te luisteren | Bericht, volume, jingle |
-| Filing Cabinet | De la knalt open tegen wie ervoor loopt | Inhoud, rails, veer |
-| Take a Number | Mensen trekken een nummertje en wachten | Formulieren, wachtkamer, loketten |
-| Microwave | Iemand warmt vis op, de lucht doet de rest | Vis, luchtje, wat er niet in mag |
-| Thumbtacks | Hoopjes punaises op het looppad | Punten, voorraad, schoenen |
-| Telephone | Belt iemand, waar die ook loopt | Lijn, kiesschijf, in de wacht |
-| Desk Fan | Tegenwind | Motor, los papier, rooster |
-| Ruler Catapult | Schiet een mok over de muren naar een plek die jij kiest | Lading, liniaal, stuiteren |
-| Desk Lamp | Schijnt op één persoon, steeds heter | Lamp, armen, verhoor |
-| Tape Dispenser | Een strook plakband over het looppad | Soort tape, rol, lijm |
-| Copier | Kopieert de toren ernaast | Toner, papier, handleidingen |
-| Office Chair (special) | Rolt een rechte baan door iedereen heen | Zitting, wielen, frame |
-| Birthday Cake (special) | Niemand loopt langs taart | Kaarsjes, lagen, recept |
+| Toren | Wat hij doet, en waarom | Lijn links (3, 4, 5) | Lijn rechts (3, 4, 5) |
+|---|---|---|---|
+| Coffee Machine | Zet Coffee | Espresso bar: Espresso Machine, Barista Bar, The Roastery | Vending: Vending Machine, Snack Machine, The Canteen Wall |
+| Stapler | Schiet nietjes, één persoon tegelijk | Electric: Electric Stapler, Double Header, The Bindery | Heavy duty: Heavy-Duty Stapler, Block Stapler, The Annual Report |
+| Computer | Mailt dat je er niet bent; mensen sturen het door | Reply all: Mailing List, Tape Drive, The Mainframe | Long mails: Read Receipt, Dot Printer, Terms and Conditions |
+| Headphones | Iedereen weet wat een koptelefoon betekent | Louder: Hi-Fi Amplifier, Record Player, The Wall of Sound | Quieter: Noise Cancelling, Listening Booth, The Pod |
+| Rubber Stamp | Stempelt DENIED op wie ernaast loopt | Denied: Brass Stamp, Final Notice, The Big No | In triplicate: Self-Inking Stamp, Date Stamp, The Registry |
+| Sticky Notes | Plakt een briefje op iemand; wie er een draagt is een makkelijker doel | To do: Urgent, Kick Me, The Planning Wall | Super sticky: Super Sticky, Both Shoes, Head to Toe |
+| Wet Floor Sign | Dweilt een stuk looppad, mensen glijden uit | Slippery: Green Soap, Floor Polisher, Freshly Waxed | Loose wires: Extension Cord, Socket Tower, Short Circuit |
+| Paper Bin | Gooit proppen naar een plek die jij kiest | Bigger things: Phone Books, Typewriters, The Office Safe | More paper: Three at Once, Overflow, Paper Avalanche |
+| Paper Shredder | Trekt papieren uit handen en eet ze op | Confetti: Cross-Cut, Party Shredder, Ticker Tape | Industrial: Wide Slot, Archive Shredder, The Disposal Unit |
+| Telephone | Belt iemand, waar die ook loopt | Please hold: On Hold, Hold Music, The Switchboard | Direct line: Direct Line, Long Distance, The Red Phone |
+| Desk Fan | Tegenwind | Storm: Floor Fan, Wind Machine, The Hurricane | Paper storm: Loose Papers, Quarterly Figures, The Archive, Airborne |
+| Desk Lamp | Schijnt in iemands gezicht, steeds heter | Third degree: Interrogation Lamp, Studio Lamp, The Spotlight | More light: Twin Lamp, Four Arms, The Ceiling |
+| Calendar | Geeft iemand een andere datum: terug naar de deur | Another time: Next Week, Next Quarter, Next Year | Meetings: Stand-Up, Weekly Meeting, The All-Hands |
+| Copier | Kopieert de toren ernaast | Enlarge: Colour Copies, Enlarger, Better Than the Original | Print shop: User Manuals, Print Shop, The Engineer Stays |
+| Office Chair (special) | Rolt een rechte baan door iedereen heen | Executive: Executive Chair, Leather Recliner, The Chairman | Chair race: Swivel Chair, Racing Stripes, The Grand Prix |
+| Water Cooler (special) | Mensen blijven kletsen tot de fles leeg is | Gossip: Office Gossip, Did You Hear, The Scandal | Free drinks: Two Taps, Lemonade, The Punch Bowl |
 
 ## Collega's
 
 | Collega | Gewoonte | Wat je ziet | Wat helpt |
 |---|---|---|---|
 | Intern | Zwak, komt nooit alleen | Rugzak, badge | Alles |
-| New Hire | Drie stagiairs waard | Ballon van het team, naamsticker, prijskaartje aan de mouw | Een betere toren |
+| New Hire | Drie stagiairs waard | Ballon van het team, naamsticker, prijskaartje aan de mouw | Een beter model |
 | Courier | Razendsnel, op wieltjes | Rolschaatsen, helm | Wind en duwen: gaat twee keer zo ver |
 | Long Coat | Twee stagiairs in één jas | Te lange jas, twee hoofden | Iets erachter voor de twee |
 | Archivist | Loopt achter een doos | Archiefdoos | Zware of niet-vliegende torens |
 | Safety Officer | Helm en hesje: PHYSICAL doet een derde | Helm, hesje, klembord | DIGITAL |
 | Old Hand | Heeft geen mail en geen mobiel: DIGITAL doet een kwart | Vest, krant, pijp | PHYSICAL |
-| Ficus | Verstopt zich achter een plant | Grote plant met benen | Geur, tape, punaises, ventilator |
+| Ficus | Verstopt zich achter een plant | Grote plant met benen | Koptelefoon, stempel, natte vloer, ventilator |
 | IT Guy | Zet elke DIGITAL toren in de buurt uit en aan | Rol kabel, losse stekker, toetsenbord onder de arm | PHYSICAL |
 | Speakerphone | Zo luid dat alles op hem mikt | Telefoon voor de mond | Torens die een groep raken |
 | Home Baker | Koekjes: iedereen eromheen knapt op | Bakplaat met koekjes, schort, kerstmuts | Eerst weg |

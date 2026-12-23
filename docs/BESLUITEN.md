@@ -4,7 +4,14 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
-| 2026-12-23 | De bot `beginner` mag vloer 7, 8 en 13 voorlopig nog verliezen | De twee sterkere bots halen ze 3 van de 3 keer. De bots spelen zonder perks; op 7 houdt hij zelfs 100 Coffee over. Vlakker maken kan nog, maar kan ze voor de rest te makkelijk maken; dat is nog niet gemeten |
+| 2026-12-23 | Alle torens nog een keer helemaal opnieuw, nu vanaf een leeg vel: 16 kantoorspullen in één stijl, elk op dezelfde plank. Nieuw: Headphones, Rubber Stamp, Sticky Notes, Wet Floor Sign, Paper Bin, Paper Shredder, Calendar, Water Cooler. Weg: Loudspeaker, Filing Cabinet, Take a Number, Microwave, Thumbtacks, Ruler Catapult, Tape Dispenser, Birthday Cake | mick: "vergeet alles en begin opnieuw", in dezelfde stijl en bij het thema: dingen die je focus houden en collega's afwimpelen |
+| 2026-12-23 | Geen 3 paden van 4 tiers meer, maar een catalogus: vijf modellen, bij model 3 kies je één van twee lijnen | mick: "verzin zelf iets goeds". Eén echte keuze per toren in plaats van twaalf knoppen, en elk model is een ander ding dat je ziet staan |
+| 2026-12-23 | Van elk laatste model mag je er één hebben | Zo bouw je geen rij van hetzelfde, en is een laatste model iets bijzonders |
+| 2026-12-23 | Goede buren: Coffee Machine, Headphones, Desk Lamp en Copier helpen de torens die ernaast staan | Waar je iets neerzet is nu net zo belangrijk als wat je koopt |
+| 2026-12-23 | Employee of the Month: elke vijf golven krijgt de toren die het meeste deed een ster en 10% meer schade | Past bij kantoor, en je krijgt een favoriete toren |
+| 2026-12-23 | Vloer 9 tot en met 15 hebben zwaardere golven, vloer 7 begint milder | Met de nieuwe torens haalden de bots de late vloeren zonder iets te verliezen, en een beginner liep vast op 7 |
+| 2026-12-23 | Een bewaarde ronde van een oudere versie gaat niet verder. Sterren, Recognition en perks blijven | De oude torens bestaan niet meer |
+| 2026-12-23 | (vervallen, zie hierboven) De bot `beginner` mag vloer 7, 8 en 13 voorlopig nog verliezen | De twee sterkere bots halen ze 3 van de 3 keer. De bots spelen zonder perks; op 7 houdt hij zelfs 100 Coffee over. Vlakker maken kan nog, maar kan ze voor de rest te makkelijk maken; dat is nog niet gemeten |
 | 2026-12-23 | Het titelscherm is een bureau met drie reuzentoetsen: Ctrl, Alt en Defend. Collega's lopen ertussendoor en de torens zijn echt aan het werk | Je ziet in één blik de naam, de grap en het spel. Op een staande telefoon blijft de receptie, want daar zouden de toetsen op hun kant liggen |
 | 2026-12-23 | De laatste zes vloeren zijn opnieuw getekend: 9, 10, 11, 12, 14 en 15. Zie `docs/LEVELPLAN.md` | mick: "je mag echt ook die dingen reworken". Elke vloer heeft nu een eigen vorm en één ding dat beweegt |
 | 2026-12-23 | Town Hall, Boardroom II en Boardroom III heten nu The Paternoster, The Mail Room en The Top Floor | Drie keer dezelfde vergaderzaal was niets nieuws |

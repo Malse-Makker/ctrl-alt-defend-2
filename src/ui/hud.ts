@@ -77,7 +77,7 @@ export interface TowerSheet {
   end?: string;
   coffee: number;
   sell: number;
-  target: { label: string; prev(): void; next(): void } | null;
+  target: { label: string; help: string; prev(): void; next(): void } | null;
   buy(line: Line): void;
   sellIt(): void;
   close(): void;
@@ -373,6 +373,7 @@ export class Hud {
         s.target
           ? h('div', { class: 'dial' }, h('button', { type: 'button', 'data-k': 'prev', 'aria-label': 'Previous target', html: ICON.back, onclick: () => s.target!.prev() }), h('span', {}, s.target.label), h('button', { type: 'button', 'data-k': 'next', 'aria-label': 'Next target', html: ICON.next, onclick: () => s.target!.next() }))
           : h('span'),
+        s.target ? h('p', { class: 'aims' }, s.target.help) : null,
         h('button', { class: 'key sell', type: 'button', 'data-k': 'sell', onclick: () => s.sellIt() }, h('span', { class: 'cap' }, 'Sell for', h('span', { class: 'num' }, s.sell))),
       ),
     );

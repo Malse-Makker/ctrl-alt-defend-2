@@ -2,6 +2,20 @@
 
 What changed for players, newest first.
 
+## [0.24.0] - 2026-12-23
+
+All sixteen towers are new, made again from an empty sheet. They are office supplies that keep people away from your desk, all in one style.
+
+- New on your keyboard: Headphones, Rubber Stamp, Sticky Notes, Wet Floor Sign, Paper Bin, Paper Shredder, Calendar and Water Cooler. The Telephone is a real telephone now.
+- Gone: Loudspeaker, Filing Cabinet, Take a Number, Microwave, Thumbtacks, Ruler Catapult, Tape Dispenser and Birthday Cake.
+- Upgrades come out of a catalogue. Every tower has five models. At model 3 you choose one of two lines, and that line runs up to model 5. The Paper Bin ends as an office safe or as an avalanche of paper.
+- You can have one of every last model.
+- Good neighbours: a Coffee Machine, Headphones, a Desk Lamp and a print shop help the towers right next to them. Pick up a tower to see who would help whom.
+- Employee of the Month: every five waves the tower that did the most gets a star and 10% more damage.
+- The handbook shows every model, with a picture and what it does.
+- Floors 9 to 15 are busier. The Car Park starts gentler.
+- A day you saved in an older version cannot be continued. Your stars, Recognition and perks are still there.
+
 ## [0.23.1] - 2026-12-23
 
 - The Top Floor: people waiting for the lift no longer stand outside the building.

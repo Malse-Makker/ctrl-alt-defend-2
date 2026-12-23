@@ -325,8 +325,8 @@ describe('towers', () => {
     build(g, 'shredder', 8, 3);
     const f = put(g, 'archivist', 8.5, 500);
     f.stunT = 99;
-    wait(g, 1);
-    expect(30 - f.shield).toBeCloseTo(27, 0);
+    wait(g, 0.5);
+    expect(30 - f.shield).toBeCloseTo((TOWERS.shredder.base.dot! * 3) / 2, 0);
     const h = game();
     build(h, 'shredder', 8, 3, 'a3');
     put(h, 'newhire', 8.6).stunT = 99;
@@ -343,11 +343,11 @@ describe('towers', () => {
     const f = [6, 5.5].map((x) => put(g, 'newhire', x, 500));
     wait(g, 3);
     expect(f.map((o) => o.wait)).toEqual([id, id]);
-    wait(g, 20);
+    for (let i = 0; i < 60 && g.tower(id)!.pot > 0; i++) wait(g, 1);
     expect(g.tower(id)!.pot).toBe(0);
     expect(f.every((o) => o.wait === 0)).toBe(true);
-    wait(g, 3);
-    expect(g.tower(id)!.pot).toBe(55);
+    wait(g, TOWERS.cooler.base.fill! + 0.2);
+    expect(g.tower(id)!.pot).toBe(TOWERS.cooler.base.water);
   });
 
   it('a calendar sends people back to the door, twice at most, and a boss a few tiles', () => {
@@ -368,7 +368,7 @@ describe('towers', () => {
     const boss = put(g, 'headofcomms', 8);
     const d = boss.d;
     wait(g, 0.1);
-    expect(d - boss.back).toBeCloseTo(3, 0);
+    expect(d - boss.back).toBeCloseTo(TOWERS.calendar.base.back!, 0);
   });
 
   it('a mail is passed on, and the Mainframe replies to everyone at once', () => {
