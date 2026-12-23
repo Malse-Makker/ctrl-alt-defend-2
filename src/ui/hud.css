@@ -76,6 +76,9 @@
 .cad .bar i { display: block; height: 100%; background: var(--mustard); transform-origin: 0 50%; }
 .cad.ready .bar i { background: #7ed08f; }
 .cad:not(.ready) .key > .cap { opacity: .72; }
+.cad .does { position: absolute; right: -6px; top: -8px; line-height: 0; pointer-events: none; } .cad:not(.ready) .does { opacity: .6; }
+.go small { display: inline-flex; align-items: center; gap: 3px; } .go .cup svg { width: 15px; height: 15px; display: block; }
+.go .ic { line-height: 0; } .go .ic svg { width: 21px; height: 21px; }
 .go { width: 118px; }
 .go > .cap { flex-direction: column; gap: 0; font-size: 18px; line-height: 1.15; font-weight: 750; }
 .go small { font-size: 13px; font-weight: 550; opacity: .9; }

@@ -79,5 +79,21 @@ De regels staan in `src/sim/data/towers.ts`. Een test vergelijkt elk getal in ee
 | Sleepyhead | Slentert, tot je hem wakker maakt. Dan rent hij | Slaapmasker, wekker, sloffen | Eén harde klap |
 
 Bazen houden één taak die bij hun baan hoort: de omroeper roept mensen op, de monteur zet je koffieapparaat stil, de
-presentator verstopt zich achter elke nieuwe slide, de facilitair manager laat twee van je torens van plek wisselen, de schoonmaker haalt alles van de vloer, de micromanager kijkt mee over
+presentator verstopt zich achter elke nieuwe slide, de piccolo van de lift belt en iedereen om hem heen springt vier tegels vooruit, de
+postmeester gooit een pakket op je beste toren (tik erop en hij doet het weer), de systeembeheerder kopieert de sterkste
+collega naast zich, de facilitair manager laat twee van je torens van plek wisselen, de schoonmaker haalt alles van de vloer, de micromanager kijkt mee over
 de schouder van je torens, HR onderzoekt de toren waar je het meeste aan uitgaf, en de projectleider jaagt iedereen op.
+
+## Zonder lezen
+
+Iemand die geen Engels leest moet alles kunnen snappen. Zo doet het spel dat:
+
+- **Kaart van een collega**: twee filmpjes, een met een kruis en een met een vinkje. Eronder de torens die helpen.
+- **Kaart van een toren**: een filmpje van de toren aan het werk, wat hij kan, en tegen wie hij wel en niet helpt.
+- **Tekens**: `src/ui/signs.ts`. Een nieuwe gewoonte krijgt een teken, een zin in `SAY`, een antwoord in `src/sim/fit.ts`
+  en twee filmpjes in `src/game/acts.ts`. `npm run check` klaagt als er een ontbreekt.
+- **Het handje**: `src/game/guide.ts` wijst, `src/sim/advice.ts` bedenkt wat de beste volgende stap is.
+- **Een beter model**: balkjes voor en na, en een groene pijl boven torens die je kunt betalen.
+
+Controleren: `npx tsx tools/follow.ts 7 390x844` speelt een vloer als iemand die alleen doet wat het handje toont, met een
+echte vinger of muis.

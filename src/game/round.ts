@@ -711,15 +711,15 @@ export class Round {
           this.notes.boss(null);
           break;
         case 'warn':
-          if (e.kind === 'projector') this.notes.announce('The projector flickers', 'Finish what you are building.', { sec: 2.4 });
-          if (e.kind === 'blinds') this.notes.announce('The blinds rattle', 'In a moment nobody sees through the glass.', { sec: 2 });
+          if (e.kind === 'projector') this.notes.announce('The projector flickers', 'Soon you cannot build.', { sec: 2.4, sign: ['nobuild', 'warn'] });
+          if (e.kind === 'blinds') this.notes.announce('The blinds rattle', 'Soon nobody can see through the glass.', { sec: 2, sign: ['hidden', 'warn'] });
           app.sound.play('warn');
           break;
         case 'hazard':
           this.hazard(e.kind, e.on);
           break;
         case 'moved':
-          this.notes.announce('Facilities moved the walls', 'Follow the arrows: everybody takes the other way round.', { sec: 3.2 });
+          this.notes.announce('The walls moved', 'Everybody walks another way now. Follow the arrows.', { sec: 3.2, sign: ['swap', 'warn'] });
           break;
         case 'solved':
           if (e.player === this.me) this.endChore();
@@ -756,7 +756,7 @@ export class Round {
     const { app } = this;
     if (!on) return this.endChore();
     const say = HAZARD_LINE[kind];
-    if (say) this.notes.announce(say[0], say[1], { sec: 3 });
+    if (say) this.notes.announce(say[0], say[1], { sec: 3, sign: [say[2], say[3]] });
     app.sound.play(kind === 'phone' ? 'phone' : kind === 'firealarm' ? 'alarm' : kind === 'lunch' ? 'lift' : 'warn');
     if (kind === 'firealarm') app.stage.addShake(0.3);
     this.openChore();

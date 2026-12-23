@@ -8,13 +8,15 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
   (`docs/VOOR-MICK.md`). `cad2.makkers.net` werkt zodra mick daar stap 1 heeft gedaan.
 - **Klaar**: 15 levels met mini-games en bazen, titel, lift, resultaat, handboek, bewaren, geluid, teams, perks, promotie,
   Endless, Boss Rush, Ctrl+Alt+Del.
+- **Klaar sinds 0.25**: te spelen zonder te lezen. Filmpjes op de kaarten, tekens boven hoofden en op toetsen, een wijzend
+  handje, Easy of Normal, en eigen bazen voor vloer 9, 10 en 13. Hoe het werkt: `docs/ONTWERP.md`, onder "Zonder lezen".
 - **Klaar sinds 0.24**: alle 16 torens vanaf nul opnieuw, met een catalogus in plaats van upgradepaden (vijf modellen, twee
   lijnen), goede buren en Employee of the Month. Het ontwerp en de denkregels staan in `docs/ONTWERP.md`: lees dat voordat
-  je een toren of collega aanpast. De 25 collega's zijn van 0.22.
+  je een toren of collega aanpast.
 - **Klaar sinds 0.23**: alle vloeren hebben een eigen vorm en één ding dat beweegt (`docs/LEVELPLAN.md`), en het titelscherm
   is een bureau met drie reuzentoetsen. Dat bureau is gewoon een level met nummer 0 (`levels/title.ts`, `open: true`).
-- **Balans** (1 of 2 rondes per bot, alle vloeren, met Ctrl+Alt+Del): `greedy` en `solid` halen alles. `beginner` haalt
-  alles behalve 11 en 15, daar verliest hij in de laatste golf. `spam` komt niet voorbij vloer 3. Zwaardere golven maken het niet
+- **Balans** (1 of 2 rondes per bot, alle vloeren, met Ctrl+Alt+Del): `greedy`, `solid` en `follower` (doet alleen wat het handje
+  toont) halen alles. `beginner` haalt 4, 11 en 15 net aan. Op een makkelijke dag (`EASY=1`) haalt iedereen alles. `spam` komt niet voorbij vloer 3. Zwaardere golven maken het niet
   vanzelf moeilijker, want meer collega's is ook meer Coffee: draai ook aan `pay` (`PAY=0.7 npx tsx tools/waves.ts 9 tune`).
   Wat een toren per Coffee waard is: `npx tsx tools/worth.ts`.
 - **Snelheid** (deze pc, 0.24, 32 torens met alle modellen door elkaar en 36 collega's): 48 beelden per seconde op 1440x810,
@@ -31,9 +33,9 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
 
 ## Volgende stappen
 
-1. Eigen bazen voor vloer 9, 10 en 13: daar komen nu bazen van eerdere vloeren terug.
-2. Polish: meten op een echte telefoon, geluid van de lift, de deuren en de nieuwe torens naluisteren, minder driehoeken per
-   toren.
+1. Laten spelen door iemand die geen Engels leest, en kijken waar het hapert.
+2. Meten op een echte telefoon, geluiden naluisteren, minder driehoeken per toren.
+3. Easy als keuze van de host in een team.
 
 ## Hoe werk je hier
 
@@ -41,6 +43,8 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
 - Spelen per script met beelden: `npx tsx tools/drive.ts 1440x810 uitmap "/?floor=1" "eval skip(200); wait 900; shot a"`.
   In dev staan `app`, `flow` en `skip(seconden, bot)` op `window`. `FREE=1` zet vsync uit: goed voor fps meten, slecht voor
   tijd (beelden komen dan in stoten).
+- Kan iemand die niet leest dit spelen: `npx tsx tools/follow.ts 7 390x844` (vloer, scherm). Hij doet alleen wat het handje
+  toont.
 - Teams testen: `npm run mp` naast `npm run dev`, dan `npx tsx tools/team.ts uitmap` (twee browsers spelen samen een dag).
 - Modellen van dichtbij: `/tools/sheet.html?m=towers/coffee/a5,people/courier`.
 - Modellen staan ingepakt op schijf (`squeeze` in `art/blender/pack.py`, `unsqueeze` in `src/render/pack.ts`).

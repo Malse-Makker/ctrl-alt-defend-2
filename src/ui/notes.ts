@@ -1,5 +1,6 @@
 // Paper that turns up while you work: refusals, announcements, cards of new people, the name on the door of a boss.
 import './notes.css';
+import { sign, type SignName } from './signs';
 import { cls, h, text } from './dom';
 
 export class Notes {
@@ -13,7 +14,7 @@ export class Notes {
   private readonly live: HTMLElement;
   private slipT = 0;
   private memoT = 0;
-  private queue: { title: string; line: string; img?: string; sec: number; boss: boolean }[] = [];
+  private queue: { title: string; line: string; img?: string; sign?: [SignName, 'warn' | 'power' | 'good']; sec: number; boss: boolean }[] = [];
   private card: { el: HTMLElement; t: number } | null = null;
   private readonly waiting: { make: (close: () => void) => HTMLElement; sec: number }[] = [];
 
@@ -50,8 +51,8 @@ export class Notes {
   }
 
   /** One line for everybody: a wave, a hazard, a boss. */
-  announce(title: string, line = '', o: { img?: string; sec?: number; boss?: boolean } = {}): void {
-    this.queue.push({ title, line, img: o.img, sec: o.sec ?? 2.2, boss: o.boss ?? false });
+  announce(title: string, line = '', o: { img?: string; sign?: [SignName, 'warn' | 'power' | 'good']; sec?: number; boss?: boolean } = {}): void {
+    this.queue.push({ title, line, img: o.img, sign: o.sign, sec: o.sec ?? 2.2, boss: o.boss ?? false });
     if (this.queue.length > 3) this.queue.shift();
     if (this.memoT <= 0) this.nextMemo();
     text(this.live, `${title}. ${line}`);
@@ -63,7 +64,7 @@ export class Notes {
       cls(this.memo, 'off', true);
       return;
     }
-    this.memo.replaceChildren(...[m.img ? h('img', { src: m.img, alt: '' }) : null, h('div', {}, h('b', {}, m.title), m.line ? h('span', {}, m.line) : null)].filter((e) => e !== null));
+    this.memo.replaceChildren(...[m.img ? h('img', { src: m.img, alt: '' }) : m.sign ? h('span', { class: 'sgn', html: sign(m.sign[0], m.sign[1], 46) }) : null, h('div', {}, h('b', {}, m.title), m.line ? h('span', {}, m.line) : null)].filter((e) => e !== null));
     cls(this.memo, 'boss', m.boss);
     this.memo.classList.remove('off');
     this.memo.classList.remove('in');

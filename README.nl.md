@@ -6,6 +6,9 @@ Een tower defense voor de browser over je werk afkrijgen. Collega's lopen door h
 je bureau. Jij zet kantoorspullen langs het looppad om ze weg te houden. Elke verdieping is één
 werkdag: je begint in de ochtendzon en eindigt met een baas als de lampen aan zijn.
 
+Je kunt het spelen zonder te lezen. Filmpjes laten zien wat iemand doet en wat helpt, en een handje
+wijst de volgende stap aan.
+
 Dit is een nieuwe versie, van de grond af, van
 [CTRL-ALT-DEFEND](https://github.com/Malse-Makker/ctrl-alt-defend-game). De regels komen daarvandaan.
 De engine, de modellen, het licht en de bediening zijn nieuw.

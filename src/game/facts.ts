@@ -123,21 +123,21 @@ export function favour(n: Near, idle = false): string {
 }
 
 export const QUIET: Record<string, string> = {
-  off: 'The IT Guy turned it off. It comes back on when he has left.',
-  cry: 'Nobody can work through that crying.',
+  off: 'The IT Guy turned it off. Send him away.',
+  cry: 'The Baby cries. Nobody can work.',
   net: 'No internet.',
   phone: 'On the phone.',
-  audit: 'Being audited.',
+  audit: 'The HR Manager stopped it. Use your other towers.',
   parcel: 'There is a parcel on it. Tap the tower to open it.',
 };
 
-/** What a floor throws at you, in one line each. */
-export const HAZARD_LINE: Partial<Record<HazardDef['kind'], [string, string]>> = {
-  lunch: ['Lunch!', 'A hungry crowd, and everybody walks faster.'],
-  nointernet: ['No internet', 'DIGITAL towers stop until the cable is back in.'],
-  smoke: ['Someone started an engine', 'Towers in the fumes reach less far.'],
-  firealarm: ['Fire alarm', 'Everybody stands still. Then everybody runs.'],
-  blinds: ['Blinds down', 'Nobody sees through the glass, you neither.'],
-  overheat: ['The cooling failed', 'Towers work at full speed, but the racks smoke.'],
-  pizza: ['Pizza!', 'Someone left it on the floor. Take it before it is gone.'],
+/** What a floor throws at you, in one line each, and a sign for whoever does not read it. */
+export const HAZARD_LINE: Partial<Record<HazardDef['kind'], [string, string, SignName, 'warn' | 'good']>> = {
+  lunch: ['Lunch!', 'Many hungry people, and everybody walks faster.', 'haste', 'warn'],
+  nointernet: ['No internet', 'DIGITAL towers stop. Fix the cable!', 'noplug', 'warn'],
+  smoke: ['A car starts', 'Towers in the smoke cannot reach far.', 'smoke', 'warn'],
+  firealarm: ['Fire alarm', 'Everybody stops. Then everybody runs!', 'haste', 'warn'],
+  blinds: ['Blinds down', 'Nobody can see through the glass.', 'hidden', 'warn'],
+  overheat: ['Too hot!', 'Towers in the smoke cannot reach far.', 'smoke', 'warn'],
+  pizza: ['Pizza!', 'Tap it before it is gone.', 'coffee', 'good'],
 };

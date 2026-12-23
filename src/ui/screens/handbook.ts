@@ -19,7 +19,7 @@ export function handbookScreen(api: HandbookApi): Screen {
   let tab: 'people' | 'towers' = 'people';
   const page = h('section', { class: 'page' });
   const index = h('nav', { class: 'index' });
-  const tabs = (['people', 'towers'] as const).map((t) => h('button', { type: 'button', class: 'tab', onclick: () => { tab = t; api.click(); draw(); } }, t === 'people' ? 'Colleagues' : 'Towers'));
+  const tabs = (['people', 'towers'] as const).map((t) => h('button', { type: 'button', class: 'tab', onclick: () => { tab = t; api.click(); draw(); } }, h('img', { src: t === 'people' ? api.cards.face('intern') : (api.cards.towerPic('stapler') ?? ''), alt: '' }), t === 'people' ? 'Colleagues' : 'Towers'));
 
   const person = (k: string): void => {
     const d = COLLEAGUES[k];

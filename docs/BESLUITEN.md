@@ -4,6 +4,16 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
+| 2026-12-23 | Het spel moet te spelen zijn zonder te lezen. Alles wat je moet weten staat er als plaatje of filmpje, de tekst is extra | mick: ook een kind dat nog geen Engels leest moet het kunnen spelen en snappen |
+| 2026-12-23 | De filmpjes op de kaarten zijn echte rondes met de echte regels, geen opgenomen beeld. Een test speelt ze allemaal | Een filmpje kan dan nooit iets laten zien wat niet klopt, ook niet na een balansronde |
+| 2026-12-23 | Een vast setje tekens: geel is wat een collega doet, petrol is wat een toren kan, groen is goed, rood is fout | Je leert ze één keer en ziet ze daarna op elke kaart, op de toetsen en boven hoofden |
+| 2026-12-23 | Een wijzend handje toont de volgende stap. Op vloer 1 meteen, later pas na een tijdje niets doen, en altijd met de handknop | Uitleg zonder tekst. Een test speelt elke vloer met alleen het handje, en wint ze alle 15 |
+| 2026-12-23 | Easy of Normal kies je op het titelscherm, in de lift en na een verloren dag. Op Easy hebben collega's 38% minder HP en begin je met 20 Coffee extra. Sterren tellen even zwaar | Een kind moet ook vloer 15 kunnen halen. Minder sterren zou voelen als straf |
+| 2026-12-23 | Easy geldt niet in een team | Anders bepaalt één speler het voor iedereen. Kan later als keuze van de host |
+| 2026-12-23 | Eigen bazen voor vloer 9, 10 en 13: Lift Attendant, Postmaster, Sysadmin | Daar kwamen bazen van eerdere vloeren terug. Elk past bij zijn plek en doet één ding dat je ziet gebeuren |
+| 2026-12-23 | Het pakket van de Postmaster open je door erop te tikken, en er zit 2 Coffee in | Een baas waarbij je zelf iets doet. Tikken is iets dat elk kind snapt |
+| 2026-12-23 | Vloer 4, 11 en 15 betalen iets meer | Een beginner verloor daar bijna altijd. Nu haalt hij ze net |
+| 2026-12-23 | Headphones kunnen zelf niet uitgezet worden, en beschermen de torens ernaast | Anders helpt de toren tegen de IT Guy niet tegen de IT Guy |
 | 2026-12-23 | Alle torens nog een keer helemaal opnieuw, nu vanaf een leeg vel: 16 kantoorspullen in één stijl, elk op dezelfde plank. Nieuw: Headphones, Rubber Stamp, Sticky Notes, Wet Floor Sign, Paper Bin, Paper Shredder, Calendar, Water Cooler. Weg: Loudspeaker, Filing Cabinet, Take a Number, Microwave, Thumbtacks, Ruler Catapult, Tape Dispenser, Birthday Cake | mick: "vergeet alles en begin opnieuw", in dezelfde stijl en bij het thema: dingen die je focus houden en collega's afwimpelen |
 | 2026-12-23 | Geen 3 paden van 4 tiers meer, maar een catalogus: vijf modellen, bij model 3 kies je één van twee lijnen | mick: "verzin zelf iets goeds". Eén echte keuze per toren in plaats van twaalf knoppen, en elk model is een ander ding dat je ziet staan |
 | 2026-12-23 | Van elk laatste model mag je er één hebben | Zo bouw je geen rij van hetzelfde, en is een laatste model iets bijzonders |

@@ -2,6 +2,23 @@
 
 What changed for players, newest first.
 
+## [0.25.0] - 2026-12-23
+
+You can play the whole game without reading a word.
+
+- Everybody new gets a card with two little films: what goes wrong, and what works. Under them are the towers that help. The films play by the real rules.
+- New towers have a card too: a film of the tower at work, and who it is good against.
+- Signs over people's heads show what they do. The same signs are on every card. The keys on your keyboard get a tick or a cross for whoever comes next.
+- A hand points at what to do: where to put a tower, which one to make better, when to start. On your first floor it comes out by itself. Later you press the hand key when you are stuck. You can turn it off in Settings.
+- The catalogue shows both next models at work, with bars for what gets better. A green arrow floats over towers you can afford to improve.
+- Easy or Normal: choose on the title screen, in the lift, or after a day that went wrong. On an easy day everybody gives up sooner.
+- Three new bosses. The Lift Attendant rings his bell and everybody around him jumps ahead. The Postmaster drops a parcel on your best tower: tap it to open it. The Sysadmin copies the strongest person next to him.
+- Boss Rush has fifteen bosses now.
+- When a day is over you see who got to your desk and which towers help against them. Tap somebody to see the films again.
+- The mini-games have pictures instead of instructions.
+- Placing a tower on a phone has a big tick and a big cross. Dragging one from the keyboard works on phones held sideways.
+- The Canteen, The Merger and The Top Floor are a bit kinder to beginners.
+
 ## [0.24.0] - 2026-12-23
 
 All sixteen towers are new, made again from an empty sheet. They are office supplies that keep people away from your desk, all in one style.

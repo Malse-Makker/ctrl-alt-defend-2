@@ -163,6 +163,7 @@ export class Hud {
   private tip: HTMLElement | null = null;
   private sheet: HTMLElement | null = null;
   private goSmall: HTMLElement | null = null;
+  private goCup: HTMLElement | null = null;
   private ang = -48;
   private vel = 0;
   private want = 48;
@@ -223,7 +224,7 @@ export class Hud {
     this.well = h('div', { class: 'well', role: 'group', 'aria-label': 'Towers' });
     const k = (t: string, red = false): HTMLElement => h('span', { class: `key ${red ? 'red' : ''}` }, h('span', { class: 'cap' }, t));
     this.cadBar = h('i');
-    this.cad = h('button', { class: 'cad', type: 'button', 'aria-label': 'Ctrl Alt Del: freeze everyone on the floor', onclick: () => this.pressCad() }, k('Ctrl'), k('Alt'), k('Del', true), h('span', { class: 'bar' }, this.cadBar));
+    this.cad = h('button', { class: 'cad', type: 'button', 'aria-label': 'Ctrl Alt Del: freeze everyone on the floor', onclick: () => this.pressCad() }, k('Ctrl'), k('Alt'), k('Del', true), h('span', { class: 'does', html: sign('hold', 'power', 22) }), h('span', { class: 'bar' }, this.cadBar));
     this.go = h('button', { class: 'key red go', type: 'button', onclick: () => api.start() }, h('span', { class: 'cap' }));
     this.board = h('div', { class: 'board' }, this.well, this.cad, this.go);
     this.el = h('div', { class: 'hud', style: 'position:absolute;inset:0;pointer-events:none' }, this.top, this.board);
@@ -334,13 +335,17 @@ export class Hud {
     if (l.phase !== v.phase || !l.wave !== !v.wave) {
       this.go.disabled = v.phase !== 'ready';
       const cap = this.go.firstElementChild!;
-      if (v.phase === 'ready') fill(cap, v.wave ? 'Next wave' : 'Clock in', (this.goSmall = h('small', {}, 'Space')));
+      if (v.phase === 'ready') fill(cap, h('span', { class: 'ic', html: ICON.play }), v.wave ? 'Next wave' : 'Clock in', h('small', {}, (this.goSmall = h('span', {}, 'Space')), (this.goCup = h('span', { class: 'cup hide', html: ICON.cup }))));
       else {
         this.goSmall = null;
         fill(cap, 'Last wave');
       }
     }
-    if (this.goSmall && v.wave && v.timer !== undefined) text(this.goSmall, v.early ? `${Math.ceil(v.timer)} s, now +${v.early}` : `in ${Math.ceil(v.timer)} s`);
+    if (this.goSmall && v.wave && v.timer !== undefined) {
+      // Early is worth something: that many cups.
+      text(this.goSmall, v.early ? `${Math.ceil(v.timer)} s  +${v.early}` : `${Math.ceil(v.timer)} s`);
+      if (this.goCup) cls(this.goCup, 'hide', !v.early);
+    }
     for (const [id, b] of this.keys) {
       const p = v.prices[id];
       const pr = b.querySelector('.price')!;

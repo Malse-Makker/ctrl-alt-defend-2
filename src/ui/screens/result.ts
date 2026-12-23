@@ -56,7 +56,7 @@ export function resultScreen(api: ResultApi): Screen {
   const timers: number[] = [];
   const later = (ms: number, f: () => void): number => timers.push(window.setTimeout(f, ms));
 
-  const stamp = h('div', { class: `stamp ${won ? 'ok' : 'no'} wait` }, won ? 'Clocked out' : s.reason === 'gaveup' ? 'Left early' : 'Burned out');
+  const stamp = h('div', { class: `stamp ${won ? 'ok' : 'no'} wait` }, h('span', { html: won ? ICON.happy : ICON.sad }), won ? 'Clocked out' : s.reason === 'gaveup' ? 'Left early' : 'Burned out');
   const head = won ? (s.focus >= s.focusMax ? 'Nobody got to your desk.' : 'You got your work done.') : s.reason === 'gaveup' ? 'Tomorrow is another day.' : 'You were interrupted once too often.';
 
   // How was it?
@@ -98,8 +98,8 @@ export function resultScreen(api: ResultApi): Screen {
       h(
         'div',
         { class: 'sums' },
-        row('eye', 'Focus left', `${Math.max(0, Math.ceil(s.focus))} of ${s.focusMax}`),
-        row('many', 'Waves', Number.isFinite(g.waves.total) ? `${s.wave} of ${g.waves.total}` : s.wave),
+        row('eye', 'Focus left', `${Math.max(0, Math.ceil(s.focus))} / ${s.focusMax}`),
+        row('many', 'Waves', Number.isFinite(g.waves.total) ? `${s.wave} / ${g.waves.total}` : s.wave),
         row('yes', 'Sent away', people),
         row('speed', 'Time', clock(api.seconds)),
         row('coffee', 'Coffee spent', Math.round(s.totals.spent)),
