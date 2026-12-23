@@ -256,8 +256,8 @@ export const TOWERS: Record<string, TowerDef> = {
         quote: 'It stops when you let go. Probably.',
         models: [
           { name: 'Electric Stapler', desc: 'Plugged in: five staples a second, 2.8 damage each.', cost: 50, set: { interval: 0.2, damage: 2.8 } },
-          { name: 'Double Header', desc: 'Two heads: it staples two people at once.', cost: 85, set: { targets: 2, damage: 3.8 } },
-          { name: 'The Bindery', desc: 'Four heads on one table, six staples a second each.', cost: 205, set: { targets: 4, damage: 6.5, interval: 0.16, range: 3.8 } },
+          { name: 'Double Header', desc: 'Two heads: it staples two people at once.', cost: 85, set: { targets: 2, damage: 4.6 } },
+          { name: 'The Bindery', desc: 'Four heads on one table, six staples a second each.', cost: 205, set: { targets: 4, damage: 10, interval: 0.16, range: 3.8 } },
         ],
       },
       {
@@ -289,8 +289,8 @@ export const TOWERS: Record<string, TowerDef> = {
         quote: 'Please take me off this list.',
         models: [
           { name: 'Mailing List', desc: 'The mail is forwarded five times.', cost: 55, set: { damage: 5.5, hops: 5, hopRange: 2.3 } },
-          { name: 'Tape Drive', desc: '10 damage, forwarded seven times.', cost: 90, set: { damage: 10, hops: 7, hopRange: 2.6 } },
-          { name: 'The Mainframe', desc: 'Replies to all: 24 damage for everyone in range, every time.', cost: 205, set: { everyone: true, damage: 24, interval: 0.9, range: 4.2 } },
+          { name: 'Tape Drive', desc: '12 damage, forwarded seven times.', cost: 90, set: { damage: 12, hops: 7, hopRange: 2.6 } },
+          { name: 'The Mainframe', desc: 'Replies to all: 38 damage for everyone in range, every time.', cost: 205, set: { everyone: true, damage: 38, interval: 0.9, range: 4.2 } },
         ],
       },
       {
@@ -299,7 +299,7 @@ export const TOWERS: Record<string, TowerDef> = {
         models: [
           { name: 'Read Receipt', desc: '8 damage, and they stand still for half a second to confirm it.', cost: 55, set: { damage: 8, hold: 0.5 } },
           { name: 'Dot Printer', desc: 'It prints the attachment as well: 18 damage, and 0.8 seconds of reading.', cost: 95, set: { damage: 18, hold: 0.8 } },
-          { name: 'Terms and Conditions', desc: 'Three people at once read for 2 seconds, and take double damage while they do.', cost: 205, set: { damage: 34, targets: 3, hold: 2, held: 2, range: 3.8 } },
+          { name: 'Terms and Conditions', desc: 'Three people at once read for 1.6 seconds, and take double damage while they do.', cost: 205, set: { damage: 30, targets: 3, hold: 1.6, held: 2, range: 3.8 } },
         ],
       },
     ],
@@ -323,8 +323,8 @@ export const TOWERS: Record<string, TowerDef> = {
         quote: 'What?',
         models: [
           { name: 'Hi-Fi Amplifier', desc: '7.5 damage a beat, and a faster song.', cost: 60, set: { damage: 7.5, interval: 1.1 } },
-          { name: 'Record Player', desc: '15 damage a beat for everyone close by.', cost: 100, set: { damage: 15, range: 2.6 } },
-          { name: 'The Wall of Sound', desc: '36 damage a beat, and the bass pushes people back.', cost: 220, set: { damage: 36, interval: 0.9, range: 3, push: 0.15 } },
+          { name: 'Record Player', desc: '18 damage a beat for everyone close by.', cost: 100, set: { damage: 18, range: 2.6 } },
+          { name: 'The Wall of Sound', desc: '56 damage a beat, and the bass pushes people back.', cost: 220, set: { damage: 56, interval: 0.9, range: 3, push: 0.15 } },
         ],
       },
       {
@@ -399,7 +399,7 @@ export const TOWERS: Record<string, TowerDef> = {
         models: [
           { name: 'Super Sticky', desc: 'On the soles of their shoes: 40% slower for 3 seconds.', cost: 45, set: { damage: 3, slow: { mult: 0.6, time: 3 } } },
           { name: 'Both Shoes', desc: 'Three people at a time, and they walk at less than half speed.', cost: 80, set: { targets: 3, damage: 6, slow: { mult: 0.45, time: 4 } } },
-          { name: 'Head to Toe', desc: 'Five people at a time are covered in notes: they stand still for a second, then shuffle on.', cost: 185, set: { targets: 5, damage: 17, interval: 1, hold: 1, slow: { mult: 0.35, time: 5 }, range: 3.4 } },
+          { name: 'Head to Toe', desc: 'Five people at a time are covered in notes: they stand still for nearly a second, then shuffle on.', cost: 185, set: { targets: 5, damage: 11, interval: 1.2, hold: 0.9, slow: { mult: 0.35, time: 5 }, range: 3.4 } },
         ],
       },
     ],
@@ -423,7 +423,7 @@ export const TOWERS: Record<string, TowerDef> = {
         models: [
           { name: 'Green Soap', desc: '5 damage, and they slide back more than half a tile.', cost: 55, set: { damage: 5, push: 0.6 } },
           { name: 'Floor Polisher', desc: 'Two puddles at a time, 8 damage, a whole tile back.', cost: 95, set: { damage: 8, push: 1, puddles: 2, range: 2.3 } },
-          { name: 'Freshly Waxed', desc: 'Three at a time, good for 16 people, 19 damage and a tile and a half back.', cost: 205, set: { damage: 19, push: 1.6, puddles: 3, steps: 16, interval: 1.5, range: 2.6 } },
+          { name: 'Freshly Waxed', desc: 'Three at a time, good for 16 people, 16 damage and a tile and a half back.', cost: 205, set: { damage: 16, push: 1.6, puddles: 3, steps: 16, interval: 1.5, range: 2.6 } },
         ],
       },
       {
@@ -432,7 +432,7 @@ export const TOWERS: Record<string, TowerDef> = {
         models: [
           { name: 'Extension Cord', desc: 'There is a plug in the puddle: 7 damage.', cost: 55, set: { damage: 7, hold: 0.4 } },
           { name: 'Socket Tower', desc: '15 damage, and everyone standing close gets the same shock.', cost: 100, set: { damage: 15, aoe: 0.9 } },
-          { name: 'Short Circuit', desc: 'Two puddles at a time. 36 damage in a wider circle, and they stand there for 0.8 seconds.', cost: 215, set: { damage: 36, aoe: 1.3, hold: 0.8, puddles: 2, range: 2.4 } },
+          { name: 'Short Circuit', desc: 'Two puddles at a time. 32 damage in a wider circle, and they stand there for 0.8 seconds.', cost: 215, set: { damage: 32, aoe: 1.3, hold: 0.8, puddles: 2, range: 2.4 } },
         ],
       },
     ],
@@ -447,23 +447,23 @@ export const TOWERS: Record<string, TowerDef> = {
     damageClass: 'physical',
     unlockLevel: 4,
     cost: 26,
-    base: { range: 99, global: true, interval: 2.5, damage: 15, aoe: 1.1 },
-    better: { name: 'Full Bin', desc: '26 damage in a wider circle.', cost: 24, set: { damage: 26, aoe: 1.25 } },
+    base: { range: 99, global: true, interval: 2.5, damage: 20, aoe: 1.2 },
+    better: { name: 'Full Bin', desc: '32 damage in a wider circle.', cost: 24, set: { damage: 32, aoe: 1.3 } },
     lines: [
       {
         name: 'Bigger things',
         quote: 'That was not paper.',
         models: [
-          { name: 'Phone Books', desc: 'Throws phone books: 54 damage, and they go through any box.', cost: 60, set: { damage: 54, breaks: true } },
-          { name: 'Typewriters', desc: 'Throws typewriters: 120 damage, and whoever is hit sits down for half a second.', cost: 100, set: { damage: 120, aoe: 1.35, hold: 0.5 } },
-          { name: 'The Office Safe', desc: 'Throws the safe: 360 damage, half more against bosses, and a second to get up.', cost: 230, set: { damage: 360, aoe: 1.6, interval: 3, hold: 1, boss: 1.5 } },
+          { name: 'Phone Books', desc: 'Throws phone books: 68 damage, and they go through any box.', cost: 60, set: { damage: 68, breaks: true } },
+          { name: 'Typewriters', desc: 'Throws typewriters: 155 damage, and whoever is hit sits down for half a second.', cost: 100, set: { damage: 155, aoe: 1.4, hold: 0.5 } },
+          { name: 'The Office Safe', desc: 'Throws the safe: 620 damage, half more against bosses, and a second to get up.', cost: 230, set: { damage: 620, aoe: 1.7, interval: 3, hold: 1, boss: 1.5 } },
         ],
       },
       {
         name: 'More paper',
         quote: 'The paperless office is coming any day now.',
         models: [
-          { name: 'Three at Once', desc: 'Three balls that land around the place you picked, 22 damage each.', cost: 55, set: { spots: 3, scatter: 0.8, damage: 22 } },
+          { name: 'Three at Once', desc: 'Three balls that land around the place you picked, 24 damage each.', cost: 55, set: { spots: 3, scatter: 0.8, damage: 24 } },
           { name: 'Overflow', desc: 'Four balls, and the paper stays lying there for 4 seconds: people wade through it at half speed.', cost: 100, set: { spots: 4, scatter: 0.9, damage: 26, litter: { time: 4, mult: 0.5, dps: 4 } } },
           { name: 'Paper Avalanche', desc: 'Eight balls every 2 seconds, and paper up to their knees.', cost: 220, set: { spots: 8, scatter: 1.4, damage: 30, interval: 2, litter: { time: 5, mult: 0.4, dps: 12 } } },
         ],
@@ -488,8 +488,8 @@ export const TOWERS: Record<string, TowerDef> = {
         quote: 'Happy fiscal year!',
         models: [
           { name: 'Cross-Cut', desc: '32 a second, and whoever is done goes up in confetti: 22 damage for everyone close.', cost: 60, set: { dot: 32, burst: { damage: 22, r: 1.2 } } },
-          { name: 'Party Shredder', desc: '58 a second, and the confetti does 60 damage.', cost: 100, set: { dot: 58, burst: { damage: 60, r: 1.4 } } },
-          { name: 'Ticker Tape', desc: 'Two people at a time, 105 a second each, and confetti for 150 damage in a wide circle.', cost: 220, set: { dot: 105, targets: 2, burst: { damage: 150, r: 1.9 }, range: 1.9 } },
+          { name: 'Party Shredder', desc: '62 a second, and the confetti does 60 damage.', cost: 100, set: { dot: 62, burst: { damage: 60, r: 1.4 } } },
+          { name: 'Ticker Tape', desc: 'Three people at a time, 130 a second each, and confetti for 200 damage in a wide circle.', cost: 220, set: { dot: 130, targets: 3, burst: { damage: 200, r: 1.9 }, range: 2.1 } },
         ],
       },
       {
@@ -498,7 +498,7 @@ export const TOWERS: Record<string, TowerDef> = {
         models: [
           { name: 'Wide Slot', desc: 'Two people at a time, 23 a second each.', cost: 55, set: { targets: 2, dot: 23 } },
           { name: 'Archive Shredder', desc: 'Three at a time, 40 a second. It pulls: everyone close by walks a quarter slower.', cost: 100, set: { targets: 3, dot: 40, drag: 0.75 } },
-          { name: 'The Disposal Unit', desc: 'Six at a time, 56 a second, and nobody close by gets past at more than half speed.', cost: 220, set: { targets: 6, dot: 56, drag: 0.5, range: 2.2 } },
+          { name: 'The Disposal Unit', desc: 'Six at a time, 66 a second, and nobody close by gets past at more than half speed.', cost: 220, set: { targets: 6, dot: 66, drag: 0.5, range: 2.2 } },
         ],
       },
     ],
@@ -514,25 +514,25 @@ export const TOWERS: Record<string, TowerDef> = {
     unlockLevel: 5,
     special: true,
     cost: 45,
-    base: { range: 5, interval: 1.6, damage: 22, bumps: 8, roll: 6, breaks: true, wide: 0.5 },
-    better: { name: 'New Wheels', desc: '34 damage, 12 people a run.', cost: 35, set: { damage: 34, bumps: 12 } },
+    base: { range: 5, interval: 1.6, damage: 30, bumps: 8, roll: 6, breaks: true, wide: 0.5 },
+    better: { name: 'New Wheels', desc: '50 damage, 12 people a run.', cost: 35, set: { damage: 50, bumps: 12 } },
     lines: [
       {
         name: 'Executive',
         quote: 'Genuine leather. Allegedly.',
         models: [
-          { name: 'Executive Chair', desc: '70 damage, and it knocks people back half a tile.', cost: 70, set: { damage: 70, push: 0.5 } },
-          { name: 'Leather Recliner', desc: '150 damage, half more against bosses.', cost: 125, set: { damage: 150, boss: 1.5, wide: 0.65 } },
-          { name: 'The Chairman', desc: '380 damage, double against bosses, in a lane twice as wide. Everybody it hits goes back more than a tile.', cost: 250, set: { damage: 380, boss: 2, wide: 1, push: 1.2, bumps: 20 } },
+          { name: 'Executive Chair', desc: '85 damage, and it knocks people back half a tile.', cost: 70, set: { damage: 85, push: 0.5 } },
+          { name: 'Leather Recliner', desc: '220 damage, half more against bosses.', cost: 125, set: { damage: 220, boss: 1.5, wide: 0.65 } },
+          { name: 'The Chairman', desc: '620 damage, double against bosses, in a lane twice as wide. Everybody it hits goes back more than a tile.', cost: 250, set: { damage: 620, boss: 2, wide: 1, push: 1.2, bumps: 20 } },
         ],
       },
       {
         name: 'Chair race',
         quote: 'Accounting is ahead by a lamp.',
         models: [
-          { name: 'Swivel Chair', desc: 'Hits people on the way back too, 36 damage.', cost: 70, set: { both: true, damage: 36, interval: 1, bumps: 20 } },
-          { name: 'Racing Stripes', desc: 'Nearly twice as fast, 48 damage.', cost: 115, set: { roll: 10, damage: 48, interval: 0.5, bumps: 40 } },
-          { name: 'The Grand Prix', desc: 'Never stops: up and down, 72 damage for everyone, both ways.', cost: 235, set: { roll: 13, damage: 72, interval: 0.05, bumps: 99, wide: 0.7, range: 6 } },
+          { name: 'Swivel Chair', desc: 'Hits people on the way back too, 50 damage.', cost: 70, set: { both: true, damage: 50, interval: 1, bumps: 20 } },
+          { name: 'Racing Stripes', desc: 'Nearly twice as fast, 56 damage.', cost: 115, set: { roll: 10, damage: 56, interval: 0.5, bumps: 40 } },
+          { name: 'The Grand Prix', desc: 'Never stops: up and down, 84 damage for everyone, both ways.', cost: 235, set: { roll: 13, damage: 84, interval: 0.05, bumps: 99, wide: 0.7, range: 6 } },
         ],
       },
     ],
@@ -547,8 +547,8 @@ export const TOWERS: Record<string, TowerDef> = {
     damageClass: 'digital',
     unlockLevel: 6,
     cost: 28,
-    base: { range: 99, global: true, calls: true, interval: 3, damage: 12, hold: 0.4 },
-    better: { name: 'Speed Dial', desc: 'A call every 2.2 seconds, 15 damage.', cost: 26, set: { interval: 2.2, damage: 15 } },
+    base: { range: 99, global: true, calls: true, interval: 3, damage: 10, hold: 0.4 },
+    better: { name: 'Speed Dial', desc: 'A call every 2.2 seconds, 13 damage.', cost: 26, set: { interval: 2.2, damage: 13 } },
     lines: [
       {
         name: 'Please hold',
@@ -563,9 +563,9 @@ export const TOWERS: Record<string, TowerDef> = {
         name: 'Direct line',
         quote: 'He is in a meeting. Shall I put you through?',
         models: [
-          { name: 'Direct Line', desc: '38 damage, double against bosses.', cost: 60, set: { damage: 38, boss: 2 } },
-          { name: 'Long Distance', desc: '95 damage, double against bosses.', cost: 105, set: { damage: 95 } },
-          { name: 'The Red Phone', desc: '360 damage, and two and a half times that against bosses. Nobody ever calls back.', cost: 235, set: { damage: 360, boss: 2.5, interval: 2.4 } },
+          { name: 'Direct Line', desc: '34 damage, double against bosses.', cost: 60, set: { damage: 34, boss: 2 } },
+          { name: 'Long Distance', desc: '85 damage, double against bosses.', cost: 105, set: { damage: 85 } },
+          { name: 'The Red Phone', desc: '300 damage, and two and a half times that against bosses. Nobody ever calls back.', cost: 235, set: { damage: 300, boss: 2.5, interval: 2.4 } },
         ],
       },
     ],

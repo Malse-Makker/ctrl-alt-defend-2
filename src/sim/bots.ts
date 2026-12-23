@@ -8,6 +8,7 @@ import { DT, TICK_RATE } from './economy';
 import { Game, type Options } from './game';
 import type { State, Tower } from './state';
 import { CHAIR_R, canCopy, computeStats, needsSight, type Stats } from './stats';
+import { hashText, rollFrom } from './math';
 import { trackAt } from './path';
 import { answerPhone, hazardOpen, solve, takePizza } from './systems/hazards';
 
@@ -266,9 +267,14 @@ export function spend(g: Game, b: Buy, me = 0): boolean {
 /**
  * Somebody who thinks before buying: looks at the next four waves, compares every tower and every
  * upgrade on what it adds per Coffee, and waits for the best one if it is worth it.
+ * `sloppy`: how far off the guesses are, and how far from the best spot a tower ends up (0 to 1).
  */
-export function thinker(o: { name: string; machines: number; saves: boolean; me?: number }): Bot & { think(g: Game): Buy | null } {
+export function thinker(o: { name: string; machines: number; saves: boolean; sloppy?: number; me?: number }): Bot & { think(g: Game): Buy | null } {
   const me = o.me ?? 0;
+  const sloppy = o.sloppy ?? 0;
+  /** A guess that stays the same all day, between 0 and 1. */
+  const hunch = (g: Game, what: string): number => (sloppy ? rollFrom(hashText(`${g.s.seed}/${what}`)).value : 0.5);
+  const guess = (g: Game, what: string): number => 1 + sloppy * (hunch(g, what) * 2 - 1);
   const coverOf = new Map<string, number[]>();
   let spots = new Map<string, Spot[]>();
   let seen = '';
@@ -320,6 +326,12 @@ export function thinker(o: { name: string; machines: number; saves: boolean; me?
       const eyes = WATCH.has(def.role);
       const dark = (x: number, y: number): boolean => !mine.some((t) => WATCH.has(TOWERS[t.k].role) && Math.hypot(t.tx - x, t.ty - y) < 5);
       if (g.level.allDoors) list = [...list].sort((a, b) => useful(b) - useful(a));
+      // Somewhere that looks fine is good enough for most people.
+      if (sloppy && list.length) {
+        const fine = list.filter((c) => c.cover >= list![0].cover * (1 - sloppy * 0.55));
+        const skip = Math.floor(hunch(g, `${k}/${mine.length}`) * fine.length);
+        list = [...fine.slice(skip), ...fine.slice(0, skip), ...list.slice(fine.length)];
+      }
       const s = list.find((c) => {
         if (eyes && need.hidden > 0.1 && !dark(c.tx, c.ty) && list!.some((o) => o.cover > c.cover * 0.6 && dark(o.tx, o.ty))) return false;
         const chk = g.canPlace(k, c.tx, c.ty, me);
@@ -362,6 +374,7 @@ export function thinker(o: { name: string; machines: number; saves: boolean; me?
         }
       }
     }
+    if (sloppy) for (const p of plans) p.gain *= guess(g, p.buy.do === 'place' ? `${p.buy.k}/${g.copies(p.buy.k, me)}` : `${p.buy.id}/${p.buy.line}`);
     plans.sort((a, b) => b.gain / b.cost - a.gain / a.cost);
     const best = plans[0];
     if (!best) return null;
@@ -443,7 +456,21 @@ export const beginner: Bot = {
 export const solid = (): Bot => thinker({ name: 'solid', machines: 1, saves: true });
 export const greedy = (): Bot => thinker({ name: 'greedy', machines: 0, saves: false });
 
-export const BOTS: Record<string, () => Bot> = { idle: () => idle, spam: () => spam, beginner: () => beginner, greedy, solid };
+/** Somebody who has played a few evenings: knows what the towers do, guesses what is best, and is busy looking. */
+export const casual = (): Bot => {
+  const b = thinker({ name: 'casual', machines: 1, saves: false, sloppy: 0.6 });
+  return {
+    name: 'casual',
+    act(g, first) {
+      if (first) return b.act(g, true);
+      if (Math.floor(g.time) % 5 !== 0) return;
+      const buy = b.think(g);
+      if (buy) spend(g, buy);
+    },
+  };
+};
+
+export const BOTS: Record<string, () => Bot> = { idle: () => idle, spam: () => spam, beginner: () => beginner, casual, greedy, solid };
 
 /** What any player does with a phone, a pizza or a crooked projector, a few seconds late. */
 function chores(g: Game, late: number): void {

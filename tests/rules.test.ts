@@ -384,7 +384,7 @@ describe('towers', () => {
     for (const o of f) o.hp = 500;
     g.tower(id)!.cd = 0;
     wait(g, 0.1);
-    expect(f.map((o) => 500 - o.hp)).toEqual([24, 24, 24, 24]);
+    expect(f.map((o) => 500 - o.hp)).toEqual([38, 38, 38, 38]);
   });
 
   it('the Telephone reaches everybody everywhere, except with their hands full or behind a plant', () => {
