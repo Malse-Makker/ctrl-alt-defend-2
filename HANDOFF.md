@@ -4,8 +4,9 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
 
 ## Stand
 
-- **Live**: zie `VERSION`. Op de server op poort 8092, die van buiten niet bereikbaar is: kijk via een tunnel
-  (`docs/VOOR-MICK.md`). `cad2.makkers.net` werkt zodra mick daar stap 1 heeft gedaan.
+- **Live**: zie `VERSION`, op https://game.makkers.net. De proxy stuurt dat adres naar poort 8090. Versie 2 draait daar sinds
+  2026-12-23 (`WEB_PORT` in `.env` op de server, `PORT` in `deploy/target` op de pc). De containers van versie 1 zijn gestopt
+  en blijven bewaard. Terugzetten: `docs/VOOR-MICK.md`.
 - **Klaar**: 15 levels met mini-games en bazen, titel, lift, resultaat, handboek, bewaren, geluid, teams, perks, promotie,
   Endless, Boss Rush, Ctrl+Alt+Del.
 - **Klaar sinds 0.27**: de balans van het hele spel. Een gewone speler (`casual`) wint vloer 1 tot 11 altijd, met 2,7 sterren

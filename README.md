@@ -2,6 +2,8 @@
 
 **English** | [Nederlands](README.nl.md)
 
+Play it: https://game.makkers.net
+
 A tower defense for the browser about getting your work done. Colleagues walk through the office
 to your desk. You put office gear along the walkway to keep them away. Each floor is one working
 day: it starts in the morning sun and ends with a boss when the lamps are on.

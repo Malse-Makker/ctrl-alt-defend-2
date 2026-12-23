@@ -1,28 +1,15 @@
 # Voor mick
 
-Alleen dingen die jij moet doen. De rest gaat vanzelf door.
+Je hoeft nu niets te doen. De game staat op https://game.makkers.net.
 
-## 1. cad2.makkers.net aanzetten (2 minuten)
+## Terug naar versie 1
 
-De server gebruikt nu Caddy in plaats van Nginx Proxy Manager. De DNS staat al goed. Het certificaat en websockets regelt Caddy zelf.
+Versie 1 staat uit. De containers, de map en de data staan er nog. Dit commando zet versie 1 terug op game.makkers.net:
 
-1. Log in op de server: `ssh ubuntu@makkers.net`
-2. Open het bestand: `nano /home/ubuntu/caddy/conf/Caddyfile`
-3. Zet dit onder het blok van `game.makkers.net`:
+```bash
+ssh ubuntu@makkers.net "cd ctrl-alt-defend-2 && sed -i 's/^WEB_PORT=.*/WEB_PORT=8092/' .env && docker compose up -d --no-build --no-deps web && docker start ctrl-alt-defend-relay ctrl-alt-defend-mp ctrl-alt-defend-web"
+```
 
-   ```
-   cad2.makkers.net {
-   	import host 8092
-   }
-   ```
+Versie 2 draait dan weer op poort 8092, die van buiten niet bereikbaar is. Zet daarna in `deploy/target` op je pc `PORT=8092`.
 
-4. Opslaan: Ctrl+O, Enter, Ctrl+X
-5. Laden: `docker exec caddy caddy reload --config /etc/caddy/Caddyfile`
-6. Kijk op https://cad2.makkers.net
-
-Dit doe ik niet zelf, omdat ik van jou niets anders op de server mag aanraken.
-
-Tot die tijd is de game alleen via een tunnel te zien, want de server laat van buiten alleen poort 80 en 443 door:
-
-1. Laat dit draaien op je pc: `ssh -N -L 8092:127.0.0.1:8092 ubuntu@makkers.net`
-2. Open http://localhost:8092
+Rol versie 1 niet uit zolang versie 2 op game.makkers.net staat. Ze willen allebei poort 8090.

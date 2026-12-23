@@ -2,6 +2,8 @@
 
 [English](README.md) | **Nederlands**
 
+Spelen: https://game.makkers.net
+
 Een tower defense voor de browser over je werk afkrijgen. Collega's lopen door het kantoor naar
 je bureau. Jij zet kantoorspullen langs het looppad om ze weg te houden. Elke verdieping is één
 werkdag: je begint in de ochtendzon en eindigt met een baas als de lampen aan zijn.
