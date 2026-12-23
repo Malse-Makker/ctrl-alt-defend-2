@@ -724,7 +724,7 @@ export class Round {
   private newTools(): void {
     const { g, app } = this;
     const met = [...app.store.p.met, ...new Set(g.level.waves.flatMap((w) => parseWave(w)).map((w) => w.who))];
-    for (const k of g.shop) if (app.store.first('tools', k) && TOWERS[k].unlockLevel === g.level.id && g.level.id > 1) this.card((close) => toolCard(this.cards, k, met, close));
+    for (const k of g.shop) if (app.store.first('tools', k) && TOWERS[k].unlockLevel === g.level.id && g.level.id > 1) this.card((close) => toolCard(this.cards, k, met, close, g.price(k)));
   }
 
   private nextUp(): void {

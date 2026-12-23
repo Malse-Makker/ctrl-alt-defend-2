@@ -97,14 +97,14 @@ function against(api: MeetApi, k: string, who: readonly string[]): HTMLElement |
 }
 
 /** A new tower: what it does, and against whom. */
-export function toolCard(api: MeetApi, k: string, met: readonly string[], close: () => void): HTMLElement {
+export function toolCard(api: MeetApi, k: string, met: readonly string[], close: () => void, cost = TOWERS[k].cost): HTMLElement {
   const d = TOWERS[k];
   const small = innerWidth < 700 || innerHeight < 520;
   return h(
     'article',
     { class: 'meet tool', role: 'dialog', 'aria-label': d.name },
     h('header', {}, h('img', { src: api.towerPic(k) ?? '', alt: '' }), h('div', {}, h('h2', {}, d.name), powers(k, 1, 0, 38, small ? 4 : 6)), hear(`${d.name}. ${d.short}`)),
-    h('div', { class: 'win' }, api.films.film(showcase(k), small ? 300 : 460, small ? 156 : 224), h('span', { class: 'cost num' }, d.cost, h('span', { html: ICON.cup, style: 'display:contents' }))),
+    h('div', { class: 'win' }, api.films.film(showcase(k), small ? 300 : 460, small ? 156 : 224), h('span', { class: 'cost num' }, cost, h('span', { html: ICON.cup, style: 'display:contents' }))),
     h('p', { class: 'say' }, d.short),
     h('footer', {}, against(api, k, COLLEAGUE_ORDER.filter((w) => met.includes(w))), h('button', { class: 'key petrol ok', type: 'button', onclick: hushed(close) }, h('span', { class: 'cap' }, h('span', { html: ICON.check, style: 'display:contents' }), 'Got it'))),
   );
