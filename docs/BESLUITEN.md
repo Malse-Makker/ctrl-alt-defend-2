@@ -4,6 +4,13 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
+| 2026-12-23 | Alle torens opnieuw: 16 gewone kantoorspullen die doen wat ze in het echt doen, alleen veel te goed. Een upgradepad is een onderdeel van het ding (de lade, het snoer, de lamp) en elke upgrade is te zien op de toren. Het ontwerp staat in `docs/ONTWERP.md` | mick: "rework ook alle torens, zorg wel dat het allemaal een beetje logisch is" |
+| 2026-12-23 | Weg: Typewriter, Shredder, Keyboard Smash, Internal Mail, Pomodoro, Overhead Projector, Headphones. Nieuw: Computer, Loudspeaker, Filing Cabinet, Microwave, Desk Lamp, Tape Dispenser, Birthday Cake | Van de oude torens moest je de grap kennen om te snappen wat ze deden. Een la die openklapt hoef je niet uit te leggen |
+| 2026-12-23 | De doosregel heet nu "handen vol": nietjes en papier ketsen af op de doos, en wie een doos draagt kan geen mail, telefoon, nummertje of kop koffie aannemen. Geur, punaises, tape, licht en taart gaan er langs. Zware dingen breken de doos | Eén zin die alle uitzonderingen verklaart |
+| 2026-12-23 | DIGITAL is alles met een snoer of chip dat praat of rekent (computer, luidspreker, nummerautomaat, telefoon). De rest is PHYSICAL | Je ziet aan het ding zelf wat het is |
+| 2026-12-23 | Alle collega's opnieuw: 13 gewone en 12 bazen. Elke collega heeft één gewoonte en je ziet hem aan wat hij draagt: rolschaatsen, een lange jas met twee stagiairs erin, een ficus, een archiefdoos, een helm | mick: "ook de collega's". Je weet nu wat iemand doet voordat je het handboek leest |
+| 2026-12-23 | The IT Guy zet torens uit en ze gaan weer aan als hij weg is | "Off and on again" is precies wat hij zegt |
+| 2026-12-23 | Nieuwe baas: The Facilities Manager, met jouw bureau op zijn hoofd. Hij wisselt twee torens van plek | Past bij Hot Desks (vloer 8) en vraagt een ander plan dan meer schade |
 | 2026-12-22 | De torens opnieuw ontworpen: 16 in plaats van 14, en elke toren doet iets wat geen andere doet. Vijf mailtorens zijn samen één Auto-Reply geworden. Nieuw: Typewriter, Take a Number, Landline, Desk Fan, Overhead Projector, Copier en Internal Mail | mick: "je mag echt ook die dingen reworken". Vijf van de veertien torens deden hetzelfde: een mailtje sturen |
 | 2026-12-22 | Kantoordingen als bediening: het snoer van de Landline leg je zelf over het pad, de Desk Fan en de Copier draai je | Plaatsen is dan een keuze over de vorm van het pad, en niet alleen "zo dicht mogelijk bij" |
 | 2026-12-22 | Hulp aan andere torens zit nu bij de Coffee Machine (koffieronde) en de Copier. De Motivational Poster is weg | Een toren die alleen maar getallen van buren verhoogt, is saai om neer te zetten |

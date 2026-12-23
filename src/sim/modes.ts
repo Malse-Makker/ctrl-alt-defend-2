@@ -11,7 +11,7 @@ export interface WaveSource {
   wave(i: number): Group[];
 }
 
-export const RUSH_ORDER = ['headofcomms', 'repairguy', 'presenter', 'cleaner', 'baby', 'linemanager', 'smoker', 'consultant', 'hrmanager', 'projectmanager', 'finalreview'] as const;
+export const RUSH_ORDER = ['headofcomms', 'repairguy', 'presenter', 'cleaner', 'baby', 'linemanager', 'smoker', 'facilities', 'consultant', 'hrmanager', 'projectmanager', 'finalreview'] as const;
 export const RUSH_COFFEE = 260;
 export const RUSH_GAP = 45;
 
@@ -20,7 +20,7 @@ function rushWave(i: number): Group[] {
   const who = RUSH_ORDER[i];
   const hp = 0.55 + i * 0.13;
   const escort: Group[] =
-    i % 3 === 0 ? [{ who: 'intern', n: 8 + i, gap: 0.5 }] : i % 3 === 1 ? [{ who: 'chaser', n: 8 + i, gap: 0.3 }] : [{ who: 'newhire', n: 4 + i, gap: 0.9 }];
+    i % 3 === 0 ? [{ who: 'intern', n: 8 + i, gap: 0.5 }] : i % 3 === 1 ? [{ who: 'courier', n: 8 + i, gap: 0.3 }] : [{ who: 'newhire', n: 4 + i, gap: 0.9 }];
   return [{ who, n: 1, gap: 2, hp }, ...escort];
 }
 
@@ -28,15 +28,17 @@ function rushWave(i: number): Group[] {
 const POOL: readonly { who: string; from: number; w: number; gap: number }[] = [
   { who: 'intern', from: 1, w: 5, gap: 0.42 },
   { who: 'newhire', from: 3, w: 5, gap: 0.75 },
-  { who: 'chaser', from: 5, w: 4, gap: 0.24 },
-  { who: 'requester', from: 7, w: 3, gap: 1 },
-  { who: 'impersonator', from: 10, w: 2, gap: 0.9 },
-  { who: 'oldguard', from: 12, w: 2, gap: 1.8 },
-  { who: 'phonecaller', from: 14, w: 2, gap: 1.4 },
-  { who: 'birthday', from: 16, w: 1.5, gap: 2 },
-  { who: 'coldcaller', from: 18, w: 2, gap: 0.9 },
-  { who: 'boardmember', from: 20, w: 2, gap: 1.6 },
-  { who: 'chatterbox', from: 22, w: 1, gap: 2.4 },
+  { who: 'courier', from: 5, w: 4, gap: 0.24 },
+  { who: 'longcoat', from: 7, w: 3, gap: 1 },
+  { who: 'sleepyhead', from: 8, w: 2, gap: 1.2 },
+  { who: 'ficus', from: 10, w: 3, gap: 0.9 },
+  { who: 'archivist', from: 12, w: 2, gap: 1.8 },
+  { who: 'speakerphone', from: 14, w: 2, gap: 1.4 },
+  { who: 'baker', from: 16, w: 1.5, gap: 2 },
+  { who: 'safety', from: 18, w: 2, gap: 1.4 },
+  { who: 'oldhand', from: 20, w: 2, gap: 1.6 },
+  { who: 'guide', from: 21, w: 1, gap: 2.2 },
+  { who: 'itguy', from: 22, w: 1, gap: 2.4 },
 ];
 
 function endlessWave(i: number, seed: number): Group[] {

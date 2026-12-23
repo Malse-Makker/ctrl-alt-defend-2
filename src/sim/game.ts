@@ -13,7 +13,7 @@ import { canCopy, computeStats, copied, needsSight, type Stats } from './stats';
 import { stepAuras, stepFoes, spawnFoe } from './systems/foes';
 import { stepBosses } from './systems/bosses';
 import { hazardOpen, stepHazard } from './systems/hazards';
-import { CORD_R, WIND_R, damage, killed, stepBars, stepCraters, stepPiles, stepTowers } from './systems/towers';
+import { CORD_R, DRAWER_R, WIND_R, damage, killed, stepCakes, stepCraters, stepPiles, stepTowers } from './systems/towers';
 
 export interface Options {
   seed?: number;
@@ -233,7 +233,7 @@ export class Game {
     return (this.original(t) ?? t).dir;
   }
 
-  /** Every stretch of cord a landline has on the floor. */
+  /** Every strip a dispenser has on the floor. */
   cords(t: Tower): Line[] {
     const s = this.stats(t);
     const end = this.board.turns(t.tx, t.ty) ? this.onTable(t.ax, t.ay) : { x: t.ax, y: t.ay };
@@ -262,8 +262,7 @@ export class Game {
       const p = this.help(t).damage;
       s.damage *= p;
       s.dot *= p;
-      s.bell *= p;
-      s.burst *= p;
+      if (s.pop) s.pop = { ...s.pop, damage: s.pop.damage * p };
     }
     return s;
   }
@@ -344,7 +343,7 @@ export class Game {
       o.dir = (o.dir + 1) % 4;
       o.roll = o.rolling = 0;
       const role = TOWERS[o.k].role;
-      // Where the tomatoes land stays where it was; a cord comes along.
+      // What the catapult aims at stays where it was; a strip of tape comes along.
       if (role === 'cord') {
         const ax = mx - (o.ay - my);
         o.ay = my + (o.ax - mx);
@@ -407,7 +406,7 @@ export class Game {
     for (const o of s.towers) {
       if (!board.loops.has(o.ty * board.w + o.tx)) continue;
       const role = TOWERS[o.k].role;
-      // Nobody can hold on to a cord that is going round, so it finds its own place.
+      // Nobody can hold on to a strip that is going round, so it finds its own place.
       if (role === 'cord') Object.assign(o, this.bestCord(o.tx, o.ty, this.stats(o).range).end);
       if (role === 'copy' && !this.original(o)) o.dir = Math.max(0, this.neighbour(o.tx, o.ty));
     }
@@ -553,7 +552,6 @@ export class Game {
       knocked: [],
       who: [],
       when: [],
-      count: 0,
       aimed: false,
       ax: tx + 0.5,
       ay: ty + 0.5,
@@ -562,12 +560,7 @@ export class Game {
       shots: 0,
       brewed: 0,
     };
-    const def = TOWERS[k];
-    if (def.role === 'chair') t.dir = this.bestLane(tx, ty, def.base.range).dir;
-    if (def.role === 'mortar') this.aimAtRoute(t);
-    if (def.role === 'fan') t.dir = this.bestWind(tx, ty, def.base.range).dir;
-    if (def.role === 'copy') t.dir = this.neighbour(tx, ty);
-    if (def.role === 'cord') Object.assign(t, this.bestCord(tx, ty, def.base.range).end);
+    this.settle(t);
     this.spend(player, cost);
     this.s.towers.push(t);
     this.s.totals.built[k] = (this.s.totals.built[k] ?? 0) + 1;
@@ -576,15 +569,34 @@ export class Game {
     return { ...c, id: t.id };
   }
 
+  /** A tower in a new place finds out for itself which way to face, or where to aim. */
+  settle(t: Tower): void {
+    const def = TOWERS[t.k];
+    const { tx, ty } = t;
+    const { range } = computeStats(def, t.tiers);
+    t.roll = t.rolling = 0;
+    if (def.role === 'chair') t.dir = this.bestLane(tx, ty, range).dir;
+    if (def.role === 'drawer') t.dir = this.bestLane(tx, ty, range, DRAWER_R).dir;
+    if (def.role === 'fan') t.dir = this.bestWind(tx, ty, range).dir;
+    if (def.role === 'copy') t.dir = Math.max(0, this.neighbour(tx, ty));
+    if (def.role === 'mortar') {
+      if (!t.aimed) this.aimAtRoute(t);
+    } else if (def.role === 'cord') Object.assign(t, this.bestCord(tx, ty, range).end);
+    else {
+      t.ax = t.x;
+      t.ay = t.y;
+    }
+  }
+
   /** The lane that crosses the most walkway. */
-  bestLane(tx: number, ty: number, range: number): { dir: number; length: number } {
+  bestLane(tx: number, ty: number, range: number, wide?: number): { dir: number; length: number } {
     let best = { dir: 0, length: 0 };
     let most = -1;
     const p = { x: 0, y: 0, dx: 0, dy: 0 };
     for (let dir = 0; dir < 4; dir++) {
       const length = this.board.lane(tx, ty, dir, range);
       let n = 0;
-      for (const t of this.board.tracks) for (let d = 0; d <= t.len; d += 0.25) if (inLane(tx + 0.5, ty + 0.5, dir, length, trackAt(t, d, p))) n++;
+      for (const t of this.board.tracks) for (let d = 0; d <= t.len; d += 0.25) if (inLane(tx + 0.5, ty + 0.5, dir, length, trackAt(t, d, p), wide)) n++;
       if (n > most) {
         most = n;
         best = { dir, length };
@@ -726,7 +738,7 @@ export class Game {
     this.s.totals.fromSales += value;
     this.s.totals.sold++;
     this.s.towers = this.s.towers.filter((o) => o !== t);
-    this.s.bars = this.s.bars.filter((b) => b.by !== t.id);
+    this.s.cakes = this.s.cakes.filter((b) => b.by !== t.id);
     this.stale();
     this.emit({ t: 'sold', by: t.id, k: t.k, player, x: t.x, y: t.y });
     return { ok: true, cost: -value };
@@ -771,7 +783,7 @@ export class Game {
 
   turn(id: number, dir: number, player = 0): Check {
     const t = this.tower(id);
-    if (!t || !['chair', 'fan', 'copy'].includes(TOWERS[t.k].role) || !DIRS[dir]) return no('That one does not turn.');
+    if (!t || !['chair', 'fan', 'drawer', 'copy'].includes(TOWERS[t.k].role) || !DIRS[dir]) return no('That one does not turn.');
     if (!this.mayTouch(t, player)) return no('That is not your tower.');
     t.dir = dir;
     t.roll = 0;
@@ -787,7 +799,7 @@ export class Game {
     if (!t || (role !== 'mortar' && role !== 'cord')) return no('There is nothing to aim.');
     if (!this.mayTouch(t, player)) return no('That is not your tower.');
     if (!this.board.inside(tx, ty)) return no('That is outside the office.');
-    if (role === 'cord' && hyp(tx + 0.5 - t.x, ty + 0.5 - t.y) > this.stats(t).range + 0.01) return no('The cord is not that long.');
+    if (role === 'cord' && hyp(tx + 0.5 - t.x, ty + 0.5 - t.y) > this.stats(t).range + 0.01) return no('The roll is not that long.');
     t.ax = tx + 0.5;
     t.ay = ty + 0.5;
     t.aimed = true;
@@ -852,11 +864,11 @@ export class Game {
     for (const f of here) {
       f.stunT = Math.max(f.stunT, E.CAD_FREEZE);
       f.stunTakes = 1;
-      if (COLLEAGUES[f.k].boss) damage(this, f, f.max * E.CAD_BOSS, { box: true, hit: false });
+      if (COLLEAGUES[f.k].boss) damage(this, f, f.max * E.CAD_BOSS, { box: 'breaks', hit: false });
       else if (!worst || f.hp + f.shield > worst.hp + worst.shield) worst = f;
     }
     if (worst) {
-      damage(this, worst, worst.hp + worst.shield + 1, { box: true, hit: false });
+      damage(this, worst, worst.hp + worst.shield + 1, { box: 'breaks', hit: false });
       killed(this, worst, 0.35);
     }
     for (const f of here) if (f.gone && f !== worst) killed(this, f, 0.35);
@@ -967,9 +979,9 @@ export class Game {
     stepBosses(this);
     stepAuras(this);
     stepTowers(this);
+    stepCakes(this);
     stepFoes(this);
     stepPiles(this);
-    stepBars(this);
     stepCraters(this);
     if (s.clouds.length) {
       for (const c of s.clouds) c.life -= E.DT;
@@ -1007,7 +1019,7 @@ export class Game {
   }
 
   aims(k: string, t?: Tower): boolean {
-    return needsSight({ role: t ? this.role(t) : TOWERS[k].role });
+    return needsSight(TOWERS[(t ? (this.original(t) ?? t) : { k }).k]);
   }
 }
 
@@ -1044,7 +1056,7 @@ export function freshState(level: LevelDef, o: Options): State {
     foes: [],
     towers: [],
     piles: [],
-    bars: [],
+    cakes: [],
     shells: [],
     craters: [],
     clouds: [],

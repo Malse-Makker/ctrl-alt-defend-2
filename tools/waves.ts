@@ -12,21 +12,23 @@ import { THEMES, type Theme } from './themes';
 const GAP: Record<string, [number, number]> = {
   intern: [0.62, 0.38],
   newhire: [1.0, 0.62],
-  chaser: [0.24, 0.12],
-  requester: [1.3, 0.9],
-  chatterbox: [2.2, 1.5],
-  oldguard: [2.0, 1.2],
-  boardmember: [2.0, 1.3],
-  impersonator: [1.0, 0.55],
-  coldcaller: [1.1, 0.7],
-  phonecaller: [1.7, 1.0],
-  birthday: [2.2, 1.6],
+  courier: [0.24, 0.12],
+  longcoat: [1.3, 0.9],
+  sleepyhead: [1.4, 0.9],
+  safety: [1.8, 1.2],
+  ficus: [1.0, 0.55],
+  baker: [2.2, 1.6],
+  archivist: [2.0, 1.2],
+  oldhand: [1.9, 1.2],
+  speakerphone: [1.8, 1.1],
+  itguy: [2.2, 1.5],
+  guide: [2.2, 1.6],
 };
 
 /** More people than this in one group is a blur: the rest of the weight makes them heavier. */
-const MOST: Record<string, number> = { chaser: 42, intern: 40, newhire: 32, requester: 24, coldcaller: 24, impersonator: 22, phonecaller: 16 };
+const MOST: Record<string, number> = { courier: 42, intern: 40, newhire: 32, longcoat: 24, sleepyhead: 20, ficus: 24, speakerphone: 16 };
 
-/** "intern 3, newhire 2, =oldguard 1": shares of the wave's weight, and people who always come. */
+/** "intern 3, newhire 2, =archivist 1": shares of the wave's weight, and people who always come. */
 export function compose(t: Theme, scale: number): string[] {
   const n = t.waves.length;
   return t.waves.map((line, i) => {

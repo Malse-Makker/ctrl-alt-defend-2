@@ -65,8 +65,8 @@ describe('a team', () => {
     r.start(0, 7);
     const g = r.game!;
     const spot = { tx: -1, ty: -1 };
-    for (let ty = 0; ty < g.board.h && spot.tx < 0; ty++) for (let tx = 0; tx < g.board.w; tx++) if (g.canPlace('autoreply', tx, ty, 1).ok) Object.assign(spot, { tx, ty });
-    expect(r.command(1, { c: 'place', k: 'autoreply', ...spot })).toBeNull();
+    for (let ty = 0; ty < g.board.h && spot.tx < 0; ty++) for (let tx = 0; tx < g.board.w; tx++) if (g.canPlace('stapler', tx, ty, 1).ok) Object.assign(spot, { tx, ty });
+    expect(r.command(1, { c: 'place', k: 'stapler', ...spot })).toBeNull();
     const id = g.s.towers[0].id;
     expect(r.command(0, { c: 'sell', id })).toBe('That is not your tower.');
     const before = g.s.wallets.reduce((a, b) => a + b, 0);

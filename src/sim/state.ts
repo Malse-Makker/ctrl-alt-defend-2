@@ -6,8 +6,8 @@ import type { TargetMode, Tiers } from './data/towers';
 export type Mode = 'career' | 'bossrush' | 'endless';
 export type Phase = 'plan' | 'running' | 'won' | 'lost';
 export type EndReason = 'won' | 'burnout' | 'gaveup';
-/** Why a tower is quiet: chatting, a crying fit, no internet, a phone call, an audit. */
-export type Quiet = 'chat' | 'cry' | 'net' | 'phone' | 'audit';
+/** Why a tower is quiet: somebody is restarting it, a crying fit, no internet, a phone call, an audit. */
+export type Quiet = 'off' | 'cry' | 'net' | 'phone' | 'audit';
 
 export interface Foe {
   id: number;
@@ -27,7 +27,6 @@ export interface Foe {
   born: number;
   slow: number;
   slowT: number;
-  aura: number;
   haste: number;
   stunT: number;
   stunTakes: number;
@@ -39,9 +38,9 @@ export interface Foe {
   bleed: number;
   bleedT: number;
   bleedBy: number;
-  /** The bleeding is a song: it jumps to whoever they walk next to, and may go through boxes. */
+  /** What they carry around with them, and pass on to whoever they walk next to: a tune (1) or a smell (2). */
   worm: 0 | 1 | 2;
-  /** The tower whose number they are waiting for. */
+  /** The tower that keeps them waiting: a number, or cake. */
   wait: number;
   /** How the wind changes their pace. */
   wind: number;
@@ -53,6 +52,8 @@ export interface Foe {
   /** Seconds of caffeine left, and how much faster it makes them. */
   buzz: number;
   buzzBy: number;
+  /** The Sleepyhead has been hit. */
+  awake: boolean;
   phase: 1 | 2 | 3;
   callT: number;
   actT: number;
@@ -73,7 +74,7 @@ export interface Tower {
   /** What each player put in. */
   paid: number[];
   cd: number;
-  /** Second timer: the brew, the ability, the double smash. */
+  /** Second timer: the brew, the thing in the microwave, the gust, the heat. */
   t2: number;
   pot: number;
   quiet: Quiet | null;
@@ -89,12 +90,10 @@ export interface Tower {
   rolling: number;
   chair: number;
   knocked: number[];
-  /** Whom this tower is busy with (waiting, in the light, on the cord), and a number for each: heat, or the tick it is over. */
+  /** Whom this tower is busy with (waiting, in the light, on the tape), and a number for each: heat, or the tick it is over. */
   who: number[];
   when: number[];
-  /** Keys in this line, colleagues in the bin. */
-  count: number;
-  /** The tomato timer: where it lobs. The landline: where the cord ends. */
+  /** The catapult: where it lands. The tape: where the strip ends. */
   ax: number;
   ay: number;
   /** Somebody chose that place. */
@@ -116,7 +115,7 @@ export interface Pile {
   hit: number[];
 }
 
-export interface Barrier {
+export interface Cake {
   id: number;
   by: number;
   track: number;
@@ -125,10 +124,10 @@ export interface Barrier {
   y: number;
   dx: number;
   dy: number;
+  /** Slices left, and how many there were. */
   hp: number;
   max: number;
   life: number;
-  thorns: number;
 }
 
 export interface Shell {
@@ -233,7 +232,7 @@ export interface State {
   foes: Foe[];
   towers: Tower[];
   piles: Pile[];
-  bars: Barrier[];
+  cakes: Cake[];
   shells: Shell[];
   craters: Crater[];
   clouds: Cloud[];
@@ -264,7 +263,7 @@ export type Ev =
   | { t: 'wave'; n: number; of: number; boss: boolean; early: number }
   | { t: 'salary'; n: number }
   | { t: 'spawn'; id: number; k: string }
-  | { t: 'shot'; by: number; foe: number; fx: number; fy: number; x: number; y: number; fly: number; dmg: number; blocked: boolean; dead: boolean; how: 'shot' | 'hop' | 'tack' | 'slam' | 'chair' | 'splat' | 'bell' | 'served' | 'trip' | 'land' }
+  | { t: 'shot'; by: number; foe: number; fx: number; fy: number; x: number; y: number; fly: number; dmg: number; blocked: boolean; dead: boolean; how: 'shot' | 'hop' | 'tack' | 'slam' | 'chair' | 'splat' | 'served' | 'stuck' }
   | { t: 'kill'; id: number; k: string; x: number; y: number; pay: number; after: number }
   | { t: 'leak'; id: number; k: string; focus: number }
   | { t: 'split'; id: number; into: string; n: number }
@@ -279,13 +278,13 @@ export type Ev =
   | { t: 'boxes'; tx: number; ty: number; player: number }
   | { t: 'gift'; from: number; to: number; n: number }
   | { t: 'pulse'; by: number; r: number; stun: boolean }
-  | { t: 'burst'; by: number; r: number; hits: number }
-  | { t: 'bell'; by: number; r: number }
+  | { t: 'pop'; by: number; x: number; y: number; r: number; hits: number }
   | { t: 'ticket'; by: number; id: number; n: number }
   | { t: 'gust'; by: number; hits: number }
-  | { t: 'mailed'; by: number; id: number; fx: number; fy: number; x: number; y: number }
+  | { t: 'cup'; by: number; id: number }
+  | { t: 'drawer'; by: number; dirs: number[] }
+  | { t: 'cake'; by: number; id: number; x: number; y: number }
   | { t: 'tacks'; by: number; pile: number }
-  | { t: 'smash'; by: number; x: number; y: number; r: number }
   | { t: 'roll'; by: number }
   | { t: 'lob'; by: number; x: number; y: number; fly: number }
   | { t: 'boom'; by: number; x: number; y: number; r: number }
@@ -293,6 +292,8 @@ export type Ev =
   | { t: 'calls'; id: number; n: number }
   | { t: 'cry'; id: number; r: number }
   | { t: 'puff'; id: number }
+  | { t: 'woke'; id: number }
+  | { t: 'swapped'; id: number; a: number; b: number }
   | { t: 'swept'; id: number; n: number }
   | { t: 'mopped'; by: number }
   | { t: 'audit'; k: string }

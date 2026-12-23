@@ -1,13 +1,14 @@
 // What bosses do besides walking.
 import { COLLEAGUES } from '../data/colleagues';
 import { TOWERS } from '../data/towers';
+import { offCord } from '../board';
 import { DT } from '../economy';
 import type { Game } from '../game';
 import { hyp } from '../math';
 import type { Foe } from '../state';
 import { spawnFoe } from './foes';
 
-/** Through the side door if this floor has one, otherwise next to him. */
+/** Through the side door if this floor has one, otherwise right behind the boss. */
 function callIn(g: Game, boss: Foe, who: string, n: number): void {
   const door = g.board.door;
   for (let i = 0; i < n; i++) spawnFoe(g, who, door ?? boss.track, (door !== null ? 0 : boss.d) - 0.35 * (i + 1) - g.between(0, 0.15), true);
@@ -18,16 +19,10 @@ export function stepBosses(g: Game): void {
   for (const f of [...s.foes]) {
     const b = COLLEAGUES[f.k].boss;
     if (!b || f.gone || !g.onFloor(f)) continue;
-    if (b.sweep) {
-      const { r, mop } = b.sweep;
-      const before = s.piles.length;
-      s.piles = s.piles.filter((p) => hyp(p.x - f.x, p.y - f.y) > r);
-      if (s.piles.length < before) g.emit({ t: 'swept', id: f.id, n: before - s.piles.length });
-      for (const t of s.towers) {
-        if (TOWERS[t.k].role !== 'zone' || hyp(t.x - f.x, t.y - f.y) > g.stats(t).range + 0.2) continue;
-        if (t.mop <= 0) g.emit({ t: 'mopped', by: t.id });
-        t.mop = mop;
-      }
+    if (b.sweep) sweep(g, f, b.sweep);
+    if (b.swap && (f.actT -= DT) <= 0) {
+      f.actT = f.phase >= 3 ? b.swap.every3 : b.swap.every;
+      trade(g, f);
     }
     if (b.audit && (f.actT -= DT) <= 0) {
       f.actT = f.phase >= 3 ? b.audit.every3 : b.audit.every;
@@ -58,7 +53,43 @@ export function stepBosses(g: Game): void {
   }
 }
 
-/** Every time he loses a third he changes his approach. */
+/** Nothing stays on the floor, and somebody finally opens a window. */
+function sweep(g: Game, f: Foe, { r, mop }: { r: number; mop: number }): void {
+  const s = g.s;
+  const away = (p: { x: number; y: number }): boolean => hyp(p.x - f.x, p.y - f.y) > r;
+  const before = s.piles.length + s.cakes.length + s.craters.length;
+  s.piles = s.piles.filter(away);
+  s.cakes = s.cakes.filter(away);
+  s.craters = s.craters.filter(away);
+  const n = before - s.piles.length - s.cakes.length - s.craters.length;
+  if (n) g.emit({ t: 'swept', id: f.id, n });
+  for (const t of s.towers) {
+    const role = g.role(t);
+    const near = role === 'zone' ? hyp(t.x - f.x, t.y - f.y) <= g.stats(t).range + 0.2 : role === 'cord' && g.cords(t).some((l) => offCord(l, f) <= r * 0.6);
+    if (!near) continue;
+    if (t.mop <= 0) g.emit({ t: 'mopped', by: t.id });
+    t.mop = mop;
+  }
+}
+
+/** Two towers that fit in each other's place trade it. */
+function trade(g: Game, f: Foe): void {
+  const list = g.s.towers;
+  if (list.length < 2) return;
+  for (let i = 0; i < 12; i++) {
+    const a = g.pick(list);
+    const b = g.pick(list);
+    if (a.k === b.k || g.tileWhy(a.k, b.tx, b.ty) || g.tileWhy(b.k, a.tx, a.ty)) continue;
+    [a.tx, a.ty, a.x, a.y, b.tx, b.ty, b.x, b.y] = [b.tx, b.ty, b.x, b.y, a.tx, a.ty, a.x, a.y];
+    g.settle(a);
+    g.settle(b);
+    g.stale();
+    g.emit({ t: 'swapped', id: f.id, a: a.id, b: b.id });
+    return;
+  }
+}
+
+/** Every time a boss loses a third, the approach changes. */
 export function bossPhase(g: Game, f: Foe): void {
   const b = COLLEAGUES[f.k].boss!;
   const left = f.hp / f.max;

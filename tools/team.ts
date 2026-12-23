@@ -66,10 +66,10 @@ try {
   check('only the host can start', (await b.p.evaluate("document.querySelector('.meeting .go2').disabled")) === true);
   await press(a.p, 'Clock in together');
   await Promise.all([until(a.p, 'flow.round&&!flow.busy'), until(b.p, 'flow.round&&!flow.busy')]);
-  await place(a.p, 'autoreply');
+  await place(a.p, 'stapler');
   // The same spot would be refused, so the guest waits until the first one stands.
   await until(b.p, 'flow.round.g.s.towers.length===1');
-  await place(b.p, 'autoreply');
+  await place(b.p, 'stapler');
   await until(a.p, 'flow.round.g.s.towers.length===2');
   await until(b.p, 'flow.round.g.s.towers.length===2');
   check('two owners', JSON.stringify(await a.p.evaluate('flow.round.g.s.towers.map(t=>t.owner).sort()')) === '[0,1]');

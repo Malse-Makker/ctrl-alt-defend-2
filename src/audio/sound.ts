@@ -5,7 +5,7 @@ import { Band, type Mood } from './band';
 export type { Sfx } from './sfx';
 
 /** Seconds that have to pass before the same sound plays again, and how many may sound at once. */
-const GAP: Partial<Record<Sfx, number>> = { mail: 0.05, type: 0.04, hit: 0.045, tack: 0.05, pop: 0.035, clank: 0.08, ticket: 0.09, gate: 0.12, coffee: 0.12, staple: 0.05, knock: 0.06, sheets: 0.08, folder: 0.06, splat: 0.08, ding: 0.12, ring: 0.3, wind: 0.6, suck: 0.2, next: 0.25, crinkle: 0.12, sizzle: 0.4 };
+const GAP: Partial<Record<Sfx, number>> = { mail: 0.05, hit: 0.045, tack: 0.05, pop: 0.035, clank: 0.08, ticket: 0.09, gate: 0.12, coffee: 0.12, staple: 0.05, knock: 0.06, slam: 0.09, rip: 0.09, splat: 0.08, ring: 0.3, wind: 0.6, next: 0.25, sizzle: 0.4, zap: 0.15, woke: 0.1, boing: 0.08, firework: 0.06 };
 
 export interface Volumes {
   sfx: number;

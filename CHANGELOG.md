@@ -2,6 +2,28 @@
 
 What changed for players, newest first.
 
+## [0.22.0] - 2026-12-23
+
+Every tower and every colleague is new: what they are, what they do, what you can buy for them and what they look like.
+
+Towers are plain office objects now, and they do what they do in a real office, only far too well. An upgrade path is a part of the object, and you can see every upgrade on it.
+
+- New: Computer, Loudspeaker, Filing Cabinet, Microwave, Telephone, Desk Lamp, Tape Dispenser, Birthday Cake.
+- Rebuilt: Coffee Machine, Stapler, Take a Number, Thumbtacks, Desk Fan, Ruler Catapult, Copier, Office Chair.
+- Gone: Auto-Reply, Typewriter, Shredder, Headphones, Landline, Pomodoro, Overhead Projector, Internal Mail, Keyboard Smash.
+- One rule for boxes: whoever carries one has no hands free. Staples bounce off and mail goes unread, but a smell, a tack, tape, light or cake goes past the box, and something heavy breaks it.
+
+Colleagues have one habit each, and you can see it before it happens.
+
+- The Courier is on roller skates, so wind and pushes work twice as hard.
+- The Long Coat is two Interns in one coat.
+- The Sleepyhead shuffles until the first hit, and then runs.
+- The Ficus walks behind a plant. Towers that aim see the plant.
+- The IT Guy turns DIGITAL towers off, and back on when he has left.
+- The Archivist, the Safety Officer, the Old Hand, the Speakerphone, the Home Baker and the Tour Guide each ask for something else.
+- Most floors have another boss at the end. The Facilities Manager is new and swaps two of your towers.
+- Hot Desks and The Merger pay a bit more.
+
 ## [0.21.0] - 2026-12-22
 
 Three more floors are redrawn from scratch.

@@ -12,6 +12,28 @@ HIP, NECK, SHO = 0.40, 0.80, 0.735
 
 
 def shoe(m, x, c):
+    if c == 'skates':
+        # boots on eight wheels
+        m.ball(0.062, 0.05, 0.105, at=(x, 0.1, 0.035), c='chalk', s='gloss', seg=10, rings=6)
+        m.cyl(0.056, 0.08, at=(x, 0.1, 0.0), c='chalk', s='gloss', seg=10)
+        m.box(0.09, 0.02, 0.22, at=(x, 0.055, 0.03), c='chrome', s='metal', b=0.005)
+        for sx in (-0.042, 0.042):
+            for z in (-0.05, 0.11):
+                m.cyl(0.034, 0.03, at=(x + sx - 0.015, 0.034, z), c='mustard', seg=10, r=(0, 0, -90))
+        return
+    if c == 'slippers':
+        m.ball(0.082, 0.055, 0.125, at=(x, 0.05, 0.045), c='pink', s='fabric', seg=12, rings=7)
+        for sx in (-1, 1):
+            m.ball(0.018, 0.05, 0.014, at=(x + sx * 0.028, 0.115, 0.03), c='pink', s='fabric', seg=7, rings=6, r=(-34, 0, sx * -10))
+            m.ball(0.009, at=(x + sx * 0.026, 0.085, 0.145), c='ink', seg=6, rings=5)
+        m.ball(0.014, at=(x, 0.066, 0.168), c='tomato', seg=7, rings=5)
+        return
+    if c == 'boots':
+        m.ball(0.07, 0.058, 0.115, at=(x, 0.052, 0.035), c='leather', s='matte', seg=10, rings=6)
+        m.ball(0.068, 0.054, 0.06, at=(x, 0.052, 0.098), c='steel', s='metal', seg=10, rings=6)
+        m.cyl(0.062, 0.1, at=(x, 0.04, 0.0), c='leather', s='matte', seg=10)
+        m.box(0.13, 0.03, 0.22, at=(x, 0, 0.035), c='ink', s='matte', b=0.01)
+        return
     m.ball(0.062, 0.05, 0.105, at=(x, 0.045, 0.035), c=c, s='gloss', seg=10, rings=6)
     m.box(0.115, 0.025, 0.2, at=(x, 0, 0.035), c='ink', s='matte', b=0.01)
 
@@ -19,7 +41,8 @@ def shoe(m, x, c):
 def person(name, *, skin='skin1', hair='h_brown', hairdo='short', top='mustard', shirt='chalk', tie=None, legs='slate',
            shoes='leather', jacket=True, wide=1.0, tall=1.0, skirt=None, glasses=None, beard=None, tache=None, lapel=None,
            arms='swing', sleeve=None, belly=0.0, collar=True, brow=None, flare=1.0, extra=None, headscale=1.0):
-    """arms: 'swing' (walk), 'carry' (both hands in front), 'left'/'right' (that one is held up in front)."""
+    """arms: 'swing' (walk), 'carry' (both hands in front), 'left'/'right' (that one is held up in front),
+    'up' (both hands over the head). shoes: a colour, or 'skates', 'slippers' or 'boots'."""
     m = Model(name)
     w = wide
     sl = sleeve or top
@@ -62,10 +85,12 @@ def person(name, *, skin='skin1', hair='h_brown', hairdo='short', top='mustard',
     # arms
     hy = y0 + 0.335
     for side, part, anim in ((-1, 'armL', ARML), (1, 'armR', ARMR)):
-        up = arms == 'carry' or (arms == 'left' and side < 0) or (arms == 'right' and side > 0)
+        up = arms in ('carry', 'up') or (arms == 'left' and side < 0) or (arms == 'right' and side > 0)
         x = side * 0.186 * w
         with m.part(part, (x, hy, 0), CARRY if up else anim):
-            if up:
+            if arms == 'up':
+                pts = [(x, hy, 0), (x + side * 0.1, hy + 0.13, 0.02), (x + side * 0.1, hy + 0.42, 0.04)]
+            elif up:
                 pts = [(x, hy, 0), (x + side * 0.045, hy - 0.13, 0.03), (x - side * 0.02, hy - 0.17, 0.2)]
             else:
                 pts = [(x, hy, 0), (x + side * 0.03, hy - 0.14, 0.0), (x + side * 0.035, hy - 0.275, 0.035)]
@@ -116,6 +141,11 @@ def hairstyle(m, kind, c):
         m.ball(0.202, 0.241, 0.2, at=(0, 0.014, -0.012), c=c, s=s, seg=20, rings=8, cut=(0, 86), r=(-34, 0, 0))
         for x in (-0.09, -0.03, 0.03, 0.09):
             m.tube([(x, 0.15, 0.12), (x * 1.1, 0.23, 0.0), (x * 1.2, 0.2, -0.17), (x * 1.3, 0.16, -0.27)], [0.03, 0.045, 0.04, 0.008], c, s, seg=6, smooth=2)
+    elif kind == 'cap':
+        # what sticks out from under a hat
+        for sx in (-1, 1):
+            m.ball(0.04, 0.09, 0.1, at=(sx * 0.168, 0.0, -0.05), c=c, s=s, seg=10, rings=6)
+        m.ball(0.165, 0.11, 0.07, at=(0, -0.03, -0.145), c=c, s=s, seg=12, rings=6)
     elif kind == 'bald':
         for sx in (-1, 1):
             m.ball(0.05, 0.085, 0.12, at=(sx * 0.158, 0.0, -0.05), c=c, s=s, seg=10, rings=6)
@@ -162,208 +192,385 @@ def intern():
     return person('intern', skin='skin1', hair='h_brown', hairdo='mop', top='mustard', legs='walnut', shoes='chalk', jacket=False, wide=0.92, extra=ex, collar=True)
 
 
-def newhire():
-    def ex(m, k):
-        hy = k['hy']
-        with m.part('box', (0, hy, 0), CARRY):
-            # the box with everything from the old job
-            m.box(0.42, 0.25, 0.27, at=(0, hy - 0.26, 0.31), c='cork', s='paper', b=0.012)
-            m.box(0.1, 0.035, 0.006, at=(0, hy - 0.12, 0.447), c='walnut_d', s='matte', b=0.003)
-            m.box(0.445, 0.02, 0.05, at=(0, hy - 0.02, 0.455), c='cork', s='paper', b=0.006, r=(35, 0, 0))
-            m.cyl(0.05, 0.08, at=(-0.11, hy - 0.05, 0.3), c='clay', s='matte', seg=10, top=0.06)
-            for a in range(0, 360, 60):
-                m.ball(0.022, 0.085, 0.012, at=(-0.11 + 0.035 * math.cos(math.radians(a)), hy + 0.09, 0.3 + 0.035 * math.sin(math.radians(a))), c='leaf_l', s='leaf', seg=6, rings=6, r=(0, -a, -22))
-            m.box(0.13, 0.16, 0.02, at=(0.09, hy - 0.05, 0.34), c='walnut', s='wood', b=0.006, r=(-12, 10, 0))
-            m.box(0.1, 0.12, 0.006, at=(0.09, hy - 0.03, 0.354), c='sky', s='paper', b=0.002, r=(-12, 10, 0))
-            m.tube([(0.16, hy - 0.05, 0.24), (0.165, hy + 0.12, 0.23)], 0.014, 'tomato', 'gloss', seg=6)
-    return person('newhire', skin='skin3', hair='h_black', hairdo='short', top='petrol', tie='mustard', legs='petrol_d', shoes='ink', arms='carry', wide=1.08, extra=ex)
-
-
-def chaser():
-    def ex(m, k):
-        y0, hy = k['y0'], k['hy']
-        with m.part('body', (0, HIP, 0), BODY):
-            # the tie has not caught up yet
-            m.tube([(0.02, y0 + 0.35, 0.1), (0.07, y0 + 0.4, 0.06), (0.1, y0 + 0.4, -0.1), (0.13, y0 + 0.44, -0.26), (0.12, y0 + 0.39, -0.36)], [0.018, 0.028, 0.034, 0.04, 0.02], 'ink', 'fabric', seg=6, smooth=3, flat=0.35)
-        with m.part('armR', (0.186 * 0.86, hy, 0), CARRY):
-            m.box(0.15, 0.15, 0.01, at=(0.13, hy - 0.16, 0.27), c='mustard', s='paper', b=0.003, r=(-20, 8, 6))
-            m.box(0.15, 0.15, 0.01, at=(0.15, hy - 0.14, 0.255), c='chalk', s='paper', b=0.003, r=(-20, -4, -10))
-    return person('chaser', skin='skin2', hair='h_red', hairdo='swept', top='rose', legs='plum', shoes='chalk', arms='right', wide=0.86, tall=1.06, extra=ex, flare=1.15)
-
-
 # hands: carried things hang on a part called 'box' that moves with both arms
 def held(m, k, x=0.0, show=''):
     return m.part('box' + show, (x, k['hy'], 0), CARRY, show)
 
 
-def requester():
+def on_body(m):
+    return m.part('body', (0, HIP, 0), BODY)
+
+
+def on_head(m, k):
+    return m.part('head', (0, k['y0'] + 0.4, 0), HEAD)
+
+
+def band(m, k, y, h, c, r=0.176, s='fabric'):
+    """A strip round the chest."""
+    y0 = k['y0']
+    m.lathe([(r * 0.9, y0 + y), (r, y0 + y), (r, y0 + y + h), (r * 0.9, y0 + y + h)], c=c, s=s, seg=20, sq=(1, 0.78))
+
+
+def newhire():
     def ex(m, k):
-        y0, hy = k['y0'], k['hy']
+        y0, hy, f = k['y0'], k['hy'], k['front']
+        with on_body(m):
+            # HELLO, and room for a name
+            m.box(0.11, 0.08, 0.012, at=(-0.085, y0 + 0.19, f - 0.012), c='tomato', s='paper', b=0.004, r=(-8, 0, 5))
+            m.box(0.095, 0.042, 0.014, at=(-0.087, y0 + 0.2, f - 0.01), c='chalk', s='paper', b=0.003, r=(-8, 0, 5))
+        with m.part('armL', (-0.19, hy, 0), ARML):
+            # the price is still on the sleeve
+            m.tube([(-0.25, hy - 0.16, 0.03), (-0.29, hy - 0.2, 0.05)], 0.004, 'ink', 'fabric', seg=4)
+            m.box(0.05, 0.075, 0.008, at=(-0.3, hy - 0.28, 0.055), c='chalk', s='paper', b=0.002, r=(0, -20, 10))
+        with m.part('armR', (0.19, hy, 0), CARRY):
+            # a balloon from the whole team
+            m.tube([(0.17, hy - 0.16, 0.24), (0.2, hy + 0.12, 0.2), (0.27, hy + 0.42, 0.1)], 0.005, 'chalk', 'fabric', seg=4, smooth=3)
+            m.ball(0.13, 0.155, 0.13, at=(0.27, hy + 0.58, 0.1), c='mustard', s='gloss', seg=18, rings=12)
+            m.cyl(0.02, 0.025, at=(0.27, hy + 0.408, 0.1), c='mustard', s='gloss', seg=8, top=0.008)
+            m.text('HI', 0.13, at=(0.27, hy + 0.54, 0.231), c='tomato', depth=0.006)
+    return person('newhire', skin='skin3', hair='h_black', hairdo='short', top='petrol', lapel='petrol_d', tie='mustard', legs='petrol_d', shoes='ink', arms='right', wide=1.06, extra=ex)
+
+
+def courier():
+    def ex(m, k):
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with on_head(m, k):
+            m.ball(0.215, 0.21, 0.225, at=(0, hc + 0.045, -0.012), c='chalk', s='gloss', seg=20, rings=9, cut=(0, 92), r=(-10, 0, 0))
+            for x in (-0.09, 0, 0.09):
+                m.box(0.022, 0.02, 0.27, at=(x, hc + 0.225 - abs(x) * 0.42, -0.02), c='tomato', b=0.006, r=(4, 0, -x * 220))
+            m.tube([(-0.185, hc + 0.0, 0.02), (-0.13, hc - 0.15, 0.09), (0, hc - 0.195, 0.11), (0.13, hc - 0.15, 0.09), (0.185, hc + 0.0, 0.02)], 0.011, 'ink', 'fabric', seg=5, smooth=3)
+        with on_body(m):
+            band(m, k, 0.15, 0.06, 'chalk')
+            m.tube([(-0.13, y0 + 0.37, 0.04), (0.02, y0 + 0.22, f + 0.006), (0.17, y0 + 0.02, 0.07)], 0.018, 'ink', 'fabric', seg=6, smooth=3, flat=0.5)
+            # the bag, and it is not empty
+            m.pad(0.34, 0.27, 0.17, at=(0.02, y0 + 0.04, -f - 0.075), c='petrol', s='fabric', b=0.045, n=2, r=(0, 0, 8))
+            m.pad(0.35, 0.13, 0.05, at=(0.0, y0 + 0.17, -f - 0.155), c='petrol_d', s='fabric', b=0.02, n=2, r=(0, 0, 8))
+            m.tube([(-0.09, y0 + 0.24, -f - 0.07), (-0.13, y0 + 0.42, -f - 0.1)], 0.035, 'cork', 'paper', seg=9)
+        for sx, part, anim in ((-1, 'legL', LEGL), (1, 'legR', LEGR)):
+            with m.part(part, (sx * 0.075, HIP, 0), anim):
+                m.ball(0.052, 0.055, 0.04, at=(sx * 0.075, 0.25, 0.05), c='mustard', s='gloss', seg=10, rings=6)
+        with m.part('armR', (0.17, hy, 0), CARRY):
+            m.box(0.2, 0.13, 0.15, at=(0.15, hy - 0.2, 0.31), c='oak', s='paper', b=0.008, r=(0, -12, 0))
+            m.box(0.05, 0.133, 0.153, at=(0.15, hy - 0.2015, 0.31), c='cork', s='gloss', b=0.003, r=(0, -12, 0))
+    return person('courier', skin='skin4', hair='h_black', hairdo='cap', top='tomato', legs='skin4', shoes='skates', jacket=False, arms='right', wide=0.9, tall=1.04, skirt=None, extra=ex, flare=0.72)
+
+
+def longcoat():
+    T = 1.72
+
+    def ex(m, k):
+        y0, hc, hy = k['y0'], k['hc'], k['hy']
+        with m.part('body', (0, 0.4, 0), BODY):
+            # one coat, two people
+            m.lathe([(0.12, 0.13), (0.25, 0.1), (0.262, 0.1), (0.262, 0.115), (0.225, 0.42), (0.232, 0.6), (0.205, y0 + 0.02), (0.196, y0 + 0.2), (0.19, y0 + 0.33), (0.13, y0 + 0.4), (0.07, y0 + 0.42)], c='cork', s='fabric', seg=24, sq=(1, 0.82))
+            m.box(0.05, 0.86, 0.02, at=(0.028, 0.14, 0.196), c=mix('cork', 'walnut_d', 0.25), s='fabric', b=0.006, r=(-2, 0, 0))
+            for y in (0.2, 0.35, 0.86, 0.98):
+                m.cyl(0.02, 0.012, at=(-0.03, y, 0.195), c='walnut_d', seg=10, r=(90, 0, 0))
+            # somebody is looking out between the buttons
+            m.ball(0.1, 0.075, 0.03, at=(0, 0.6, 0.182), c='ink', s='matte', seg=18, rings=8)
+            for sx in (-1, 1):
+                m.ball(0.031, 0.036, 0.016, at=(sx * 0.038, 0.61, 0.2), c='chalk', s='gloss', seg=12, rings=8)
+                m.ball(0.015, 0.019, 0.01, at=(sx * 0.038 + 0.006, 0.608, 0.214), c='ink', s='gloss', seg=8, rings=6)
+                # and holding it shut
+                m.ball(0.045, 0.036, 0.034, at=(sx * 0.055, 0.51, 0.205), c='skin1', s='skin', seg=9, rings=6, r=(0, 0, sx * 24))
+                # the collar is up
+                m.slab([(0, 0), (sx * 0.15, -0.02), (sx * 0.13, 0.12), (sx * 0.03, 0.08)], 0.02, at=(sx * 0.03, y0 + 0.34, 0.12), c='cork', s='fabric', r=(-76, sx * 26, 0), b=0.006)
+            m.ring(0.222, 0.02, at=(0, 0.44, 0), c='walnut', s='fabric', seg=24, tseg=6, sq=(1, 0.82))
+            m.box(0.07, 0.06, 0.02, at=(0.02, 0.41, 0.19), c='brass', s='metal', b=0.006)
+        with on_head(m, k):
+            m.lathe([(0, 0.1), (0.25, 0.095), (0.268, 0.11), (0.25, 0.12), (0.2, 0.13), (0.195, 0.24), (0.17, 0.29), (0.09, 0.275), (0, 0.27)], at=(0, hc + 0.0, -0.04), c='walnut_d', s='fabric', seg=22, r=(-10, 0, 0))
+            m.ring(0.2, 0.017, at=(0, hc + 0.142, -0.066), c='tomato', s='fabric', seg=22, tseg=6, r=(-10, 0, 0))
+            # stuck on, and not quite straight
+            m.tube([(-0.115, hc - 0.115, 0.15), (-0.05, hc - 0.08, 0.19), (0, hc - 0.09, 0.197), (0.05, hc - 0.075, 0.19), (0.115, hc - 0.09, 0.15)], [0.01, 0.034, 0.024, 0.034, 0.01], 'ink', 'matte', seg=6, smooth=2)
+    return person('longcoat', skin='skin2', hair='h_brown', hairdo='cap', top='cork', legs='walnut', shoes='chalk', wide=0.95, tall=T, sleeve='cork', collar=False, jacket=False, extra=ex)
+
+
+def sleepyhead():
+    def ex(m, k):
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with on_body(m):
+            for i in range(-2, 3):
+                m.box(0.012, 0.34, 0.012, at=(i * 0.055, y0 - 0.03, f - 0.004 - abs(i) * 0.013), c='chalk', s='fabric', b=0.003, r=(-3, 0, 0))
+            for i in range(3):
+                m.ball(0.014, at=(0.0, y0 + 0.05 + i * 0.09, f + 0.006), c='mustard', seg=8, rings=5)
+            m.slab([(-0.02, 0), (0.02, 0), (0.036, 0.13), (0, 0.17), (-0.036, 0.13)], 0.012, at=(0.03, y0 + 0.32, f + 0.004), c='tomato', s='fabric', r=(88, 0, -14), b=0.003)
+        with on_head(m, k):
+            # straight off the night train
+            m.tube([(-0.1, hc - 0.21, 0.15), (-0.19, hc - 0.2, 0.05), (-0.17, hc - 0.19, -0.1), (0, hc - 0.18, -0.17), (0.17, hc - 0.19, -0.1), (0.19, hc - 0.2, 0.05), (0.1, hc - 0.21, 0.15)], 0.062, 'plum', 'fabric', seg=10, smooth=3)
+        with m.part('asleep', (0, y0 + 0.4, 0), HEAD, 'a==0'):
+            m.pad(0.33, 0.12, 0.05, at=(0, hc - 0.045, 0.158), c='navy', s='fabric', b=0.04, n=3)
+            for sx in (-1, 1):
+                m.tube([(sx * 0.115, hc + 0.02, 0.195), (sx * 0.075, hc - 0.008, 0.212), (sx * 0.035, hc + 0.02, 0.208)], 0.007, 'chalk', 'matte', seg=5, smooth=3)
+                m.tube([(sx * 0.165, hc + 0.015, 0.12), (sx * 0.2, hc + 0.02, -0.02), (sx * 0.12, hc + 0.03, -0.17)], 0.012, 'navy', 'fabric', seg=5, smooth=3)
+        with m.part('awake', (0, y0 + 0.4, 0), HEAD, 'a>=1'):
+            m.pad(0.3, 0.1, 0.05, at=(0, hc + 0.12, 0.155), c='navy', s='fabric', b=0.035, n=3, r=(-30, 0, 9))
+            for sx in (-1, 1):
+                m.ball(0.052, 0.06, 0.026, at=(sx * 0.07, hc + 0.005, 0.168), c='chalk', s='gloss', seg=12, rings=8)
+                m.ball(0.018, 0.022, 0.012, at=(sx * 0.066, hc + 0.004, 0.19), c='ink', s='gloss', seg=8, rings=6)
+            m.ball(0.045, 0.05, 0.03, at=(0, hc - 0.115, 0.152), c='tomato_d', s='gloss', seg=12, rings=8)
+            for i, x in enumerate((-0.12, -0.05, 0.03, 0.11)):
+                m.tube([(x, hc + 0.18, -0.02), (x * 1.6, hc + 0.36 + 0.03 * (i % 2), -0.05)], [0.05, 0.004], 'h_brown', 'matte', seg=6)
         with m.part('armL', (-0.186, hy, 0), CARRY):
-            # one small change, on a list that reaches the floor
-            m.box(0.2, 0.27, 0.016, at=(-0.13, hy - 0.2, 0.27), c='walnut', s='wood', b=0.006, r=(-16, 10, 0))
-            m.box(0.08, 0.03, 0.02, at=(-0.137, hy + 0.045, 0.21), c='brass', s='metal', b=0.006, r=(-16, 10, 0))
-            pts = [(hy + 0.04, 0.226), (hy - 0.19, 0.294), (hy - 0.33, 0.29), (hy - 0.46, 0.25), (hy - 0.56, 0.27)]
-            for (ya, za), (yb, zb) in zip(pts, pts[1:]):
-                m.quad((-0.215, yb, zb - 0.006), (-0.055, yb, zb + 0.012), (-0.055, ya, za + 0.012), (-0.215, ya, za - 0.006), c='chalk', two=True)
-            for i in range(8):
-                m.box(0.1, 0.012, 0.004, at=(-0.137, hy - 0.02 - i * 0.034, 0.257 + i * 0.0095), c='ink' if i != 5 else 'tomato', s='matte', b=0.001, r=(-16, 10, 0))
-        with m.part('armR', (0.186, hy, 0), CARRY):
-            m.tube([(0.14, hy - 0.2, 0.25), (0.1, hy - 0.06, 0.29)], [0.014, 0.012], 'tomato', 'gloss', seg=6)
-        with m.part('head', (0, y0 + 0.4, 0), HEAD):
-            m.tube([(0.15, k['hc'] + 0.1, 0.09), (0.21, k['hc'] + 0.14, -0.08)], [0.012, 0.012], 'mustard', 'gloss', seg=6)
-    return person('requester', skin='skin2', hair='h_black', hairdo='bob', top='orange', lapel='mustard', legs='walnut_d', shoes='ink', skirt='plum', glasses='ink', arms='carry', wide=0.96, extra=ex)
+            # the alarm went off an hour ago
+            with m.at(-0.17, hy - 0.2, 0.3):
+                m.cyl(0.095, 0.06, at=(0, 0, -0.03), c='tomato', s='gloss', seg=20, r=(90, 0, 0))
+                m.cyl(0.08, 0.006, at=(0, 0, 0.03), c='chalk', s='paper', seg=18, r=(90, 0, 0))
+                m.box(0.01, 0.055, 0.004, at=(0, 0.0, 0.037), c='ink', s='matte', b=0.001)
+                m.box(0.04, 0.01, 0.004, at=(0.018, -0.005, 0.037), c='ink', s='matte', b=0.001)
+                for sx in (-1, 1):
+                    m.ball(0.042, 0.036, 0.036, at=(sx * 0.058, 0.098, 0), c='brass', s='metal', seg=10, rings=6, r=(0, 0, sx * -30))
+                    m.tube([(sx * 0.055, -0.075, 0), (sx * 0.08, -0.125, 0)], 0.01, 'brass', 'metal', seg=6)
+                m.tube([(-0.04, 0.13, 0), (0, 0.16, 0), (0.04, 0.13, 0)], 0.009, 'brass', 'metal', seg=6, smooth=3)
+    return person('sleepyhead', skin='skin1', hair='h_brown', hairdo='short', top='sky', legs='sky', shoes='slippers', jacket=False, arms='left', wide=1.02, extra=ex, flare=1.1)
 
 
-def chatterbox():
+def safety():
     def ex(m, k):
-        hy, y0, f = k['hy'], k['y0'], k['front']
-        with m.part('armR', (0.19, hy, 0), CARRY):
-            m.cyl(0.05, 0.1, at=(0.17, hy - 0.17, 0.27), c='chalk', s='gloss', seg=12, top=0.055)
-            m.ring(0.03, 0.009, at=(0.232, hy - 0.115, 0.27), c='chalk', seg=10, tseg=5, r=(90, 0, 0))
-            m.cyl(0.046, 0.006, at=(0.17, hy - 0.075, 0.27), c='coffee', s='gloss', seg=12)
-        with m.part('head', (0, y0 + 0.4, 0), HEAD):
-            # the mouth never closes
-            m.ball(0.05, 0.036, 0.03, at=(0, k['hc'] - 0.118, 0.152), c='tomato_d', s='gloss', seg=12, rings=8)
-            m.box(0.06, 0.014, 0.02, at=(0, k['hc'] - 0.103, 0.172), c='chalk', s='gloss', b=0.005)
-        with m.part('body', (0, HIP, 0), BODY):
-            m.tube([(-0.05, y0 + 0.37, 0.09), (0, y0 + 0.27, f + 0.004), (0.05, y0 + 0.37, 0.09)], 0.008, 'brass', 'metal', seg=6, smooth=3)
-            m.cyl(0.026, 0.01, at=(0, y0 + 0.24, f + 0.012), c='brass', s='metal', seg=12, r=(90, 0, 0))
-    return person('chatterbox', skin='skin4', hair='h_black', hairdo='big', top='lime', lapel='olive', legs='chalk', shoes='walnut', tache='h_black', arms='right', wide=1.12, belly=0.012, extra=ex, flare=1.25)
-
-
-def carton(m, k, c='cork', w=0.46, h=0.3, d=0.3, y=-0.3, z=0.33):
-    hy = k['hy']
-    m.box(w, h, d, at=(0, hy + y, z), c=c, s='paper', b=0.012)
-    m.box(w + 0.03, 0.055, d + 0.03, at=(0, hy + y + h - 0.03, z), c=mix(c, 'chalk', 0.2), s='paper', b=0.01)
-    m.box(0.13, 0.04, 0.006, at=(0, hy + y + h * 0.42, z + d / 2 + 0.003), c='ink', s='matte', b=0.004)
-
-
-def oldguard():
-    def ex(m, k):
-        hy, y0 = k['hy'], k['y0']
-        with held(m, k, show='a>=1'):
-            carton(m, k)
-            m.box(0.2, 0.09, 0.005, at=(0, hy - 0.27, 0.483), c='chalk', s='paper', b=0.002)
-            m.text('1998', 0.085, at=(0, hy - 0.252, 0.487), c='tomato_d')
-            for i, c in enumerate(('petrol', 'tomato', 'mustard', 'petrol', 'slate')):
-                m.box(0.066, 0.2, 0.22, at=(-0.15 + i * 0.075, hy - 0.06, 0.32), c=c, s='paper', b=0.006, r=(0, 0, (i - 2) * 2))
-                m.box(0.04, 0.05, 0.004, at=(-0.15 + i * 0.075, hy + 0.04, 0.432), c='paper', s='paper', b=0.001)
-        with m.part('body', (0, HIP, 0), BODY):
-            for i in range(3):
-                m.ball(0.013, at=(0, y0 + 0.04 + i * 0.08, k['front'] + 0.012), c='walnut_d', seg=8, rings=5)
-            m.box(0.09, 0.075, 0.02, at=(0.09, y0 + 0.0, k['front'] - 0.01), c='leather', s='fabric', b=0.008)
-    return person('oldguard', skin='skin1', hair='h_white', hairdo='bald', top='olive', lapel=False, shirt='bone', tie='tomato_d', legs='walnut', shoes='walnut_d', tache='h_white', brow='h_white', glasses='brass', arms='carry', wide=1.16, belly=0.03, extra=ex, flare=0.95)
-
-
-def boardmember():
-    def ex(m, k):
-        hy, y0 = k['hy'], k['y0']
-        with held(m, k, show='a>=1'):
-            # a portable terminal the size of a suitcase; he is still in the call
-            m.pad(0.46, 0.06, 0.28, at=(0, hy - 0.22, 0.3), c='putty', b=0.02, n=2)
-            m.pad(0.46, 0.34, 0.06, at=(0, hy - 0.17, 0.46), c='putty', b=0.025, n=2, r=(-8, 0, 0))
-            m.pad(0.36, 0.23, 0.02, at=(0, hy - 0.11, 0.425), c='g_blue', s='screen', b=0.01, n=2, r=(-8, 0, 0))
-            m.pad(0.2, 0.05, 0.02, at=(0, hy + 0.02, 0.476), c='tomato', b=0.01, n=2, r=(-8, 0, 0))
-            m.ball(0.018, at=(0.17, hy + 0.105, 0.452), c='g_red', s='glow', seg=8, rings=6)
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with on_body(m):
+            for y in (0.02, 0.14):
+                band(m, k, y, 0.045, 'chalk', 0.215 - y * 0.05, 'metal')
+            for sx in (-1, 1):
+                m.tube([(sx * 0.1, y0 + 0.2, f + 0.004), (sx * 0.115, y0 + 0.36, 0.055), (sx * 0.1, y0 + 0.2, -f - 0.004)], 0.026, 'chalk', 'metal', seg=6, smooth=3, flat=0.4)
+            m.tube([(-0.05, y0 + 0.38, 0.09), (0, y0 + 0.27, f + 0.016), (0.05, y0 + 0.38, 0.09)], 0.007, 'ink', 'fabric', seg=5, smooth=3)
+            m.ball(0.03, 0.022, 0.022, at=(0, y0 + 0.255, f + 0.022), c='tomato', seg=10, rings=6)
+        with on_head(m, k):
+            m.ball(0.218, 0.2, 0.226, at=(0, hc + 0.055, -0.005), c='mustard', s='gloss', seg=22, rings=9, cut=(0, 90))
+            m.lathe([(0.0, 0.0), (0.24, -0.004), (0.262, 0.004), (0.24, 0.018), (0, 0.02)], at=(0, hc + 0.05, 0.02), c='mustard', s='gloss', seg=24, sq=(0.93, 1.05))
+            for sx in (-1, 0, 1):
+                m.tube([(sx * 0.055, hc + 0.2, 0.12), (sx * 0.055, hc + 0.252 - abs(sx) * 0.012, 0.0), (sx * 0.055, hc + 0.2, -0.13)], 0.015, 'mustard', 'gloss', seg=6, smooth=3)
+            m.box(0.075, 0.06, 0.01, at=(0, hc + 0.1, 0.205), c='chalk', s='paper', b=0.003, r=(-20, 0, 0))
+            for sx in (-1, 1):
+                m.cyl(0.055, 0.045, at=(sx * 0.185, hc + 0.0, 0), c='tomato', seg=14, r=(0, 0, -sx * 90))
+        with m.part('armL', (-0.2, hy, 0), CARRY):
+            m.box(0.23, 0.3, 0.018, at=(-0.16, hy - 0.22, 0.28), c='walnut', s='wood', b=0.006, r=(-16, 10, 0))
+            m.box(0.19, 0.24, 0.008, at=(-0.157, hy - 0.195, 0.288), c='chalk', s='paper', b=0.002, r=(-16, 10, 0))
             for i in range(4):
-                m.box(0.34, 0.012, 0.03, at=(0, hy - 0.162, 0.21 + i * 0.044), c='soot', b=0.004)
-        with m.part('head', (0, y0 + 0.4, 0), HEAD):
-            m.tube([(-0.2, k['hc'], 0.0), (-0.12, k['hc'] + 0.2, 0.01), (0, k['hc'] + 0.245, 0.01), (0.12, k['hc'] + 0.2, 0.01), (0.2, k['hc'], 0.0)], 0.013, 'ink', 'gloss', seg=6, smooth=3)
+                m.box(0.024, 0.024, 0.008, at=(-0.22, hy - 0.02 - i * 0.05, 0.248 + i * 0.0145), c='tomato', s='matte', b=0.002, r=(-16, 10, 0))
+                m.box(0.09, 0.01, 0.006, at=(-0.145, hy - 0.013 - i * 0.05, 0.26 + i * 0.0145), c='ink', s='matte', b=0.001, r=(-16, 10, 0))
+        with m.part('armR', (0.2, hy, 0), CARRY):
+            m.tube([(0.14, hy - 0.2, 0.25), (0.08, hy - 0.05, 0.31)], [0.016, 0.012], 'petrol', 'gloss', seg=6)
+    return person('safety', skin='skin2', hair='h_red', hairdo='cap', top='orange', sleeve='cobalt', legs='cobalt', shoes='boots', tache='h_red', jacket=False, arms='carry', wide=1.22, belly=0.035, extra=ex)
+
+
+def ficus():
+    def plant(m, x, y, z, k=1.0):
+        with m.at(x, y, z, s=k):
+            m.lathe([(0, 0), (0.1, 0), (0.135, 0.19), (0.155, 0.19), (0.155, 0.235), (0.13, 0.235), (0.12, 0.21), (0, 0.21)], c='clay', s='matte', seg=20)
+            m.cyl(0.125, 0.01, at=(0, 0.205, 0), c='soil', s='matte', seg=16)
+            m.tube([(0, 0.2, 0), (0.02, 0.38, 0.0), (-0.01, 0.56, 0), (0.0, 0.74, 0)], [0.022, 0.018, 0.016, 0.01], 'walnut_d', 'wood', seg=7, smooth=2)
+            m.tube([(0.02, 0.2, 0.02), (-0.03, 0.36, 0.01), (0.03, 0.52, 0.0)], 0.013, 'walnut_d', 'wood', seg=6, smooth=2)
+            for i in range(46):
+                a = math.radians(i * 137.5)
+                t = (i + 0.5) / 46
+                h = 0.36 + 0.62 * t
+                r = 0.27 * math.sin(math.pi * (0.16 + 0.8 * t)) + 0.02
+                x_, z_ = r * math.cos(a), r * math.sin(a)
+                # a gap to look through
+                if 0.6 < h < 0.72 and z_ > 0.06 and abs(x_) < 0.17:
+                    continue
+                m.ball(0.068, 0.012, 0.1, at=(x_, h, z_), c=('leaf', 'leaf_l', 'leaf_d', 'leaf')[i % 4], s='leaf', seg=8, rings=5, r=(28 + (i * 17) % 30, 90 - i * 137.5, 0))
+
+    def ex(m, k):
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with held(m, k, show='a>=1'):
+            # there is nobody here
+            plant(m, 0, hy - 0.36, 0.3, 1.12)
+        with held(m, k, show='a==0'):
+            # oh. Hello.
+            plant(m, 0.02, hy - 0.42, 0.33, 0.66)
+        with on_body(m):
+            m.ring(0.085, 0.036, at=(0, y0 + 0.385, 0.005), c='leaf_d', s='fabric', seg=16, tseg=7)
+        with on_head(m, k):
+            for i, (x, z, a) in enumerate(((-0.08, 0.1, 30), (0.1, 0.02, -50), (0.0, -0.08, 100))):
+                m.ball(0.04, 0.008, 0.07, at=(x, hc + 0.215 - 0.02 * i, z), c=('leaf_l', 'leaf')[i % 2], s='leaf', seg=8, rings=5, r=(-16, a, 0))
+    return person('ficus', skin='skin3', hair='h_brown', hairdo='slick', top='leaf_d', legs='pine', shoes='ink', glasses='ink', jacket=False, arms='carry', wide=0.96, collar=False, extra=ex)
+
+
+def baker():
+    def ex(m, k):
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with on_body(m):
+            m.slab([(-0.1, 0), (0.1, 0), (0.16, 0.42), (-0.16, 0.42)], 0.014, at=(0, y0 + 0.27, f - 0.018), c='chalk', s='fabric', r=(95, 0, 0), b=0.004)
             for sx in (-1, 1):
-                m.cyl(0.048, 0.03, at=(sx * 0.19, k['hc'] - 0.01, 0), c='ink', seg=12, r=(0, 0, -sx * 90))
-            m.tube([(0.2, k['hc'] - 0.03, 0.02), (0.18, k['hc'] - 0.12, 0.14), (0.06, k['hc'] - 0.13, 0.2)], 0.008, 'ink', 'gloss', seg=5, smooth=3)
-        with m.part('body', (0, HIP, 0), BODY):
-            m.box(0.06, 0.05, 0.012, at=(-0.1, y0 + 0.23, k['front'] - 0.004), c='tomato', s='paper', b=0.004, r=(-8, 0, 8))
-    return person('boardmember', skin='skin1', hair='h_grey', hairdo='slick', top='navy', lapel=mix('navy', 'sky', 0.25), tie='tomato', legs='navy', shoes='ink', arms='carry', wide=1.08, tall=1.04, extra=ex)
-
-
-def impersonator():
-    def ex(m, k):
-        y0, hc, hy = k['y0'], k['hc'], k['hy']
-        with m.part('head', (0, y0 + 0.4, 0), HEAD):
-            # a hat, and the kind of glasses that come with a nose
-            m.lathe([(0, 0.1), (0.245, 0.095), (0.262, 0.11), (0.245, 0.12), (0.2, 0.13), (0.195, 0.24), (0.17, 0.29), (0.09, 0.275), (0, 0.27)], at=(0, hc + 0.0, -0.045), c='walnut_d', s='fabric', seg=22, sq=(1, 1.02), r=(-13, 0, 0))
-            m.ring(0.2, 0.017, at=(0, hc + 0.142, -0.075), c='tomato', s='fabric', seg=22, tseg=6, r=(-13, 0, 0))
-            m.ball(0.056, 0.062, 0.075, at=(0, hc - 0.045, 0.215), c='pink', s='gloss', seg=12, rings=8)
-            m.tube([(-0.12, hc - 0.1, 0.16), (-0.05, hc - 0.085, 0.205), (0, hc - 0.1, 0.21), (0.05, hc - 0.085, 0.205), (0.12, hc - 0.1, 0.16)], [0.015, 0.034, 0.026, 0.034, 0.015], 'ink', 'matte', seg=6, smooth=2)
-        with m.part('body', (0, HIP, 0), BODY):
-            m.lathe([(0.2, y0 + 0.36), (0.225, y0 + 0.5), (0.215, y0 + 0.51), (0.15, y0 + 0.4)], c='cork', s='fabric', seg=20, arc=(120, 420), sq=(1, 0.95))
-            m.lathe([(0.17, y0 - 0.16), (0.225, y0 - 0.17), (0.225, y0 - 0.17), (0.18, y0), (0.155, y0 + 0.12)], c='cork', s='fabric', seg=20, sq=(1, 0.8))
-            m.ring(0.163, 0.022, at=(0, y0 + 0.11, 0), c='leather', s='fabric', seg=20, tseg=6, sq=(1, 0.76))
-            m.box(0.07, 0.06, 0.02, at=(0, y0 + 0.08, k['front'] + 0.005), c='brass', s='metal', b=0.006)
-        with m.part('armR', (0.18, hy, 0), CARRY):
-            for i, c in enumerate(('tomato', 'mustard', 'petrol')):
-                m.box(0.1, 0.14, 0.006, at=(0.12 + i * 0.045, hy - 0.16, 0.27), c=c, s='gloss', b=0.003, r=(-14, 0, 14 - i * 16))
-    return person('impersonator', skin='skin2', hair='h_brown', hairdo='slick', top='cork', lapel='walnut', shirt='ink', legs='ink', shoes='ink', glasses='ink', arms='right', wide=0.98, extra=ex, collar=False)
-
-
-def coldcaller():
-    def ex(m, k):
-        y0, hc, hy = k['y0'], k['hc'], k['hy']
-        with m.part('head', (0, y0 + 0.4, 0), HEAD):
-            m.tube([(-0.2, hc, 0.0), (-0.12, hc + 0.21, 0.02), (0, hc + 0.258, 0.02), (0.12, hc + 0.21, 0.02), (0.2, hc, 0.0)], 0.015, 'tomato', 'gloss', seg=6, smooth=3)
+                m.tube([(sx * 0.085, y0 + 0.27, f - 0.012), (sx * 0.075, y0 + 0.39, 0.03)], 0.011, 'chalk', 'fabric', seg=5)
+                m.ball(0.03, 0.028, 0.008, at=(sx * 0.02, y0 + 0.16, f + 0.008), c='tomato', s='fabric', seg=8, rings=6)
+            m.slab([(-0.046, 0), (0.046, 0), (0, -0.05)], 0.008, at=(0, y0 + 0.152, f + 0.014), c='tomato', s='fabric', r=(-90, 0, 0), b=0.001)
+            m.pad(0.17, 0.08, 0.02, at=(0, y0 - 0.06, f + 0.032), c='chalk', s='fabric', b=0.01, n=2)
+        with on_head(m, k):
+            m.ball(0.216, 0.238, 0.212, at=(0, hc + 0.024, -0.014), c='tomato', s='fabric', seg=20, rings=8, cut=(0, 80), r=(-28, 0, 0))
+            for i in range(9):
+                a, h = i * 137.5, 0.1 + 0.012 * i
+                r = math.sqrt(max(0, 0.23 ** 2 - (h + 0.02) ** 2))
+                m.ball(0.017, at=(r * math.cos(math.radians(a)), hc + h, r * math.sin(math.radians(a)) - 0.035), c='chalk', s='fabric', seg=6, rings=5)
             for sx in (-1, 1):
-                m.cyl(0.058, 0.035, at=(sx * 0.187, hc - 0.01, 0), c='tomato', seg=14, r=(0, 0, -sx * 90))
-            m.tube([(-0.21, hc - 0.03, 0.02), (-0.19, hc - 0.13, 0.15), (-0.06, hc - 0.135, 0.215)], 0.009, 'ink', 'gloss', seg=5, smooth=3)
-            m.ball(0.024, at=(-0.05, hc - 0.135, 0.218), c='ink', seg=8, rings=6)
-            # number withheld
-            m.box(0.33, 0.078, 0.026, at=(0, hc - 0.03, 0.172), c='ink', s='matte', b=0.008)
-        with m.part('box', (0.19, hy, 0), CARRY):
-            # the phone comes along, cord and all
-            m.pad(0.2, 0.09, 0.2, at=(0.15, hy - 0.2, 0.3), c='tomato', b=0.03, n=2)
-            m.cyl(0.062, 0.02, at=(0.15, hy - 0.115, 0.32), c='chalk', seg=14)
-            m.cyl(0.026, 0.026, at=(0.15, hy - 0.115, 0.32), c='tomato_d', seg=10)
-            pts = [(0.24 + 0.022 * math.cos(i * 1.5), hy - 0.2 - i * 0.011 + 0.0, 0.2 - i * 0.017 + 0.022 * math.sin(i * 1.5)) for i in range(26)]
-            m.tube(pts, 0.008, 'ink', 'gloss', seg=5)
-    return person('coldcaller', skin='skin1', hair='h_blond', hairdo='bun', top='cobalt', lapel='navy', legs='skin1', shoes='tomato', skirt='cobalt', arms='right', wide=0.96, extra=ex)
-
-
-def phonecaller():
-    def ex(m, k):
-        y0, hc, hy = k['y0'], k['hc'], k['hy']
-        with m.part('armR', (0.19, hy, 0), CARRY):
-            # held in front of the mouth like a slice of pizza
-            m.tube([(0.02, hy - 0.05, 0.36), (0.07, hy - 0.015, 0.36), (0.2, hy - 0.05, 0.3), (0.24, hy - 0.1, 0.28)], [0.036, 0.026, 0.026, 0.038], 'mustard', 'gloss', seg=8, smooth=3)
-            m.ball(0.05, 0.034, 0.05, at=(0.015, hy - 0.062, 0.365), c='mustard', seg=12, rings=6)
-            m.ball(0.05, 0.034, 0.05, at=(0.245, hy - 0.115, 0.275), c='mustard', seg=12, rings=6)
-        with m.part('armL', (-0.19, hy, 0), CARRY):
-            m.pad(0.24, 0.12, 0.22, at=(-0.17, hy - 0.22, 0.28), c='mustard', b=0.04, n=2)
-            m.cyl(0.075, 0.018, at=(-0.17, hy - 0.105, 0.3), c='chalk', seg=16)
-            m.cyl(0.03, 0.026, at=(-0.17, hy - 0.105, 0.3), c='mustard_d', seg=10)
-            pts = [(-0.1 + i * 0.016, hy - 0.2 + 0.016 * math.cos(i * 1.7) - 0.05 * math.sin(i / 14 * math.pi), 0.38 + 0.016 * math.sin(i * 1.7)) for i in range(15)]
-            m.tube(pts, 0.007, 'ink', 'gloss', seg=5)
-        with m.part('head', (0, y0 + 0.4, 0), HEAD):
-            for sx in (-1, 1):
-                m.pad(0.115, 0.082, 0.02, at=(sx * 0.07, hc - 0.036, 0.182), c='ink', s='gloss', b=0.025, n=2)
-            m.box(0.05, 0.014, 0.014, at=(0, hc + 0.015, 0.186), c='brass', s='metal', b=0.004)
-    return person('phonecaller', skin='skin3', hair='h_black', hairdo='pomp', top='pine', lapel='leaf_l', shirt='mustard', legs='pine', shoes='chalk', arms='carry', wide=1.05, tall=1.03, extra=ex, flare=1.2)
-
-
-def birthday():
-    def ex(m, k):
-        y0, hc, hy = k['y0'], k['hc'], k['hy']
-        with m.part('head', (0, y0 + 0.4, 0), HEAD):
-            m.cyl(0.105, 0.24, at=(0.03, hc + 0.17, -0.01), c='tomato', s='paper', seg=16, top=0.008, b=0.004, r=(-6, 0, -9))
-            for i in range(3):
-                m.ring(0.088 - i * 0.031, 0.011, at=(0.035 + i * 0.012, hc + 0.2 + i * 0.066, -0.014 - i * 0.006), c=('mustard', 'chalk', 'sky')[i], seg=14, tseg=5, r=(-6, 0, -9))
-            m.ball(0.035, at=(0.07, hc + 0.42, -0.035), c='mustard', s='fabric', seg=10, rings=8)
+                m.ball(0.036, 0.024, 0.012, at=(sx * 0.115, hc - 0.06, 0.148), c=mix('skin1', 'tomato', 0.4), s='skin', seg=9, rings=5)
         with held(m, k):
-            m.cyl(0.25, 0.022, at=(0, hy - 0.23, 0.34), c='chrome', s='metal', seg=22)
-            m.cyl(0.21, 0.12, at=(0, hy - 0.21, 0.34), c='chalk', s='gloss', seg=22)
-            m.cyl(0.14, 0.1, at=(0, hy - 0.095, 0.34), c='pink', s='gloss', seg=20)
-            for a in range(0, 360, 36):
-                ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
-                m.ball(0.026, at=(0.2 * ca, hy - 0.085, 0.34 + 0.2 * sa), c='tomato', seg=8, rings=5)
-            for a in (0, 72, 144, 216, 288):
-                x, z = 0.085 * math.cos(math.radians(a)), 0.34 + 0.085 * math.sin(math.radians(a))
-                m.cyl(0.011, 0.075, at=(x, hy + 0.0, z), c='sky', seg=6)
-                m.ball(0.015, 0.027, 0.015, at=(x, hy + 0.098, z), c='g_amber', s='glow', seg=6, rings=6)
-        with m.part('body', (0, HIP, 0), BODY):
-            for i in range(7):
-                a = math.radians(-60 + i * 20)
-                m.ball(0.02, at=(0.09 * math.sin(a), y0 + 0.355 - 0.05 * math.cos(a), 0.075 + 0.035 * math.cos(a)), c=('mustard', 'chalk')[i % 2], seg=8, rings=5)
-    return person('birthday', skin='skin3', hair='h_brown', hairdo='bob', top='rose', lapel=False, shirt='pink', legs='skin3', shoes='chalk', skirt='rose', arms='carry', wide=1.02, extra=ex)
+            for sx in (-1, 1):
+                m.ball(0.068, 0.05, 0.075, at=(sx * 0.21, hy - 0.165, 0.27), c='mustard', s='fabric', seg=10, rings=7)
+            m.box(0.42, 0.016, 0.28, at=(0, hy - 0.13, 0.35), c='steel', s='metal', b=0.004)
+            for sx in (-1, 1):
+                m.box(0.016, 0.034, 0.28, at=(sx * 0.206, hy - 0.13, 0.35), c='steel', s='metal', b=0.004)
+            for sz in (-1, 1):
+                m.box(0.42, 0.034, 0.016, at=(0, hy - 0.13, 0.35 + sz * 0.134), c='steel', s='metal', b=0.004)
+            for i in range(4):
+                for j in range(2):
+                    x, z = -0.145 + i * 0.097, 0.29 + j * 0.115
+                    y = hy - 0.108
+                    m.cyl(0.044, 0.022, at=(x, y, z), c='oak', s='matte', seg=12, b=0.008)
+                    for q in range(3):
+                        m.ball(0.009, at=(x + 0.02 * math.cos(q * 2.1 + i), y + 0.024, z + 0.02 * math.sin(q * 2.1 + i)), c='coffee', seg=5, rings=4)
+    return person('baker', skin='skin1', hair='h_white', hairdo='bun', top='pink', lapel=False, shirt='chalk', legs='skin1', shoes='tomato', skirt='pink', glasses='tomato', arms='carry', wide=1.14, belly=0.02, extra=ex)
+
+
+def carton(m, x, y, z, w, h, d, c='cork', r=0, label='chalk'):
+    with m.at(x, y, z, r=(0, r, 0)):
+        m.box(w, h, d, c=c, s='paper', b=0.01)
+        m.box(w + 0.024, 0.05, d + 0.024, at=(0, h - 0.035, 0), c=mix(c, 'chalk', 0.22), s='paper', b=0.008)
+        m.box(0.13, 0.036, 0.006, at=(0, h * 0.62, d / 2 + 0.003), c='ink', s='matte', b=0.004)
+        m.box(0.17, 0.075, 0.005, at=(0, h * 0.18, d / 2 + 0.002), c=label, s='paper', b=0.002)
+
+
+def archivist():
+    def ex(m, k):
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with held(m, k, show='a>=1'):
+            # 1974 to 1981, and something that ticks
+            carton(m, 0, hy - 0.36, 0.34, 0.5, 0.3, 0.33)
+            m.text('1974', 0.075, at=(0, hy - 0.296, 0.512), c='tomato_d')
+            carton(m, 0.02, hy - 0.055, 0.33, 0.42, 0.2, 0.28, 'oak', 7, 'mustard')
+        with held(m, k, show='a==0'):
+            for i, c in enumerate(('mustard', 'pink')):
+                m.box(0.24, 0.3, 0.014, at=(-0.05 + i * 0.05, hy - 0.25, 0.27 + i * 0.016), c=c, s='paper', b=0.003, r=(-12, 0, 8 - i * 14))
+        with on_body(m):
+            # a grey dust coat with pens
+            m.lathe([(0.17, y0 - 0.18), (0.215, y0 - 0.19), (0.215, y0 - 0.19), (0.18, y0), (0.165, y0 + 0.1)], c='steel', s='fabric', seg=20, sq=(1, 0.8))
+            m.box(0.075, 0.075, 0.014, at=(0.09, y0 + 0.17, f - 0.016), c=mix('steel', 'ink', 0.16), s='fabric', b=0.004, r=(-8, 0, 0))
+            for i, c in enumerate(('tomato', 'petrol', 'mustard')):
+                m.cyl(0.008, 0.06, at=(0.068 + i * 0.022, y0 + 0.215, f - 0.018), c=c, seg=6)
+        with on_head(m, k):
+            # the green shade that bookkeepers used to wear
+            m.ring(0.196, 0.018, at=(0, hc + 0.085, -0.005), c='leaf_d', s='fabric', seg=22, tseg=6, r=(-6, 0, 0))
+            m.lathe([(0.17, 0), (0.262, 0.0), (0.266, 0.006), (0.17, 0.01)], at=(0, hc + 0.092, 0.0), c='leaf_l', s='gloss', seg=16, arc=(28, 152), r=(-8, 0, 0))
+    return person('archivist', skin='skin4', hair='h_grey', hairdo='bald', top='steel', lapel=mix('steel', 'ink', 0.2), shirt='bone', tie='walnut_d', legs='slate', shoes='walnut_d', brow='h_grey', glasses='ink', arms='carry', wide=1.12, extra=ex, flare=0.95)
+
+
+def oldhand():
+    def ex(m, k):
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with on_body(m):
+            for i in range(3):
+                m.ball(0.015, at=(0, y0 + 0.02 + i * 0.085, f + 0.016), c='walnut_d', seg=8, rings=5)
+            for sx in (-1, 1):
+                m.box(0.09, 0.08, 0.02, at=(sx * 0.1, y0 - 0.02, f - 0.006), c='mustard_d', s='fabric', b=0.008)
+        for sx, part in ((-1, 'armL'), (1, 'armR')):
+            with m.part(part, (sx * 0.19, hy, 0), CARRY):
+                m.ball(0.04, 0.05, 0.03, at=(sx * 0.255, hy - 0.155, 0.0), c='leather', s='fabric', seg=9, rings=6)
+        with held(m, k):
+            # yesterday's, but he has not finished it yet
+            for sx in (-1, 1):
+                a = (sx * 0.005, hy - 0.33, 0.4)
+                b = (sx * 0.3, hy - 0.33, 0.33)
+                c = (sx * 0.3, hy + 0.02, 0.27)
+                d = (sx * 0.005, hy + 0.02, 0.34)
+                q = (a, b, c, d) if sx > 0 else (b, a, d, c)
+                m.quad(*q, c='paper', s='paper', two=True)
+                for i in range(6):
+                    t = 0.14 + i * 0.12
+                    y = hy + 0.02 - 0.35 * t
+                    z = 0.27 + 0.03 + 0.06 * t + 0.01
+                    m.box(0.2 if i else 0.24, 0.026 if i == 0 else 0.01, 0.004, at=(sx * 0.155, y - 0.01, z + 0.002), c='ink', s='matte', b=0.001, r=(10, sx * 13, 0))
+            m.box(0.11, 0.09, 0.004, at=(-0.17, hy - 0.26, 0.372), c='putty_d', s='paper', b=0.001, r=(10, -13, 0))
+        with on_head(m, k):
+            m.tube([(0.05, hc - 0.115, 0.16), (0.07, hc - 0.14, 0.24), (0.075, hc - 0.13, 0.27)], [0.012, 0.012, 0.014], 'walnut_d', 'wood', seg=7, smooth=2)
+            m.lathe([(0, 0), (0.024, 0.004), (0.034, 0.03), (0.032, 0.065), (0.024, 0.065), (0, 0.05)], at=(0.077, hc - 0.145, 0.285), c='walnut', s='wood', seg=12)
+            m.cyl(0.023, 0.004, at=(0.077, hc - 0.09, 0.285), c='g_red', s='glow', seg=10)
+            for i, (x, y, z, r) in enumerate(((0.09, 0.0, 0.29, 0.025), (0.12, 0.07, 0.27, 0.036), (0.09, 0.15, 0.25, 0.046))):
+                m.ball(r, r * 0.85, r, at=(x, hc + y - 0.03, z), c='chalk', s='matte', seg=8, rings=6)
+    return person('oldhand', skin='skin1', hair='h_white', hairdo='bald', top='mustard', lapel='mustard_d', shirt='bone', tie='pine', legs='walnut', shoes='walnut_d', tache='h_white', brow='h_white', glasses='brass', arms='carry', wide=1.12, belly=0.03, extra=ex, flare=0.95)
+
+
+def speakerphone():
+    def ex(m, k):
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with m.part('armR', (0.19, hy, 0), CARRY):
+            # held flat in front of the mouth, like a slice of pizza
+            with m.at(0.1, hy + 0.0, 0.36, r=(64, 0, 8)):
+                m.pad(0.13, 0.3, 0.07, at=(0, -0.16, 0), c='ink', b=0.022, n=2)
+                m.box(0.09, 0.055, 0.008, at=(0, 0.02, 0.034), c='g_screen', s='screen', b=0.003)
+                for i in range(3):
+                    for j in range(4):
+                        m.box(0.022, 0.018, 0.01, at=(-0.03 + i * 0.03, -0.13 + j * 0.034, 0.034), c='chalk', b=0.003)
+                m.cyl(0.014, 0.2, at=(0.04, 0.13, 0.0), c='rubber', s='matte', seg=8)
+        with on_head(m, k):
+            m.ball(0.062, 0.058, 0.03, at=(0, hc - 0.12, 0.15), c='tomato_d', s='gloss', seg=14, rings=8)
+            m.box(0.08, 0.018, 0.02, at=(0, hc - 0.09, 0.172), c='chalk', s='gloss', b=0.006)
+            m.ball(0.034, 0.018, 0.014, at=(0, hc - 0.15, 0.17), c='pink', s='gloss', seg=8, rings=5)
+            # can you hear me now
+            for i, r in enumerate((0.09, 0.14, 0.19)):
+                pts = [(0.22 + r * math.cos(math.radians(a)), hc - 0.02 + r * math.sin(math.radians(a)), 0.2) for a in (-46, -22, 0, 22, 46)]
+                m.tube(pts, 0.013, 'mustard', 'glow', seg=5, smooth=2)
+        with on_body(m):
+            m.tube([(-0.05, y0 + 0.37, 0.09), (0, y0 + 0.25, f + 0.004), (0.05, y0 + 0.37, 0.09)], 0.009, 'brass', 'metal', seg=6, smooth=3)
+            m.pad(0.08, 0.06, 0.012, at=(0.1, y0 + 0.21, f - 0.01), c='orange', s='fabric', b=0.014, n=2, r=(-6, 0, 10))
+    return person('speakerphone', skin='skin4', hair='h_black', hairdo='pomp', top='lime', lapel='olive', shirt='orange', legs='olive', shoes='chalk', arms='right', wide=1.12, tall=1.02, belly=0.012, extra=ex, flare=1.25)
+
+
+def itguy():
+    def ex(m, k):
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with on_body(m):
+            # off and on again
+            with m.at(0, y0 + 0.19, f - 0.002, r=(84, 0, 0)):
+                pts = [(0.06 * math.sin(math.radians(a)), 0, -0.06 * math.cos(math.radians(a))) for a in range(38, 323, 26)]
+                m.tube(pts, 0.011, 'g_screen', 'glow', seg=6)
+                m.tube([(0, 0, -0.07), (0, 0, -0.012)], 0.011, 'g_screen', 'glow', seg=6)
+            # a coil of cable over one shoulder
+            for i in range(3):
+                m.tube([(-0.15 - i * 0.012, y0 + 0.37, 0.03), (0.0, y0 + 0.2 + i * 0.012, f + 0.02 + i * 0.012), (0.17 + i * 0.01, y0 - 0.02 + i * 0.02, 0.05), (0.02, y0 + 0.12, -f - 0.02 - i * 0.012), (-0.15 - i * 0.012, y0 + 0.37, -0.03)], 0.016, 'mustard', 'matte', seg=6, smooth=3)
+            m.ring(0.158, 0.019, at=(0, y0 - 0.01, 0), c='leather', s='fabric', seg=20, tseg=6, sq=(1.06, 0.8))
+            for i, (a, c) in enumerate(((40, 'tomato'), (70, 'chrome'), (112, 'sky'))):
+                m.cyl(0.013, 0.1, at=(0.17 * math.cos(math.radians(a)), y0 - 0.08, 0.135 * math.sin(math.radians(a))), c=c, seg=7)
+        with m.part('armR', (0.186, hy, 0), CARRY):
+            # he has pulled it out already
+            m.pad(0.09, 0.075, 0.08, at=(0.15, hy - 0.14, 0.28), c='chalk', b=0.02, n=2)
+            for x in (0.128, 0.172):
+                m.cyl(0.01, 0.06, at=(x, hy - 0.07, 0.28), c='brass', s='metal', seg=7)
+            m.tube([(0.15, hy - 0.14, 0.28), (0.17, hy - 0.3, 0.3), (0.24, hy - 0.52, 0.2), (0.2, 0.04, 0.05), (0.05, 0.03, -0.3), (0.12, 0.02, -0.46)], 0.012, 'chalk', 'matte', seg=6, smooth=4)
+        with m.part('armL', (-0.186, hy, 0), ARML):
+            m.box(0.05, 0.16, 0.44, at=(-0.265, hy - 0.31, 0.04), c='putty', b=0.012, r=(8, 0, -8))
+            for j in range(3):
+                m.box(0.02, 0.026, 0.38, at=(-0.292, hy - 0.285 + j * 0.042, 0.04), c='bone', b=0.004, r=(8, 0, -8))
+    return person('itguy', skin='skin2', hair='h_red', hairdo='mop', top='ink', legs='cobalt', shoes='chalk', beard='h_red', glasses='chalk', jacket=False, arms='right', wide=1.08, belly=0.03, collar=False, extra=ex)
+
+
+def guide():
+    def ex(m, k):
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with m.part('armR', (0.186, hy, 0), CARRY):
+            # follow the flag
+            m.tube([(0.15, hy - 0.26, 0.22), (0.2, hy + 0.82, 0.12)], 0.013, 'chalk', 'gloss', seg=7)
+            m.ball(0.022, at=(0.2, hy + 0.83, 0.12), c='brass', s='metal', seg=8, rings=6)
+            top, bot = hy + 0.8, hy + 0.5
+            m.quad((0.198, bot, 0.125), (0.5, (top + bot) / 2 - 0.03, 0.04), (0.5, (top + bot) / 2 + 0.03, 0.04), (0.2, top, 0.12), c='tomato', s='fabric', two=True)
+            m.quad((0.199, bot + 0.1, 0.128), (0.4, bot + 0.135, 0.072), (0.4, bot + 0.165, 0.072), (0.199, bot + 0.2, 0.127), c='chalk', s='fabric', two=True)
+        with m.part('armL', (-0.186, hy, 0), CARRY):
+            for i, c in enumerate(('sky', 'mint', 'sky')):
+                m.box(0.085, 0.2, 0.006, at=(-0.23 + i * 0.08, hy - 0.2, 0.28 + (i % 2) * 0.018), c=c, s='paper', b=0.002, r=(-20, (-26, 26, -26)[i], 0))
+        with on_head(m, k):
+            m.ball(0.212, 0.2, 0.208, at=(0, hc + 0.05, -0.006), c='chalk', s='fabric', seg=20, rings=8, cut=(0, 86))
+            m.lathe([(0.0, 0.0), (0.2, 0.0), (0.29, -0.045), (0.295, -0.035), (0.2, 0.02), (0, 0.02)], at=(0, hc + 0.055, 0), c='chalk', s='fabric', seg=22)
+            m.ring(0.21, 0.014, at=(0, hc + 0.08, -0.004), c='tomato', s='fabric', seg=22, tseg=6)
+            m.tube([(0.19, hc - 0.03, 0.02), (0.17, hc - 0.13, 0.14), (0.05, hc - 0.135, 0.2)], 0.008, 'ink', 'gloss', seg=5, smooth=3)
+            m.ball(0.02, at=(0.045, hc - 0.135, 0.203), c='ink', s='fabric', seg=8, rings=6)
+        with on_body(m):
+            m.ring(0.075, 0.03, at=(0, y0 + 0.385, 0.01), c='mustard', s='fabric', seg=16, tseg=7)
+            m.slab([(-0.03, 0), (0.03, 0), (0.05, -0.11), (0.0, -0.09)], 0.014, at=(0.04, y0 + 0.37, 0.115), c='mustard', s='fabric', r=(-96, 0, 0), b=0.003)
+            m.cyl(0.04, 0.012, at=(-0.09, y0 + 0.21, f - 0.006), c='tomato', s='gloss', seg=14, r=(82, 0, 0))
+            # room for everybody's jacket
+            m.pad(0.28, 0.32, 0.15, at=(0, y0 + 0.04, -f - 0.06), c='walnut', s='fabric', b=0.05, n=2)
+            m.cyl(0.055, 0.32, at=(-0.16, y0 + 0.41, -f - 0.06), c='tomato', s='fabric', seg=12, r=(0, 0, -90))
+    return person('guide', skin='skin3', hair='h_black', hairdo='cap', top='cobalt', lapel='navy', legs='bone', shoes='leather', arms='carry', wide=0.98, tall=1.06, extra=ex)
 
 
 # ------------------------------------------------------------------ bosses (drawn a third larger)
@@ -389,13 +596,13 @@ def headofcomms():
 def repairguy():
     def ex(m, k):
         y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
-        with held(m, k, show='a>=1'):
-            m.box(0.52, 0.24, 0.28, at=(0, hy - 0.32, 0.34), c='tomato', s='metal', b=0.015)
-            m.box(0.54, 0.05, 0.3, at=(0, hy - 0.1, 0.34), c='tomato_d', s='metal', b=0.012)
-            m.tube([(-0.12, hy - 0.05, 0.34), (-0.11, hy + 0.03, 0.34), (0.11, hy + 0.03, 0.34), (0.12, hy - 0.05, 0.34)], 0.018, 'chrome', 'metal', seg=7, smooth=2)
+        with held(m, k):
+            m.box(0.52, 0.24, 0.28, at=(0, hy - 0.42, 0.34), c='tomato', s='metal', b=0.015)
+            m.box(0.54, 0.05, 0.3, at=(0, hy - 0.2, 0.34), c='tomato_d', s='metal', b=0.012)
+            m.tube([(-0.12, hy - 0.15, 0.34), (-0.11, hy - 0.07, 0.34), (0.11, hy - 0.07, 0.34), (0.12, hy - 0.15, 0.34)], 0.018, 'chrome', 'metal', seg=7, smooth=2)
             for sx in (-1, 1):
-                m.box(0.06, 0.07, 0.02, at=(sx * 0.17, hy - 0.15, 0.487), c='chrome', s='metal', b=0.006)
-        with held(m, k, show='a==0'):
+                m.box(0.06, 0.07, 0.02, at=(sx * 0.17, hy - 0.25, 0.487), c='chrome', s='metal', b=0.006)
+        with held(m, k):
             m.tube([(0.2, hy - 0.24, 0.24), (0.16, hy + 0.12, 0.32)], [0.028, 0.024], 'chrome', 'metal', seg=8)
             for sx in (-1, 1):
                 m.tube([(0.16, hy + 0.11, 0.32), (0.16 + sx * 0.062, hy + 0.17, 0.33), (0.16 + sx * 0.035, hy + 0.24, 0.34)], [0.026, 0.028, 0.018], 'chrome', 'metal', seg=7, smooth=2)
@@ -411,7 +618,7 @@ def repairguy():
             m.ball(0.212, 0.225, 0.208, at=(0, hc + 0.03, -0.004), c='cobalt', s='fabric', seg=20, rings=8, cut=(0, 82), r=(-8, 0, 0))
             m.lathe([(0, 0), (0.17, 0), (0.18, 0.012), (0, 0.02)], at=(0, hc + 0.075, 0.13), c='navy', s='fabric', seg=20, sq=(1, 0.95), r=(8, 0, 0))
             m.cyl(0.035, 0.01, at=(0, hc + 0.14, 0.187), c='mustard', s='paper', seg=14, r=(70, 0, 0))
-    return person('repairguy', skin='skin3', hair='h_black', hairdo='short', top='chalk', lapel=False, sleeve='chalk', legs='cobalt', shoes='leather', tache='h_black', jacket=False, arms='carry', wide=1.24, tall=1.02, belly=0.045, extra=ex, flare=1.1)
+    return person('repairguy', skin='skin3', hair='h_black', hairdo='cap', top='chalk', lapel=False, sleeve='chalk', legs='cobalt', shoes='leather', tache='h_black', jacket=False, arms='carry', wide=1.24, tall=1.02, belly=0.045, extra=ex, flare=1.1)
 
 
 def presenter():
@@ -471,7 +678,7 @@ def cleaner():
 def _manager(name, top, legs, tie, crown):
     def ex(m, k):
         y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
-        with held(m, k, show='a>=1'):
+        with held(m, k, show='a>=1' if crown else 'a>=9'):
             # the agenda
             for i in range(11):
                 m.box(0.4 - (i % 3) * 0.012, 0.035, 0.28, at=((i % 2) * 0.012 - 0.006, hy - 0.24 + i * 0.036, 0.32), c=('chalk', 'paper', 'sky', 'chalk', 'pink')[i % 5], s='paper', b=0.003, r=(0, (i * 37) % 11 - 5, 0))
@@ -565,6 +772,41 @@ def smoker():
     return person('smoker', skin='skin2', hair='h_brown', hairdo='mop', top='leather', lapel='walnut_d', shirt='mustard', legs='slate', shoes='walnut_d', beard='h_brown', arms='right', wide=1.16, tall=1.08, extra=ex, collar=False, flare=1.3)
 
 
+def facilities():
+    def ex(m, k):
+        y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
+        with held(m, k):
+            # your desk. You can have it back upstairs.
+            y = hc + 0.24
+            m.box(0.98, 0.05, 0.52, at=(0, y, 0.02), c='oak', s='wood', b=0.014)
+            m.box(0.27, 0.24, 0.44, at=(-0.31, y + 0.05, 0.02), c='walnut', s='wood', b=0.012)
+            for i in range(2):
+                m.box(0.23, 0.095, 0.016, at=(-0.31, y + 0.065 + i * 0.112, 0.245), c='oak', s='wood', b=0.006)
+                m.box(0.07, 0.016, 0.02, at=(-0.31, y + 0.105 + i * 0.112, 0.258), c='brass', s='metal', b=0.005)
+            for z in (-0.17, 0.21):
+                m.cyl(0.026, 0.3, at=(0.42, y + 0.05, z), c='chrome', s='metal', seg=10)
+            m.tube([(0.42, y + 0.27, -0.17), (0.42, y + 0.27, 0.21)], 0.014, 'chrome', 'metal', seg=6)
+            m.box(0.15, 0.15, 0.01, at=(0.13, y - 0.055, 0.284), c='mustard', s='paper', b=0.002)
+            m.text('4B', 0.1, at=(0.13, y - 0.02, 0.291), c='ink')
+        with on_body(m):
+            m.box(0.22, 0.2, 0.022, at=(0, y0 + 0.08, f + 0.002), c='petrol', s='fabric', b=0.01, r=(-3, 0, 0))
+            for sx in (-1, 1):
+                m.tube([(sx * 0.08, y0 + 0.27, f), (sx * 0.1, y0 + 0.375, 0.03), (sx * 0.08, y0 + 0.28, -f - 0.004)], 0.022, 'petrol', 'fabric', seg=6, smooth=3, flat=0.6)
+            m.ring(0.185, 0.02, at=(0, y0 - 0.01, 0), c='ink', s='fabric', seg=20, tseg=6, sq=(1.06, 0.84))
+            # every key in the building
+            m.ring(0.075, 0.009, at=(0.2, y0 - 0.1, 0.1), c='brass', s='metal', seg=18, tseg=5, r=(90, 30, 0))
+            for i in range(6):
+                a = math.radians(200 + i * 28)
+                x, y_ = 0.2 + 0.066 * math.cos(a), y0 - 0.1 + 0.075 * math.sin(a)
+                m.box(0.018, 0.075, 0.007, at=(x, y_ - 0.075, 0.105 - (i - 2.5) * 0.012), c=('brass', 'chrome')[i % 2], s='metal', b=0.002, r=(0, 30, (i - 2.5) * -13))
+            m.pad(0.1, 0.07, 0.012, at=(0, y0 + 0.17, f + 0.016), c='mustard', s='fabric', b=0.012, n=2)
+        with on_head(m, k):
+            m.ball(0.21, 0.2, 0.208, at=(0, hc + 0.045, -0.004), c='petrol', s='fabric', seg=20, rings=8, cut=(0, 86), r=(-6, 0, 0))
+            m.lathe([(0, 0), (0.16, 0), (0.17, 0.012), (0, 0.02)], at=(0, hc + 0.08, 0.13), c='petrol_d', s='fabric', seg=20, r=(8, 0, 0))
+            m.tube([(0.15, hc + 0.03, 0.11), (0.2, hc + 0.05, -0.08)], 0.013, 'mustard', 'gloss', seg=6)
+    return person('facilities', skin='skin4', hair='h_black', hairdo='cap', top='orange', lapel=False, legs='petrol', shoes='boots', tache='h_black', jacket=False, arms='up', wide=1.24, tall=1.04, belly=0.04, extra=ex, flare=1.05)
+
+
 def consultant():
     def ex(m, k):
         y0, hc, hy, f = k['y0'], k['hc'], k['hy'], k['front']
@@ -642,5 +884,5 @@ def projectmanager():
 
 
 PEOPLE = {f.__name__: f for f in (
-    intern, newhire, chaser, requester, chatterbox, oldguard, boardmember, impersonator, coldcaller, phonecaller, birthday,
-    headofcomms, repairguy, presenter, cleaner, linemanager, baby, smoker, consultant, hrmanager, projectmanager, finalreview)}
+    intern, newhire, courier, longcoat, sleepyhead, safety, ficus, baker, archivist, oldhand, speakerphone, itguy, guide,
+    headofcomms, repairguy, presenter, cleaner, linemanager, baby, smoker, facilities, consultant, hrmanager, projectmanager, finalreview)}

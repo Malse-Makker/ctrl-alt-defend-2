@@ -44,7 +44,7 @@ describe('the lift', () => {
   const ride = { paths: [[[-1.5, 4.5], [8.5, 4.5, 2], [14.5, 4.5], [22.4, 4.5]]] } as const;
   it('people disappear, cannot be hit, and come out further on', () => {
     const g = game(ride);
-    build(g, 'autoreply', 10, 3);
+    build(g, 'stapler', 10, 3);
     const f = put(g, 'intern', 8.3, 500);
     let gone = 0;
     let far = 0;
@@ -62,7 +62,7 @@ describe('the lift', () => {
   });
   it('leaves room to build between the two doors', () => {
     const g = game(ride);
-    expect(g.canPlace('autoreply', 7, 4).ok).toBe(false);
+    expect(g.canPlace('stapler', 7, 4).ok).toBe(false);
     expect(g.canPlace('coffee', 11, 4).ok).toBe(true);
   });
 });
@@ -71,7 +71,7 @@ describe('the turning table', () => {
   it('takes its towers along, and four turns bring them home', () => {
     const g = game({ turn: { x: 4, y: 0, n: 4, every: 5 } });
     const id = build(g, 'fan', 4, 3);
-    const other = build(g, 'autoreply', 9, 3);
+    const other = build(g, 'stapler', 9, 3);
     const t = g.tower(id)!;
     const dir = t.dir;
     wait(g, 5.8);
@@ -86,8 +86,8 @@ describe('the turning table', () => {
   });
   it('turns at every wave when the floor says so, and leaves the middle alone', () => {
     const g = game({ turn: { x: 4, y: 0, n: 4, still: 2, every: 'wave' } });
-    const mid = build(g, 'autoreply', 5, 2);
-    const rim = build(g, 'autoreply', 4, 3);
+    const mid = build(g, 'stapler', 5, 2);
+    const rim = build(g, 'stapler', 4, 3);
     g.s.wave = 1;
     g.callWave();
     expect(g.tower(mid)!.tx).toBe(5);
@@ -98,8 +98,8 @@ describe('the turning table', () => {
 describe('the belt that goes round', () => {
   it('carries towers from tile to tile without a jump, and back to where they began', () => {
     const g = game({ carousels: [{ x: 4, y: 0, w: 4, h: 3, every: 2 }] });
-    const t = g.tower(build(g, 'autoreply', 4, 0))!;
-    const line = g.tower(build(g, 'landline', 5, 2))!;
+    const t = g.tower(build(g, 'stapler', 4, 0))!;
+    const line = g.tower(build(g, 'tape', 5, 2))!;
     let { x, y } = t;
     for (let i = 0; i < 30 * 20; i++) {
       g.step();
@@ -117,7 +117,7 @@ describe('the belt that goes round', () => {
 describe('things in the way', () => {
   it('people wait for a car', () => {
     const g = game({ crossings: [{ at: [[10, 4.5]], first: 0, every: 100, time: 6, kind: 'car' }] });
-    const f = put(g, 'chaser', 7);
+    const f = put(g, 'courier', 7);
     wait(g, 5);
     expect(f.x).toBeCloseTo(8.65, 1);
     wait(g, 3);
@@ -131,7 +131,7 @@ describe('things in the way', () => {
   });
   it('a lamp goes on when somebody walks under it', () => {
     const g = game({ dark: true, zones: [{ kind: 'motion', x: 4, y: 2, w: 4, h: 5 }] });
-    const t = g.tower(build(g, 'autoreply', 5, 3))!;
+    const t = g.tower(build(g, 'stapler', 5, 3))!;
     wait(g, 0.5);
     const dark = g.stats(t).range;
     const f = put(g, 'intern', 5);

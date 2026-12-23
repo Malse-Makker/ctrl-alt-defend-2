@@ -5,14 +5,16 @@ import { DT } from '../sim/economy';
 import type { Game } from '../sim/game';
 import { trackAt, type Spot } from '../sim/path';
 import type { Ev, Foe, Tower } from '../sim/state';
-import { TUBE_TIME, WIND_R } from '../sim/systems/towers';
+import type { Stats } from '../sim/stats';
+import { LOB_TIME, WIND_R } from '../sim/systems/towers';
+import { TOWERS } from '../sim/data/towers';
 import type { Puppets } from '../render/puppets';
 import { C, type Fx, type RGB } from '../render/fx';
 import { PLAYER } from './colours';
 import type { Stage } from '../render/stage';
 import type { Sfx } from '../audio/sound';
 import { calm } from '../ui/dom';
-import { SHOT, gait } from './look';
+import { SHOT, gait, lobbed, tapeLook } from './look';
 
 const TAU = Math.PI * 2;
 const near = (a: number, b: number): number => {
@@ -24,6 +26,15 @@ const own = (id: number, k = 1): number => {
   const x = Math.sin(id * 12.9898 * k + k * 4.1) * 43758.5453;
   return x - Math.floor(x);
 };
+
+/** The colour of fish, and of fish that has been in there since Friday. */
+const SMELL: RGB = [0.66, 0.74, 0.36];
+const SMELL_BAD: RGB = [0.5, 0.66, 0.16];
+
+/** A drawer: out at once, back slowly. */
+const shut = (k: number): number => (k <= 0 ? 0 : k > 0.82 ? (1 - k) / 0.18 : k / 0.82);
+
+const pileOf = (t: Tower | undefined): string => (!t ? 'tacks' : t.tiers[2] >= 4 ? 'bricks' : t.tiers[2] >= 3 ? 'plug' : t.tiers[0] >= 4 ? 'spikes' : t.tiers[0] >= 3 ? 'nails' : 'tacks');
 
 interface Body {
   id: number;
@@ -50,8 +61,11 @@ interface Body {
   boxed: boolean;
   chill: number;
   tall: number;
-  /** On its way through the tube: from the mouth of tower `by`, `t` seconds under way. */
-  mail: { by: number; t: number; fx: number; fy: number; x: number; y: number } | null;
+  /** A cup in the hand, and a receiver at the ear, for this many seconds. */
+  cup: number;
+  call: number;
+  /** Which of the two models: the box in both hands, the plant in front, wide awake. */
+  other: boolean;
 }
 
 interface Look {
@@ -63,6 +77,10 @@ interface Look {
   open: number;
   /** The wind, once it is up to speed. */
   blow: number;
+  /** Moved to another spot: from there, and how much of the way is left. */
+  from: { x: number; y: number; left: number } | null;
+  /** Which corner the disco light or the next drawer is at. */
+  n: number;
 }
 
 interface Flying {
@@ -99,6 +117,8 @@ export class RoundView {
   readonly bodies = new Map<number, Body>();
   private readonly looks = new Map<number, Look>();
   private flying: Flying[] = [];
+  /** Sparks from the microwave. */
+  private arcs: { x0: number; y0: number; z0: number; to: number; x: number; z: number; t: number; w: number }[] = [];
   private later: { t: number; f: () => void }[] = [];
   private time = 0;
   private gate = 0;
@@ -112,6 +132,7 @@ export class RoundView {
   /** Red edges after a leak. */
   private pulse = 0;
   private freeze = 0;
+  private readonly seenCake = new Map<number, number>();
   onLeak: ((focus: number) => void) | null = null;
 
   constructor(
@@ -183,7 +204,9 @@ export class RoundView {
       boxed: f.shield > 0,
       chill: 0,
       tall: gait(f.k).tall,
-      mail: null,
+      cup: 0,
+      call: 0,
+      other: false,
     };
     this.bodies.set(f.id, b);
     return b;
@@ -191,7 +214,7 @@ export class RoundView {
 
   private look(t: Tower): Look {
     let l = this.looks.get(t.id);
-    if (!l) this.looks.set(t.id, (l = { aim: 0, want: 0, kick: 0, pop: 1, spin: own(t.id) * 6, open: 0, blow: 0 }));
+    if (!l) this.looks.set(t.id, (l = { aim: 0, want: 0, kick: 0, pop: 1, spin: own(t.id) * 6, open: 0, blow: 0, from: null, n: 0 }));
     return l;
   }
 
@@ -305,25 +328,66 @@ export class RoundView {
         sound.play('pulse', { pan: this.pan(t.x, t.y), vol: 0.7 });
         break;
       }
-      case 'burst': {
+      case 'cup': {
         const t = g.tower(e.by);
-        if (!t) break;
-        // The bin is full: everything that went through comes back out.
-        this.look(t).pop = 0.5;
-        fx.bit('wave', t.x, 0.05, t.y, { life: 0.5, s0: 0.5, s1: e.r * 2.1, c: C.cream, flat: true, a: 1 });
-        const party = t.tiers[2] >= 4;
-        fx.burst(party ? 'confetti' : 'slip', 30, t.x, 0.7, t.y, { speed: e.r * 1.7, up: 3.6, g: 6, size: 0.17, to: 0.14, life: 1.5, c: party ? [C.tomato, C.mustard, C.petrol, C.cream, C.pink] : [C.white, C.cream, C.pink], floor: true, spin: 12 });
-        this.stage.addShake(0.16);
-        sound.play('crinkle', { pan: this.pan(t.x, t.y) });
+        const b = this.bodies.get(e.id);
+        if (!t || !b) break;
+        const l = this.look(t);
+        l.kick = 1;
+        const { stop, time } = g.stats(t).serve ?? { stop: 0.5, time: 2 };
+        this.flying.push({ item: 'items/mug', x: t.x, y: 0.55, z: t.y, fx: t.x, fy: 0.55, fz: t.y, to: e.id, tx: b.sx, tz: b.sy, t: 0, len: 0.22, arc: 0.5, spin: 0, land: () => (b.cup = stop + time) });
+        sound.play('coffee', { pan: this.pan(t.x, t.y), vol: 0.3, vary: 0.12 });
         break;
       }
-      case 'bell': {
+      case 'drawer': {
         const t = g.tower(e.by);
         if (!t) break;
-        this.look(t).pop = 0.3;
-        fx.bit('wave', t.x, 0.05, t.y, { life: 0.3, s0: 0.5, s1: e.r * 2.1, c: C.mustard, flat: true, a: 0.9 });
-        fx.bit('star', t.x + 0.3, 1.25, t.y, { life: 0.5, vy: 0.7, s0: 0.3, s1: 0.16, c: C.mustard, add: 0.4, vr: 4 });
-        sound.play('ding', { pan: this.pan(t.x, t.y), vol: 0.75 });
+        const l = this.look(t);
+        l.kick = 1;
+        l.open = 1;
+        l.n++;
+        const src = g.original(t) ?? t;
+        const gold = src.tiers[0] >= 4;
+        const reach = g.stats(t).range;
+        for (const d of e.dirs) {
+          const [dx, dy] = DIRS[d];
+          const len = Math.min(reach, g.laneOf(t, reach, d));
+          const [x, y] = [t.x + dx * len * 0.85, t.y + dy * len * 0.85];
+          fx.burst(gold ? 'spark' : 'paper', 7, x, 0.75, y, { speed: 1.6, up: 2.6, g: 6, size: 0.18, to: 0.13, life: 1.1, c: gold ? [C.mustard, C.cream] : [C.white, C.cream, C.pink], floor: true, spin: 10 });
+          fx.burst('puff', 4, x, 0.1, y, { speed: 1.4, up: 0.3, size: 0.24, to: 0.5, life: 0.4, c: [C.cream], a: 0.6, drag: 4 });
+        }
+        this.stage.addShake(0.12);
+        sound.play('slam', { pan: this.pan(t.x, t.y), vol: 0.9 });
+        break;
+      }
+      case 'cake': {
+        const t = g.tower(e.by);
+        if (t) this.look(t).kick = 1;
+        fx.bit('ring', e.x, 0.04, e.y, { life: 0.4, s0: 0.4, s1: 1.8, c: C.pink, flat: true, a: 0.9 });
+        fx.burst('confetti', 12, e.x, 0.5, e.y, { speed: 1.4, up: 3, g: 6, size: 0.12, to: 0.1, life: 1.2, c: [C.pink, C.cream, C.mustard, C.petrol], floor: true, spin: 12 });
+        sound.play('party', { pan: this.pan(e.x, e.y), vol: 0.7 });
+        break;
+      }
+      case 'pop':
+        this.bang(e);
+        break;
+      case 'woke': {
+        const b = this.bodies.get(e.id);
+        if (!b) break;
+        b.squash = 0.35;
+        fx.burst('bang', 2, b.sx, b.tall + 0.3, b.sy, { speed: 0.6, up: 1.3, size: 0.42, to: 0.3, life: 0.8, c: [C.tomato], spin: 1 });
+        fx.bit('ring', b.sx, 0.04, b.sy, { life: 0.35, s0: 0.3, s1: 1.7, c: C.tomato, flat: true, a: 0.9 });
+        sound.play('woke', { pan: this.pan(b.sx, b.sy), vol: 0.7 });
+        break;
+      }
+      case 'swapped': {
+        const [a, b] = [g.tower(e.a), g.tower(e.b)];
+        if (!a || !b) break;
+        // They have traded places already: each comes from where the other one is now.
+        this.look(a).from = { x: b.x, y: b.y, left: 1 };
+        this.look(b).from = { x: a.x, y: a.y, left: 1 };
+        sound.play('roll', { pan: this.pan(a.x, a.y), vol: 1 });
+        sound.play('knock', { pan: this.pan(b.x, b.y), vol: 0.7 });
         break;
       }
       case 'ticket': {
@@ -343,19 +407,6 @@ export class RoundView {
         sound.play('wind', { pan: this.pan(t.x, t.y) });
         break;
       }
-      case 'mailed': {
-        const t = g.tower(e.by);
-        const f = g.foe(e.id);
-        const b = this.bodies.get(e.id);
-        if (!t || !b) break;
-        this.look(t).kick = 1;
-        this.look(t).pop = 0.4;
-        b.mail = { by: e.by, t: 0, fx: b.sx, fy: b.sy, x: e.x, y: e.y };
-        if (f) b.d = f.d;
-        fx.bit('wave', t.x, 0.05, t.y, { life: 0.3, s0: g.stats(t).range * 2, s1: 0.4, c: C.cream, flat: true, a: 0.7 });
-        sound.play('suck', { pan: this.pan(t.x, t.y) });
-        break;
-      }
       case 'tacks': {
         const p = g.s.piles.find((q) => q.id === e.pile);
         const t = g.tower(e.by);
@@ -365,14 +416,6 @@ export class RoundView {
         fx.burst('spark', 3, p.x, 0.1, p.y, { speed: 0.8, up: 0.8, size: 0.09, to: 0.02, life: 0.3, c: [C.white, C.mustard] });
         break;
       }
-      case 'smash':
-        fx.bit('wave', e.x, 0.05, e.y, { life: 0.45, s0: 0.3, s1: e.r * 2.3, c: C.cream, flat: true, a: 1 });
-        fx.burst('chip', 14, e.x, 0.2, e.y, { speed: 2.8, up: 3.4, g: 8, size: 0.15, to: 0.12, life: 1, c: [C.cream, C.grey, C.tomato], floor: true, spin: 12 });
-        fx.burst('puff', 8, e.x, 0.1, e.y, { speed: 2, up: 0.5, size: 0.35, to: 0.7, life: 0.5, c: [C.cream], a: 0.7, drag: 4 });
-        this.stage.addShake(0.42);
-        if (g.tower(e.by)) this.look(g.tower(e.by)!).kick = 1;
-        sound.play('smash', { pan: this.pan(e.x, e.y) });
-        break;
       case 'roll': {
         const t = g.tower(e.by);
         if (t) sound.play('roll', { pan: this.pan(t.x, t.y) });
@@ -381,19 +424,37 @@ export class RoundView {
       case 'lob': {
         const t = g.tower(e.by);
         if (!t) break;
-        this.look(t).kick = 1;
+        const src = g.original(t) ?? t;
+        const second = e.fly > LOB_TIME + 0.1;
+        const throwIt = (): void => {
+          this.look(t).kick = 1;
+          this.look(t).open = 1;
+        };
         this.look(t).want = Math.atan2(e.x - t.x, e.y - t.y);
-        this.flying.push({ item: 'items/tomato', x: t.x, y: 1, z: t.y, fx: t.x, fy: 1, fz: t.y, to: 0, tx: e.x, tz: e.y, t: 0, len: e.fly, arc: 2.6, spin: 9, land: () => undefined });
+        // The second one leaves a moment later and flies just as long.
+        this.wait(second ? e.fly - LOB_TIME : 0, () => {
+          throwIt();
+          this.flying.push({ item: `items/${lobbed(src.tiers)}`, x: t.x, y: 1, z: t.y, fx: t.x, fy: 1, fz: t.y, to: 0, tx: e.x, tz: e.y, t: 0, len: LOB_TIME, arc: 2.6, spin: 9, land: () => undefined });
+        });
         sound.play('lob', { pan: this.pan(t.x, t.y) });
         break;
       }
-      case 'boom':
-        fx.bit('splat', e.x, 0.03, e.y, { life: 2.6, s0: e.r * 1.3, s1: e.r * 1.6, c: C.tomato, flat: true, a: 0.75, rot: own(g.s.tick) * 6 });
-        fx.burst('drop', 16, e.x, 0.3, e.y, { speed: 2.6, up: 3.6, g: 8, size: 0.2, to: 0.1, life: 0.8, c: [C.tomato, [0.7, 0.16, 0.08]], floor: true, spin: 6 });
-        fx.bit('wave', e.x, 0.05, e.y, { life: 0.35, s0: 0.3, s1: e.r * 2.3, c: C.tomato, flat: true, a: 0.9 });
+      case 'boom': {
+        const src = g.tower(e.by);
+        const it = lobbed((src ? (g.original(src) ?? src) : { tiers: [0, 0, 0] as [number, number, number] }).tiers);
+        const soft = it === 'stress_ball' || it === 'football' || it === 'exercise_ball';
+        const wet = it === 'mug_fly' || it === 'thermos' || it === 'urn';
+        if (wet) fx.bit('splat', e.x, 0.03, e.y, { life: 2.6, s0: e.r * 1.2, s1: e.r * 1.5, c: C.coffee, flat: true, a: 0.7, rot: own(g.s.tick) * 6 });
+        if (!soft) fx.burst('chip', 10, e.x, 0.25, e.y, { speed: 2.4, up: 3.4, g: 8, size: 0.15, to: 0.11, life: 0.9, c: it === 'paperweight' ? [C.sky, C.white] : [C.white, C.cream, C.tomato], floor: true, spin: 12 });
+        if (wet) fx.burst('drop', 12, e.x, 0.3, e.y, { speed: 2.4, up: 3.2, g: 8, size: 0.18, to: 0.1, life: 0.8, c: [C.coffee, [0.45, 0.26, 0.14]], floor: true, spin: 6 });
+        else fx.burst('puff', 8, e.x, 0.12, e.y, { speed: 2, up: 0.4, size: 0.3, to: 0.7, life: 0.5, c: [C.cream], a: 0.7, drag: 4 });
+        if (soft) this.flying.push({ item: `items/${it}`, x: e.x, y: 0.3, z: e.y, fx: e.x, fy: 0.3, fz: e.y, to: 0, tx: e.x + (own(g.s.tick) - 0.5) * 3, tz: e.y + (own(g.s.tick, 3) - 0.5) * 3, t: 0, len: 0.5, arc: 1.1, spin: 6, land: () => undefined });
+        fx.bit('wave', e.x, 0.05, e.y, { life: 0.35, s0: 0.3, s1: e.r * 2.3, c: soft ? C.sky : C.cream, flat: true, a: 0.9 });
         this.stage.addShake(0.2);
-        sound.play('splat', { pan: this.pan(e.x, e.y) });
+        sound.play(soft ? 'boing' : wet ? 'splat' : 'smash', { pan: this.pan(e.x, e.y), vol: 0.8 });
+        sound.play('clank', { pan: this.pan(e.x, e.y), vol: 0.4 });
         break;
+      }
       case 'phase': {
         const b = this.bodies.get(e.id);
         if (!b) break;
@@ -473,7 +534,7 @@ export class RoundView {
     const b = this.bodies.get(e.foe);
     // A copier sends what the original sends.
     const src = t ? (this.g.original(t) ?? t) : undefined;
-    const look = SHOT[src?.k ?? 'autoreply'];
+    const look = SHOT[src?.k ?? 'stapler'];
     const { fx, sound } = this;
     if (t) {
       const l = this.look(t);
@@ -485,10 +546,7 @@ export class RoundView {
         l.want = Math.atan2(e.x - t.x, e.y - t.y);
         l.kick = 1;
         sound.play('next', { pan: this.pan(t.x, t.y), vol: 0.6 });
-      } else if (e.how === 'trip') {
-        l.kick = 1;
-        sound.play('ring', { pan: this.pan(t.x, t.y), vol: 0.6 });
-      }
+      } else if (e.how === 'stuck') l.kick = 1;
     }
     const land = (): void => {
       const x = b?.sx ?? e.x;
@@ -503,34 +561,90 @@ export class RoundView {
         b.flash = 1;
         b.squash = Math.max(b.squash, 0.09);
       }
-      const big = e.dmg >= 8;
+      const kind = src && TOWERS[src.k].damageClass;
+      const thick = b && kind && (COLLEAGUES[b.k].takes?.[kind] ?? 1) < 0.5;
+      // A helmet, or somebody who does not read e-mail: it hardly lands.
+      if (thick) fx.bit('shield', x, 0.95, z, { life: 0.3, s0: 0.24, s1: 0.36, c: C.grey, a: 0.8 });
+      const big = !thick && e.dmg >= 8;
       fx.burst(look.bits, big ? 6 : 2, x, 0.8, z, { speed: big ? 2.2 : 1.3, up: big ? 2.4 : 1.6, g: 5, size: 0.13, to: 0.1, life: 0.7, c: look.c, floor: true });
       fx.bit('spark', x, 0.8, z, { life: 0.14, s0: 0.22, s1: big ? 1 : 0.55, c: big ? C.cream : C.mustard, add: 1, rot: own(e.foe + this.time) * 6 });
-      if (e.how === 'trip' || e.how === 'land') {
-        // Flat on your face.
-        fx.burst('puff', 6, x, 0.08, z, { speed: 1.5, up: 0.4, size: 0.26, to: 0.55, life: 0.45, c: [C.cream], a: 0.75, drag: 4, spin: 2 });
-        if (b) b.squash = 0.32;
-        sound.play('knock', { pan: this.pan(x, z), vol: 0.7 });
-        if (e.how === 'land') this.stage.addShake(0.12);
+      if (e.how === 'stuck') {
+        // Shoes that stay behind, and then rrrip.
+        fx.burst('chip', 5, x, 0.1, z, { speed: 1.1, up: 1.6, g: 6, size: 0.12, to: 0.08, life: 0.6, c: look.c, floor: true });
+        if (b) b.squash = 0.26;
+        sound.play('rip', { pan: this.pan(x, z), vol: 0.7 });
+      }
+      if (src?.k === 'phone' && b) {
+        b.call = Math.max(0.7, this.g.stats(t!).stunOnHit);
+        fx.bit('bang', x + 0.2, b.tall + 0.35, z, { life: 0.5, vy: 0.4, s0: 0.3, s1: 0.4, c: C.mustard });
       }
       if (e.how === 'chair') sound.play('knock', { pan: this.pan(x, z) });
+      else if (e.how === 'slam') sound.play('knock', { pan: this.pan(x, z), vol: 0.6 });
       else if (e.how === 'tack') sound.play('tack', { pan: this.pan(x, z), vol: 0.6 });
       else if (e.how === 'shot' || e.how === 'hop') sound.play('hit', { pan: this.pan(x, z), vol: big ? 1 : 0.6 });
       if (big && e.how === 'shot') this.stage.addShake(0.05);
     };
-    if (e.how === 'land') return this.wait(e.fly, land);
+    if (src?.k === 'phone' && t && b) this.ringing(t, b, e.fly);
     if (e.fly <= 0 || !look.item || !t || !src) return this.wait(Math.max(0, e.fly), land);
     const a = Math.atan2(e.x - e.fx, e.y - e.fy);
     const hop = e.how === 'hop';
     // A hop leaves when the letter before it has landed.
     const from = { x: hop ? e.fx : e.fx + Math.sin(a) * look.r, y: hop ? 0.8 : look.y, z: hop ? e.fy : e.fy + Math.cos(a) * look.r };
-    const item = look.up && src.tiers[look.up[0]] >= look.up[1] ? look.up[2] : look.item;
+    const item = look.item(src.tiers);
     const dist = Math.hypot(e.x - e.fx, e.y - e.fy);
     const len = Math.max(0.05, hop ? Math.min(e.fly, dist / 16 + 0.03) : e.fly);
     this.wait(hop ? e.fly - len : 0, () => {
       this.flying.push({ item: `items/${item}`, ...from, fx: from.x, fy: from.y, fz: from.z, to: e.foe, tx: e.x, tz: e.y, t: 0, len, arc: (look.arc ?? 0) * Math.min(1, dist / 3), streak: look.streak, spin: look.arc ? 8 : 0, land });
       if (!hop) fx.bit('glow', from.x, from.y, from.z, { life: 0.1, s0: 0.45, s1: 0.75, c: C.cream, add: 1, a: 0.6 });
     });
+  }
+
+  /** The call on its way: a pulse along the ceiling, from the phone to somebody's pocket. */
+  private ringing(t: Tower, b: Body, fly: number): void {
+    this.flying.push({ item: '', x: t.x, y: 1.1, z: t.y, fx: t.x, fy: 1.1, fz: t.y, to: b.id, tx: b.sx, tz: b.sy, t: 0, len: Math.max(0.08, fly), arc: 1.8, streak: C.mustard, spin: 0, land: () => undefined });
+  }
+
+  /** Something in the microwave, or the last candle. */
+  private bang(e: Extract<Ev, { t: 'pop' }>): void {
+    const { fx, sound, g } = this;
+    const t = g.tower(e.by);
+    const src = t ? (g.original(t) ?? t) : undefined;
+    const pan = this.pan(e.x, e.y);
+    if (src?.k === 'cake') {
+      for (let i = 0; i < 5; i++) {
+        const [x, z, y] = [e.x + (Math.random() - 0.5) * 2, e.y + (Math.random() - 0.5) * 1.6, 1.2 + Math.random() * 1.1];
+        const c = [C.tomato, C.mustard, C.sky, C.pink, C.leaf][i];
+        this.wait(i * 0.09, () => {
+          fx.burst('spark', 18, x, y, z, { speed: 3, up: 0.6, g: 3, size: 0.2, to: 0.04, life: 0.8, c: [c, C.cream], add: 1, drag: 1.5 });
+          fx.bit('glow', x, y, z, { life: 0.3, s0: 0.6, s1: 2.2, c, add: 1, a: 0.8 });
+          sound.play('firework', { pan, vol: 0.6, rate: 0.9 + i * 0.07 });
+        });
+      }
+      fx.bit('wave', e.x, 0.05, e.y, { life: 0.45, s0: 0.4, s1: e.r * 2.2, c: C.pink, flat: true, a: 1 });
+      this.stage.addShake(0.35);
+      return;
+    }
+    if (t) {
+      this.look(t).kick = 1;
+      this.look(t).pop = 0.45;
+    }
+    const tier = src?.tiers[2] ?? 1;
+    fx.bit('wave', e.x, 0.05, e.y, { life: 0.35, s0: 0.4, s1: e.r * 2.1, c: tier >= 3 ? C.sky : tier === 2 ? C.cream : C.tomato, flat: true, a: 0.8 });
+    if (tier >= 3) {
+      // Metal in a microwave: arcs to everyone in the smell.
+      const near = g.s.foes.filter((f) => !f.gone && Math.hypot(f.x - e.x, f.y - e.y) <= e.r + 0.2).slice(0, 12);
+      for (const f of near) {
+        const b = this.bodies.get(f.id);
+        this.arcs.push({ x0: e.x, y0: 0.75, z0: e.y, to: f.id, x: b?.sx ?? f.x, z: b?.sy ?? f.y, t: tier >= 4 ? 0.34 : 0.18, w: tier >= 4 ? 0.13 : 0.06 });
+        fx.burst('spark', tier >= 4 ? 5 : 3, b?.sx ?? f.x, 0.8, b?.sy ?? f.y, { speed: 2, up: 1.6, g: 4, size: 0.14, to: 0.03, life: 0.4, c: [C.sky, C.white], add: 1 });
+      }
+      fx.bit('glow', e.x, 0.7, e.y, { life: 0.25, s0: 1, s1: tier >= 4 ? 3.4 : 2, c: C.sky, add: 1, a: 0.9 });
+      sound.play('zap', { pan, vol: tier >= 4 ? 0.9 : 0.6 });
+      if (tier >= 4) this.stage.addShake(0.22);
+      return;
+    }
+    fx.burst('drop', 16, e.x, 0.7, e.y, { speed: e.r * 1.3, up: 3, g: 7, size: 0.2, to: 0.12, life: 0.8, c: tier === 2 ? [C.mustard, C.white, C.cream] : [C.tomato, [0.75, 0.3, 0.1]], floor: true, spin: 5 });
+    sound.play('splat', { pan, vol: 0.55, rate: tier === 2 ? 1.25 : 1 });
   }
 
   /** Answered. People hop, a tick appears, and they are gone in a flurry of paper. */
@@ -605,8 +719,7 @@ export class RoundView {
       b.d = f.d;
       b.track = f.track;
       const jump = moved > 1;
-      if (b.mail) this.posted(b, dt);
-      else place(b, jump ? f.x : b.px + (f.x - b.px) * alpha, jump ? f.y : b.py + (f.y - b.py) * alpha, f.dx, f.dy, jump ? 0 : moved / DT);
+      place(b, jump ? f.x : b.px + (f.x - b.px) * alpha, jump ? f.y : b.py + (f.y - b.py) * alpha, f.dx, f.dy, jump ? 0 : moved / DT);
       if (b.boxed && f.shield <= 0) {
         b.boxed = false;
         b.squash = 0.3;
@@ -616,6 +729,14 @@ export class RoundView {
         this.sound.play('smash', { vol: 0.5, rate: 1.4, pan: this.pan(b.sx, b.sy) });
       }
       if (f.shield > 0) b.boxed = true;
+      const def = COLLEAGUES[f.k];
+      const other = b.boxed || (def.hidden === true && !f.shown && !f.exposed) || f.awake;
+      if (b.other && !other && def.hidden) {
+        // Seen. Leaves everywhere.
+        b.squash = 0.2;
+        fx.burst('confetti', 9, b.sx, 1, b.sy, { speed: 1.4, up: 2.2, g: 5, size: 0.13, to: 0.1, life: 1, c: [C.leaf, [0.25, 0.48, 0.24]], floor: true, spin: 9 });
+      }
+      b.other = other;
     }
     for (const b of this.bodies.values()) {
       const f = alive.has(b.id) ? g.foe(b.id) : undefined;
@@ -629,22 +750,15 @@ export class RoundView {
           continue;
         }
         b.dieIn -= dt;
-        if (b.mail) this.posted(b, dt);
-        else {
-          b.d += b.v * dt;
-          const p = trackAt(g.board.tracks[b.track], b.d, this.at);
-          place(b, p.x, p.y, p.dx, p.dy, b.v);
-        }
+        b.d += b.v * dt;
+        const p = trackAt(g.board.tracks[b.track], b.d, this.at);
+        place(b, p.x, p.y, p.dx, p.dy, b.v);
         if (b.dieIn <= 0) this.down(b.id, b.k, b.sx, b.sy, 0);
       }
       const def = COLLEAGUES[b.k];
       const boss = def.boss !== undefined;
-      const kind = `people/${b.k}/${b.boxed ? '100' : '000'}`;
+      const kind = `people/${b.k}/${b.other ? '100' : '000'}`;
       const size = gait(b.k).scale;
-      if (b.mail) {
-        this.inTube(b, kind, size);
-        continue;
-      }
       if (b.dying >= 0) {
         b.dying += dt * (boss ? 0.8 : 3);
         if (b.dying >= 1) {
@@ -657,7 +771,7 @@ export class RoundView {
       }
       const gt = gait(b.k);
       const stunned = (f?.stunT ?? 0) > 0;
-      const slowed = f ? f.aura < 1 || f.slowT > 0 : false;
+      const slowed = f ? f.slowT > 0 : false;
       b.chill += ((stunned ? (this.freeze > 0 ? 1 : 0.55) : slowed ? 0.3 : 0) - b.chill) * Math.min(1, dt * 9);
       const ghost = def.hidden && !f?.shown;
       const enter = Math.min(1, b.seen * 3);
@@ -673,13 +787,20 @@ export class RoundView {
         squash: b.squash * Math.cos(b.squash * 30) * 0.8,
         lean: f && f.wind < 0.75 && !stunned ? 0.26 : stunned ? -0.05 : gt.lean + nervous + (f && f.haste > 1.1 ? 0.08 : 0),
         chill: b.chill,
-        fade: ghost ? 0.55 : 1 - enter,
+        fade: ghost && b.k !== 'ficus' ? 0.55 : 1 - enter,
         spin: this.time * 1.4,
         scale: size,
       });
       fx.now('blob', b.sx, 0.012, b.sy, gt.wide, C.ink, (ghost ? 0.2 : 0.42) * enter, { flat: true });
       if (!f) continue;
-      if (f.buzz > 0 && !b.boxed) {
+      b.cup = Math.max(0, b.cup - dt);
+      b.call = Math.max(0, b.call - dt);
+      if (b.call > 0) {
+        // It is for you.
+        const [sx, cx] = [Math.sin(b.turn), Math.cos(b.turn)];
+        pup.add('items/receiver', { x: b.sx - cx * 0.2 * size, y: (gt.tall - 0.36) * (boss ? 1 : 0.9), z: b.sy + sx * 0.2 * size, turn: b.turn, scale: 1.15 * size, spin: 0.06 * Math.sin(this.time * 9) });
+      }
+      if ((f.buzz > 0 || b.cup > 0) && !b.boxed) {
         // A cup in the right hand, and steps that leave a bit of steam behind.
         const [sx, cx] = [Math.sin(b.turn), Math.cos(b.turn)];
         const [mx, mz] = [b.sx + sx * 0.24 - cx * 0.16, b.sy + cx * 0.24 + sx * 0.16];
@@ -699,19 +820,33 @@ export class RoundView {
       const h = boss ? 0.13 : 0.075;
       this.bar(b.sx, top, b.sy, w, h, f.hp / f.max, boss ? C.tomato : f.hp / f.max > 0.5 ? C.leaf : f.hp / f.max > 0.25 ? C.mustard : C.tomato, f.shieldMax > 0 ? f.shield / f.shieldMax : 0);
     }
-    if (f.wait) fx.now('slip', b.sx, top + 0.2, b.sy, 0.27, C.mustard, 1, { rot: 0.16 * Math.sin(this.time * 2 + b.id) });
-    else if (f.worm) {
+    const line = f.wait ? this.g.tower(f.wait) : undefined;
+    if (f.wait && line && this.g.role(line) === 'cake') this.pup.add('items/plate', { x: b.sx, y: top + 0.16 + 0.03 * Math.sin(this.time * 5 + b.id), z: b.sy, turn: 0.5, scale: 1.2 });
+    else if (f.wait) fx.now('slip', b.sx, top + 0.2, b.sy, 0.27, C.mustard, 1, { rot: 0.16 * Math.sin(this.time * 2 + b.id) });
+    else if (f.worm === 1) {
       // A tune that goes along with them.
       const beat = this.time * 3.2 + b.id;
       this.pup.add('items/note', { x: b.sx + 0.22 * Math.sin(beat * 0.5), y: top + 0.16 + 0.07 * Math.abs(Math.sin(beat)), z: b.sy, turn: 0, spin: Math.sin(beat) * 0.5, scale: 1.25 });
-    } else if (stunned) fx.now(this.freeze > 0 || b.chill > 0.8 ? 'clock' : 'note', b.sx + 0.05 * Math.sin(this.time * 5 + b.id), top + 0.26, b.sy, 0.24, C.cream, 0.95);
+    } else if (stunned && b.call <= 0) fx.now(this.freeze > 0 || b.chill > 0.8 ? 'clock' : 'note', b.sx + 0.05 * Math.sin(this.time * 5 + b.id), top + 0.26, b.sy, 0.24, C.cream, 0.95);
+    if (f.worm === 2) {
+      // It is in their clothes now.
+      for (let i = 0; i < 3; i++) {
+        const k = (this.time * 0.55 + i / 3 + own(b.id)) % 1;
+        fx.now('puff', b.sx + 0.24 * Math.sin(k * 5 + i * 2 + b.id), 0.5 + k * 0.95, b.sy + 0.1, 0.34 + 0.3 * k, SMELL, 0.5 * Math.sin(k * Math.PI), { rot: k * 2 + i });
+      }
+    }
     if (ghost) fx.now('eye', b.sx, top + 0.2, b.sy, 0.27, C.white, 0.55 + 0.3 * Math.sin(this.time * 4 + b.id));
     const def = COLLEAGUES[b.k];
-    if (def.silence && !stunned && this.g.onFloor(f)) {
+    if (def.reboots && !stunned && this.g.onFloor(f)) {
       const t = (this.time * 0.8 + own(b.id)) % 1;
-      fx.now('wave', b.sx, 0.03, b.sy, def.silence * 2 * (0.4 + 0.6 * t), C.pink, 0.5 * (1 - t), { flat: true });
+      fx.now('wave', b.sx, 0.03, b.sy, def.reboots * 2 * (0.4 + 0.6 * t), C.petrol, 0.6 * (1 - t), { flat: true });
     }
-    if (def.taunt && this.g.onFloor(f)) fx.now('dash', b.sx, 0.03, b.sy, def.taunt * 2, C.tomato, 0.4, { flat: true, rot: this.time * 0.3 });
+    if (def.haste && this.g.onFloor(f)) {
+      const t = (this.time * 1.3 + own(b.id)) % 1;
+      fx.now('dash', b.sx, 0.03, b.sy, def.haste.r * 2, C.mustard, 0.2, { flat: true, rot: this.time * 0.8 });
+      fx.now('arrow', b.sx + Math.sin(b.turn) * (0.5 + t * 0.7), 0.04, b.sy + Math.cos(b.turn) * (0.5 + t * 0.7), 0.42, C.mustard, 0.9 * (1 - t), { flat: true, rot: Math.PI / 2 - b.turn });
+    }
+    if (def.taunt && this.g.onFloor(f)) fx.now('dash', b.sx, 0.03, b.sy, def.taunt * 2, C.tomato, 0.2, { flat: true, rot: this.time * 0.3 });
     const smoke = def.boss?.smoke;
     if (smoke && own(Math.floor(this.time * 20) + b.id) < 0.3) fx.bit('puff', b.sx + (own(this.time) - 0.5) * 2, 0.6, b.sy + (own(this.time, 3) - 0.5) * 2, { life: 1.6, s0: 0.5, s1: 1.3, vy: 0.3, c: C.grey, a: 0.3, rise: 0.3 });
   }
@@ -746,10 +881,14 @@ export class RoundView {
       // On the table everything looks the way it did before the turn, plus how far the table is.
       const lag = g.s.spin > 0 && g.board.turns(t.tx, t.ty) ? (this.tableTurn() * Math.PI) / 2 : 0;
       if (role === 'fan') l.want = Math.atan2(DIRS[g.facing(t)][0], DIRS[g.facing(t)][1]) + lag;
+      else if (role === 'cord') l.want = Math.atan2(t.ax - t.x, t.ay - t.y);
       l.aim += near(l.want, l.aim) * Math.min(1, dt * 14);
       l.kick = Math.max(0, l.kick - dt * 5);
       l.pop = Math.max(0, l.pop - dt * 1.6);
-      if (!t.quiet) l.spin += dt * (role === 'zone' ? 9 : role === 'fan' ? 11 : 1.6);
+      if (role === 'drawer' || role === 'mortar') l.open = Math.max(0, l.open - dt * (role === 'drawer' ? 2.6 : 2));
+      // One copy: the light goes along the glass and back.
+      if (t.k === 'copier') l.open = l.open > 0 ? Math.max(0, l.open - dt * 1.5) : l.kick > 0.8 ? 1 : 0;
+      if (!t.quiet) l.spin += dt * (role === 'zone' ? 2.4 : role === 'fan' ? 11 : 1.6);
       const top = g.board.tops[t.ty * g.board.w + t.tx];
       const bounce = l.pop > 0 ? Math.sin(l.pop * 14) * l.pop * 0.28 : 0;
       let { x, y } = t;
@@ -757,17 +896,32 @@ export class RoundView {
         x += DIRS[t.dir][0] * t.roll;
         y += DIRS[t.dir][1] * t.roll;
       }
+      let up = top;
+      if (l.from) {
+        // Facilities is moving it: over everything, onto the other one's spot.
+        l.from.left -= dt * 1.7;
+        const k = Math.max(0, l.from.left);
+        const ease = k * k * (3 - 2 * k);
+        x += (l.from.x - t.x) * ease;
+        y += (l.from.y - t.y) * ease;
+        up += Math.sin(k * Math.PI) * 1.1;
+        if (k <= 0) {
+          l.from = null;
+          fx.burst('puff', 7, t.x, 0.08, t.y, { speed: 1.5, up: 0.4, size: 0.24, to: 0.5, life: 0.5, c: [C.cream], a: 0.7, drag: 4, spin: 2 });
+        }
+      }
       const lit = o.picked === t.id ? 0.04 : o.hover === t.id ? 0.03 : 0;
       pup.add(`towers/${t.k}/${t.tiers.join('')}`, {
         x,
-        y: top,
+        y: up,
         z: y,
-        turn: role === 'chair' || t.k === 'copier' ? Math.atan2(DIRS[t.dir][0], DIRS[t.dir][1]) + lag : 0,
-        aim: t.k === 'copier' ? 0 : l.aim,
+        turn: role === 'chair' || t.k === 'copier' || t.k === 'cabinet' ? Math.atan2(DIRS[t.dir][0], DIRS[t.dir][1]) + lag : 0,
+        aim: t.k === 'copier' || t.k === 'cabinet' ? 0 : l.aim,
         kick: l.kick,
         squash: l.kick * -0.05 + bounce,
         spin: l.spin + (t.rolling ? t.roll * 4 : 0),
-        open: l.kick,
+        // A drawer that is a good deal longer than the cabinet is deep.
+        open: t.k === 'cabinet' ? shut(l.open) * (g.stats(t).range - 0.42) : t.k === 'catapult' ? shut(l.open) : t.k === 'copier' ? 0.42 * Math.sin(l.open * Math.PI) : l.kick,
         chill: t.quiet ? 0.75 : 0,
         flash: lit,
         scale: (top > 0 ? 0.92 : 1.08) * (1 - Math.max(0, l.pop - 0.75) * 2.4),
@@ -775,15 +929,15 @@ export class RoundView {
       fx.now('blob', x, top + 0.012, y, 1.35, C.ink, 0.45, { flat: true });
       if (from) {
         // A small copy of the original, still warm.
-        const up = top + (Math.max(...t.tiers) >= 3 ? 1.62 : 1.02) + 0.03 * Math.sin(this.time * 2.4 + t.id);
-        pup.add(`towers/${from.k}/${from.tiers.join('')}`, { x, y: up, z: y, turn: from.k === 'copier' ? 0 : 0.35, aim: l.aim - 0.35, kick: l.kick, spin: l.spin, open: l.kick, chill: t.quiet ? 0.75 : 0.22, scale: 0.42 + 0.06 * l.kick });
+        const above = top + (Math.max(...t.tiers) >= 3 ? 1.62 : 1.02) + 0.03 * Math.sin(this.time * 2.4 + t.id);
+        pup.add(`towers/${from.k}/${from.tiers.join('')}`, { x, y: above, z: y, turn: from.k === 'cabinet' ? Math.atan2(DIRS[g.facing(t)][0], DIRS[g.facing(t)][1]) + lag : 0.35, aim: l.aim - 0.35, kick: l.kick, spin: l.spin, open: from.k === 'cabinet' ? shut(l.open) * 1.2 : from.k === 'catapult' ? shut(l.open) : l.kick, chill: t.quiet ? 0.75 : 0.22, scale: 0.42 + 0.06 * l.kick });
       }
       if (!t.quiet) this.work(t, l, role, top, dt);
       const head = top + 1.35;
       if (t.quiet) {
-        const icon = t.quiet === 'net' ? 'wifi' : t.quiet === 'cry' ? 'drop' : t.quiet === 'audit' ? 'eye' : t.quiet === 'phone' ? 'bang' : 'note';
+        const icon = t.quiet === 'net' ? 'wifi' : t.quiet === 'cry' ? 'drop' : t.quiet === 'audit' ? 'eye' : 'bang';
         fx.now(icon, x, head, y, 0.36, C.tomato, 0.7 + 0.3 * Math.sin(this.time * 6));
-        fx.now('cross', x + 0.13, head - 0.1, y, 0.2, C.white, 0.9, { near: 0.2 });
+        if (t.quiet !== 'phone') fx.now('cross', x + 0.13, head - 0.1, y, 0.2, C.white, 0.9, { near: 0.2 });
       } else if (t.mop > 0) fx.now('drop', x, head, y, 0.34, C.sky, 0.9);
       else if (t.idle) fx.now(t.idle === 'hidden' ? 'eye' : 'cross', x, head, y, 0.3, C.cream, 0.5 + 0.3 * Math.sin(this.time * 3));
       else if (t.pot >= 1) {
@@ -797,17 +951,18 @@ export class RoundView {
 
   /** Work that goes on all the time: a cord on the floor, wind, light. */
   private work(t: Tower, l: Look, role: string, top: number, dt: number): void {
-    const { g, fx, pup } = this;
+    const { g, fx } = this;
     if (role === 'cord') {
       const s = g.stats(t);
-      const hot = l.kick;
+      if (t.mop > 0) return;
       const src = g.original(t) ?? t;
-      const c: RGB = src.tiers[0] >= 3 ? C.tomato : src.tiers[2] >= 3 ? C.mustard : src.tiers[1] >= 3 ? C.petrol : [0.5, 0.7, 0.27];
-      g.cords(t).forEach((line, i) => {
-        this.cable(line, top, i > 0, src.tiers[1] >= 2, hot, c, t.id);
-        if (i === 0) pup.add('items/jack', { x: line[2], y: g.board.tops[Math.floor(line[3]) * g.board.w + Math.floor(line[2])] || 0, z: line[3], turn: Math.atan2(line[0] - line[2], line[1] - line[3]) });
-      });
-      if (s.party && hot > 0.5) for (const [x0, y0, x1, y1] of g.cords(t)) fx.now('glow', (x0 + x1) / 2, 0.1, (y0 + y1) / 2, 2, C.cream, hot * 0.3, { add: 1, flat: true });
+      const look = tapeLook(src.tiers);
+      g.cords(t).forEach((line) => this.strip(line, top, look, l.kick, t.id));
+      if (s.party && l.kick > 0.5) for (const [x0, y0, x1, y1] of g.cords(t)) fx.now('ring', (x0 + x1) / 2, 0.06, (y0 + y1) / 2, s.party * 2, look.c, l.kick * 0.5, { flat: true });
+      return;
+    }
+    if (role === 'zone') {
+      this.smell(t, l, g.stats(t), (g.original(t) ?? t).tiers, dt);
       return;
     }
     if (role === 'fan') {
@@ -847,33 +1002,61 @@ export class RoundView {
     }
   }
 
-  /** A telephone cord over the floor, up to the phone at the start. */
-  private cable([x0, y0, x1, y1]: Line, top: number, both: boolean, curly: boolean, hot: number, c: RGB, seed: number): void {
+  /** Tape over the floor: flat, a bit crooked, and it shines. */
+  private strip([x0, y0, x1, y1]: Line, top: number, k: ReturnType<typeof tapeLook>, hot: number, seed: number): void {
     const dx = x1 - x0;
     const dy = y1 - y0;
     const len = Math.hypot(dx, dy);
     if (len < 0.2) return;
     const [ux, uy] = [dx / len, dy / len];
-    const n = Math.ceil(len * (curly ? 22 : 7));
-    const p: number[] = [];
-    const shade: number[] = [];
+    const n = Math.max(4, Math.ceil(len * 3));
+    const mid: number[] = [];
+    const [l, r]: number[][] = [[], []];
     for (let i = 0; i <= n; i++) {
       const d = (i / n) * len;
-      // Tight at both ends, a lazy bend in between, and a shiver when somebody trips.
-      const mid = Math.sin((i / n) * Math.PI);
-      const jolt = hot * mid * 0.12 * Math.sin(d * 9 - this.time * 60);
-      const side = mid * 0.1 * Math.sin(d * 2.1 + seed) + jolt + (curly ? 0.055 * Math.sin(d * 34) : 0);
-      const lift = Math.max(0, 1 - d / 0.5);
-      const drop = both ? Math.max(0, 1 - (len - d) / 0.5) : 0;
-      const y = 0.035 + (top + 0.3) * Math.max(lift, drop) ** 2 + (curly ? 0.02 * Math.cos(d * 34) : 0) + hot * mid * 0.07;
-      const x = x0 + ux * d - uy * side;
-      const z = y0 + uy * d + ux * side;
-      p.push(x, y, z);
-      shade.push(x + 0.03, 0.013, z + 0.03);
+      const side = Math.sin((i / n) * Math.PI) * 0.05 * Math.sin(d * 1.7 + seed);
+      // Off the roll, down to the floor, and a little up when somebody pulls.
+      const y = 0.03 + (top + 0.42) * Math.max(0, 1 - d / 0.62) ** 2 + hot * 0.09 * Math.sin((i / n) * Math.PI) * Math.abs(Math.sin(d * 5 - this.time * 40));
+      const [x, z] = [x0 + ux * d - uy * side, y0 + uy * d + ux * side];
+      mid.push(x, y, z);
+      l.push(x - uy * k.w * 0.44, y + 0.004, z + ux * k.w * 0.44);
+      r.push(x + uy * k.w * 0.44, y + 0.004, z - ux * k.w * 0.44);
     }
-    this.fx.line(shade, 0.13, C.ink, 0.35, { flat: true, soft: 1 });
-    this.fx.line(p, 0.105, C.ink, 1, { flat: true });
-    this.fx.line(p, 0.072, hot > 0.4 ? C.cream : c, 1, { flat: true });
+    const { fx } = this;
+    fx.line(mid, k.w + 0.05, C.ink, 0.28, { flat: true, soft: 1 });
+    fx.line(mid, k.w, hot > 0.6 ? C.cream : k.c, k.a, { flat: true });
+    for (const e of [l, r]) fx.line(e, 0.03, k.edge, 0.9, { flat: true });
+    // The torn end.
+    for (const s of [-1, 0, 1]) fx.now('chip', x1 + ux * 0.03 - uy * s * k.w * 0.3, 0.035, y1 + uy * 0.03 + ux * s * k.w * 0.3, 0.13, k.c, k.a, { flat: true, rot: s + seed });
+    const shine = (this.time * 0.35 + own(seed)) % 1;
+    const at = shine * (len - 0.4) + 0.2;
+    fx.line([x0 + ux * at, 0.04, y0 + uy * at, x0 + ux * (at + 0.25), 0.04, y0 + uy * (at + 0.25)], k.w * 0.7, C.white, 0.5 * Math.sin(shine * Math.PI), { flat: true, soft: 1 });
+  }
+
+  /** Fish. You can almost see it. */
+  private smell(t: Tower, l: Look, s: Stats, tiers: readonly number[], dt: number): void {
+    const { fx } = this;
+    const strong = Math.min(1, 0.5 + tiers[0] * 0.13 + tiers[1] * 0.06);
+    const n = Math.round(7 + s.range * 4);
+    for (let i = 0; i < n; i++) {
+      const life = this.time * (0.13 + own(i, 3) * 0.08) + own(i, 5) + t.id * 0.31;
+      const k = life % 1;
+      const w = own(i + Math.floor(life) * 7, 2) * TAU + this.time * 0.1;
+      const r = s.range * (0.12 + 0.86 * k);
+      fx.now('puff', t.x + Math.sin(w) * r, 0.18 + 0.5 * own(i, 9) + 0.12 * Math.sin(this.time + i), t.y + Math.cos(w) * r, 0.7 + s.range * 0.24 * (0.5 + k), tiers[0] >= 4 ? SMELL_BAD : SMELL, 0.36 * strong * Math.sin(k * Math.PI), { rot: w + life });
+    }
+    // Wavy lines, as in a comic: that is how you know.
+    for (let i = 0; i < 5; i++) {
+      const k = (this.time * 0.3 + i / 5) % 1;
+      const w = own(i + Math.floor(this.time * 0.3 + i / 5) * 5 + t.id, 4) * TAU;
+      const r = s.range * (0.25 + 0.6 * own(i, 6));
+      const p: number[] = [];
+      for (let j = 0; j <= 6; j++) p.push(t.x + Math.sin(w) * r + 0.06 * Math.sin(j * 1.7 + this.time * 4), 0.25 + k * 0.6 + j * 0.08, t.y + Math.cos(w) * r);
+      fx.line(p, 0.05, tiers[0] >= 4 ? SMELL_BAD : SMELL, 0.8 * Math.sin(k * Math.PI), { soft: 0.4, ends: 0.4 });
+    }
+    fx.now('dash', t.x, 0.03, t.y, s.range * 2, SMELL, 0.3, { flat: true, rot: this.time * 0.06 });
+    if (Math.random() < dt * 2) fx.bit('puff', t.x, 0.9, t.y, { life: 1.2, vy: 0.5, s0: 0.14, s1: 0.4, c: C.white, a: 0.35 });
+    l.blow = 0;
   }
 
   private wind(t: Tower, dir: number, length: number, blow: number, cold: boolean, paper: number, dt: number): void {
@@ -906,54 +1089,45 @@ export class RoundView {
     if (cold && Math.random() < dt * 3 * fx.amount) fx.bit('flake', t.x + dx * Math.random() * length - dy * (Math.random() - 0.5) * 1.6, 0.9, t.y + dy * Math.random() * length + dx * (Math.random() - 0.5) * 1.6, { life: 1, vx: dx, vz: dy, vy: -0.5, s0: 0.14, s1: 0.08, c: C.sky, vr: 2, a: 0.8, rise: 0.2 });
   }
 
-  /** Somebody in the post. Keeps them where they will land. */
-  private posted(b: Body, dt: number): void {
-    const m = b.mail!;
-    m.t += dt;
-    b.v = 0;
-    b.x = b.sx = m.x;
-    b.y = b.sy = m.y;
-    if (m.t >= TUBE_TIME) b.mail = null;
-  }
-
-  /** Into the mouth head first, over the ceiling in a capsule, and out. */
-  private inTube(b: Body, kind: string, size: number): void {
-    const { pup, fx } = this;
-    const m = b.mail!;
-    const t = this.g.tower(m.by);
-    const k = m.t / TUBE_TIME;
-    const hx = t ? t.x + 0.18 : m.fx;
-    const hz = t ? t.y : m.fy;
-    if (k < 0.26) {
-      const u = k / 0.26;
-      pup.add(kind, { x: m.fx + (hx - m.fx) * u, y: Math.sin(u * Math.PI * 0.72) * 1.7, z: m.fy + (hz - m.fy) * u, turn: b.turn + u * 5, phase: b.phase, scale: size * (1 - u * 0.75), squash: -0.25 * u });
-      return;
-    }
-    const u = (k - 0.26) / 0.74;
-    const x = hx + (m.x - hx) * u;
-    const z = hz + (m.y - hz) * u;
-    const y = 0.9 + (0.35 - 0.9) * u + Math.sin(u * Math.PI) * 3.2;
-    pup.add('items/capsule', { x, y, z, turn: Math.atan2(m.x - hx, m.y - hz), spin: m.t * 13, scale: 1.05 });
-    fx.now('blob', x, 0.014, z, 0.7, C.ink, 0.35, { flat: true });
-    fx.bit('puff', x, y, z, { life: 0.35, s0: 0.24, s1: 0.4, c: C.white, a: 0.35 });
-  }
-
-  /** Tacks, the keyboard across the walkway, burning tomatoes, smoke. */
+  /** Tacks, cake, hot coffee, smoke. */
   private things(dt: number): void {
     const { g, pup, fx } = this;
     for (const p of g.s.piles) {
       const low = p.life < 3 ? 0.5 + 0.5 * Math.sin(this.time * 10) : 1;
-      if (low > 0.2) pup.add('items/tacks', { x: p.x, y: 0.005, z: p.y, turn: own(p.id) * 6, scale: 0.6 + 0.5 * (p.left / p.of) });
+      if (low > 0.2) pup.add(`items/${pileOf(g.tower(p.by))}`, { x: p.x, y: 0.005, z: p.y, turn: own(p.id) * 6, scale: 0.6 + 0.5 * (p.left / p.of) });
     }
-    for (const b of g.s.bars) {
-      const t = g.tower(b.by);
-      pup.add(t && t.tiers[1] >= 4 ? 'items/rack' : 'items/keyboard', { x: b.x, y: 0.02, z: b.y, turn: Math.atan2(b.dx, b.dy), scale: 1.25 });
-      fx.now('blob', b.x, 0.01, b.y, 1.5, C.ink, 0.4, { flat: true });
-      this.bar(b.x, 0.55, b.y, 0.7, 0.07, b.hp / b.max, C.sky);
+    for (const c of g.s.cakes) {
+      const t = g.tower(c.by);
+      const tiers = t ? t.tiers : [0, 0, 0];
+      const left = c.hp / c.max;
+      const drop = Math.min(1, (this.seenCake.get(c.id) ?? 0) + dt * 4);
+      this.seenCake.set(c.id, drop);
+      // A slice less every time: it gets lower, and then it is gone.
+      pup.add(`items/cake/${tiers.join('')}`, { x: c.x, y: 0.02 + (1 - drop) * 0.7, z: c.y, turn: 0.3 + c.id, scale: (0.62 + 0.38 * left) * (0.7 + 0.3 * drop) * (left < 0.2 ? 0.98 + 0.03 * Math.sin(this.time * 20) : 1), squash: -0.1 * (1 - left) });
+      fx.now('blob', c.x, 0.012, c.y, 1.5, C.ink, 0.42, { flat: true });
+      this.bar(c.x, 1.25, c.y, 0.7, 0.07, left, C.pink);
+      const s = t && g.stats(t);
+      if (s && s.candles > 0) {
+        fx.now('glow', c.x, 0.85, c.y, 1.1 + 0.2 * Math.sin(this.time * 17), C.mustard, 0.55, { add: 1 });
+        if (Math.random() < dt * (s.candles > 8 ? 26 : 6)) fx.bit('spark', c.x + (Math.random() - 0.5) * 0.4, 0.85, c.y + (Math.random() - 0.5) * 0.3, { life: 0.5, vx: (Math.random() - 0.5) * 1.6, vz: (Math.random() - 0.5) * 1.2, vy: 1.4, s0: 0.13, s1: 0.02, c: C.mustard, add: 1 });
+      }
     }
+    for (const a of this.arcs) {
+      a.t -= dt;
+      const p: number[] = [];
+      for (let i = 0; i <= 8; i++) {
+        const k = i / 8;
+        const j = Math.sin(k * Math.PI) * 0.35;
+        p.push(a.x0 + (a.x - a.x0) * k + (Math.random() - 0.5) * j, a.y0 + (0.8 - a.y0) * k + (Math.random() - 0.3) * j, a.z0 + (a.z - a.z0) * k + (Math.random() - 0.5) * j);
+      }
+      fx.line(p, a.w * 2.6, C.sky, 0.5, { add: 1, soft: 1 });
+      fx.line(p, a.w, C.white, 1, { add: 1 });
+    }
+    this.arcs = this.arcs.filter((a) => a.t > 0);
     for (const c of g.s.craters) {
-      fx.now('splat', c.x, 0.025, c.y, c.r * 1.7, C.tomato, 0.5 * Math.min(1, c.life), { flat: true });
-      if (Math.random() < dt * 9) fx.bit('puff', c.x + (Math.random() - 0.5) * c.r, 0.1, c.y + (Math.random() - 0.5) * c.r, { life: 0.8, s0: 0.16, s1: 0.36, vy: 0.7, c: C.mustard, a: 0.5, add: 0.4 });
+      fx.now('splat', c.x, 0.025, c.y, c.r * 2, C.coffee, 0.75 * Math.min(1, c.life), { flat: true });
+      fx.now('glow', c.x, 0.05, c.y, c.r * 1.7, C.tomato, 0.35 * Math.min(1, c.life), { flat: true, add: 1 });
+      if (Math.random() < dt * 9) fx.bit('puff', c.x + (Math.random() - 0.5) * c.r, 0.1, c.y + (Math.random() - 0.5) * c.r, { life: 0.8, s0: 0.16, s1: 0.36, vy: 0.8, c: C.white, a: 0.5 });
     }
     for (const c of g.s.clouds) {
       const a = Math.min(1, c.life / 1.5) * 0.42;
@@ -1147,7 +1321,7 @@ export class RoundView {
       m.z = m.fz + (m.tz - m.fz) * k;
       m.y = m.fy + ((m.to ? 0.78 : 0.1) - m.fy) * k + Math.sin(k * Math.PI) * m.arc;
       const turn = Math.atan2(m.tx - m.fx, m.tz - m.fz);
-      pup.add(m.item, { x: m.x, y: m.y, z: m.z, turn, spin: m.spin ? m.t * m.spin : Math.sin(m.t * 40) * 0.25 });
+      if (m.item) pup.add(m.item, { x: m.x, y: m.y, z: m.z, turn, spin: m.spin ? m.t * m.spin : Math.sin(m.t * 40) * 0.25 });
       if (m.streak) fx.bit('glow', m.x, m.y, m.z, { life: 0.16, s0: 0.3, s1: 0.05, c: m.streak, add: 1, a: 0.8 });
       if (m.arc > 1) fx.now('blob', m.x, 0.015, m.z, 0.5, C.ink, 0.35, { flat: true });
       keep.push(m);

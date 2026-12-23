@@ -1,4 +1,4 @@
-// A contact sheet of models, for looking at them up close: /tools/sheet.html?m=people/intern,people/chaser&hour=11
+// A contact sheet of models, for looking at them up close: /tools/sheet.html?m=people/intern,people/courier&hour=11
 import * as THREE from 'three';
 import { Stage } from '../src/render/stage';
 import { Puppets } from '../src/render/puppets';
@@ -33,7 +33,7 @@ void Puppets.load(stage, '/models/').then((p) => {
   stage.casters.add(p.shadows);
   const f = (): void => {
     p.begin();
-    list.forEach((m, i) => p.add(m, { x: ((i % cols) + 0.5) * gap, y: 0, z: (Math.floor(i / cols) + 0.62) * gap * 1.25, turn: Number(q.get('turn') ?? 0.45), aim: Number(q.get('aim') ?? 0), spin: Number(q.get('spin') ?? 0), phase: Number(q.get('phase') ?? 1), stride: Number(q.get('stride') ?? 0) }));
+    list.forEach((m, i) => p.add(m, { x: ((i % cols) + 0.5) * gap, y: 0, z: (Math.floor(i / cols) + 0.62) * gap * 1.25, turn: Number(q.get('turn') ?? 0.45), aim: Number(q.get('aim') ?? 0), spin: Number(q.get('spin') ?? 0), phase: Number(q.get('phase') ?? 1), stride: Number(q.get('stride') ?? 0), open: Number(q.get('open') ?? 0) }));
     p.end();
     stage.render(0.016);
     (window as unknown as { __n: number }).__n = ((window as unknown as { __n?: number }).__n ?? 0) + 1;

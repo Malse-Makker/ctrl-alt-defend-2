@@ -3,7 +3,7 @@
 import type { Command } from '../sim/commands';
 import { DIRS, T, offCord } from '../sim/board';
 import { trackAt } from '../sim/path';
-import { CORD_R, WIND_R } from '../sim/systems/towers';
+import { CORD_R, DRAWER_R, WIND_R, drawers } from '../sim/systems/towers';
 import { COLLEAGUES } from '../sim/data/colleagues';
 import { TARGET_HELP, TARGET_LABELS, TARGET_MODES, TOWERS, TOWER_ORDER, TRAP_TARGET_HELP, TRAP_TARGET_LABELS, TRAP_TARGET_MODES, pathBlock, type TargetMode } from '../sim/data/towers';
 import { BOX_COST, EARLY_PER_COFFEE, TICK_RATE } from '../sim/economy';
@@ -547,7 +547,7 @@ export class Round {
 
   private modes(t: Tower): readonly TargetMode[] | null {
     const r = this.g.role(t);
-    return r === 'trap' ? TRAP_TARGET_MODES : ['damage', 'smash', 'type', 'beam', 'tube'].includes(r) ? TARGET_MODES : null;
+    return r === 'trap' ? TRAP_TARGET_MODES : ['damage', 'beam', 'cake'].includes(r) ? TARGET_MODES : null;
   }
 
   private next(): void {
@@ -711,10 +711,10 @@ export class Round {
   private coachTick(): void {
     if (!this.coach) return;
     const { g } = this;
-    const mail = g.s.towers.filter((t) => t.k === 'autoreply');
+    const mine = g.s.towers.filter((t) => t.k === 'stapler');
     const steps: [string, () => boolean, string?][] = [
-      [this.touch ? 'Everybody wants something from you. Drag the Auto-Reply onto the floor, next to the walkway.' : 'Everybody wants something from you. Take the Auto-Reply and put it next to the walkway.', () => mail.length > 0, '[data-id="autoreply"]'],
-      ['A Coffee Machine pays for the rest. Put one anywhere you like, or save up for another Auto-Reply.', () => g.s.towers.length > 1 || g.s.phase !== 'plan', '[data-id="coffee"]'],
+      [this.touch ? 'Everybody wants something from you. Drag the Stapler onto the floor, next to the walkway.' : 'Everybody wants something from you. Take the Stapler and put it next to the walkway.', () => mine.length > 0, '[data-id="stapler"]'],
+      ['A Coffee Machine pays for the rest. Put one anywhere you like, or save up for another Stapler.', () => g.s.towers.length > 1 || g.s.phase !== 'plan', '[data-id="coffee"]'],
       ['Ready? Clock in and the first people walk through the door.', () => g.s.phase !== 'plan', '.go'],
       ['Tap a tower to upgrade it. One upgraded tower does more than two plain ones.', () => g.s.totals.upgrades > 0],
       ['Too many at once? Ctrl Alt Del freezes the whole floor and closes the worst one.', () => g.s.totals.cad > 0 || g.s.wave >= 7, '.cad'],
@@ -813,13 +813,14 @@ export class Round {
       const good = check.ok;
       const [x, y] = [at.tx + 0.5, at.ty + 0.5];
       const top = board.tops[at.ty * board.w + at.tx];
-      pup.add(`towers/${this.hand}/000`, { x, y: top + 0.06 + 0.03 * Math.sin(this.time * 5), z: y, turn: 0, spin: this.time, fade: 0.12, flash: good ? 0.08 : 0 });
+      let turn = 0;
       fx.now('tile', x, top + 0.02, y, 1.04, good ? C.leaf : C.tomato, 0.95, { flat: true });
       const col = good ? C.cream : C.tomato;
-      if (def.role === 'chair' || def.role === 'fan') {
+      if (def.role === 'chair' || def.role === 'fan' || def.role === 'drawer') {
         reach.hide();
-        const way = this.plan(at, () => (def.role === 'chair' ? g.bestLane(at.tx, at.ty, st.range).dir : g.bestWind(at.tx, at.ty, st.range).dir));
-        this.lane(x, y, way, board.lane(at.tx, at.ty, way, st.range), col, def.role === 'fan');
+        const way = this.plan(at, () => (def.role === 'fan' ? g.bestWind(at.tx, at.ty, st.range).dir : g.bestLane(at.tx, at.ty, st.range, def.role === 'drawer' ? DRAWER_R : undefined).dir));
+        this.lane(x, y, way, board.lane(at.tx, at.ty, way, st.range), col, def.role === 'fan' ? WIND_R : def.role === 'drawer' ? DRAWER_R : 0);
+        turn = Math.atan2(DIRS[way][0], DIRS[way][1]);
       } else if (def.role === 'cord') {
         reach.hide();
         const end = this.plan(at, () => g.bestCord(at.tx, at.ty, st.range).end);
@@ -835,6 +836,8 @@ export class Round {
         reach.show(board, at.tx, at.ty, st.range, { sight: g.aims(this.hand), c: col, blinds: g.blindsDown });
         if (def.role !== 'economy') this.covers(at, st.range, g.aims(this.hand), false);
       }
+      const turned = def.role === 'chair' || def.role === 'drawer';
+      pup.add(`towers/${this.hand}/000`, { x, y: top + 0.06 + 0.03 * Math.sin(this.time * 5), z: y, turn: turned ? turn : 0, aim: turned ? 0 : turn, spin: this.time, fade: 0.12, flash: good ? 0.08 : 0 });
       if (this.touch && !this.drag) {
         const q = stage.project(x, 0, y + (stage.view === 'wide' ? 0.6 : 0));
         this.ask.style.left = `${Math.max(100, Math.min(innerWidth - 100, q.x))}px`;
@@ -866,9 +869,12 @@ export class Round {
     if (role === 'chair') {
       reach.hide();
       this.lane(t.x, t.y, t.dir, g.laneOf(t), C.cream);
+    } else if (role === 'drawer') {
+      reach.hide();
+      for (const dir of drawers(g.facing(t), st.sides)) this.lane(t.x, t.y, dir, g.laneOf(t, st.range, dir), C.cream, DRAWER_R);
     } else if (role === 'fan') {
       reach.hide();
-      for (const dir of st.allRound ? [0, 1, 2, 3] : [g.facing(t)]) this.lane(t.x, t.y, dir, g.laneOf(t, st.range, dir), C.cream, true);
+      for (const dir of st.allRound ? [0, 1, 2, 3] : [g.facing(t)]) this.lane(t.x, t.y, dir, g.laneOf(t, st.range, dir), C.cream, WIND_R);
     } else if (role === 'cord') {
       reach.hide();
       for (const [x, y, ax, ay] of g.cords(t)) this.cord(x, y, ax, ay, C.cream);
@@ -888,17 +894,17 @@ export class Round {
     c.pts.forEach((p, i) => i % 2 === 0 && fx.now('disc', p.x, 0.022, p.y, 0.17, C.mustard, 0.9, { flat: true }));
   }
 
-  private lane(x: number, y: number, dir: number, len: number, c: (typeof C)[keyof typeof C], wide = false): void {
+  private lane(x: number, y: number, dir: number, len: number, c: (typeof C)[keyof typeof C], wide = 0): void {
     const { fx } = this.app;
     const [dx, dy] = DIRS[dir];
-    for (const w of wide ? [-0.66, 0, 0.66] : [0]) {
+    for (const w of wide ? [-0.66 * wide, 0, 0.66 * wide] : [0]) {
       for (let k = 0.6; k < len; k += 0.5) fx.now('arrow', x + dx * k - dy * w, 0.03, y + dy * k + dx * w, wide ? 0.32 : 0.42, c, 0.55 + 0.4 * Math.sin(this.time * 6 - k * 2), { flat: true, rot: Math.atan2(dy, dx) });
     }
     if (!wide) return;
-    for (const w of [-WIND_R, WIND_R]) fx.line([x + dx * 0.4 - dy * w, 0.03, y + dy * 0.4 + dx * w, x + dx * len - dy * w, 0.03, y + dy * len + dx * w], 0.05, c, 0.8, { flat: true });
+    for (const w of [-wide, wide]) fx.line([x + dx * 0.4 - dy * w, 0.03, y + dy * 0.4 + dx * w, x + dx * len - dy * w, 0.03, y + dy * len + dx * w], 0.05, c, 0.8, { flat: true });
   }
 
-  /** Where a cord runs, and every place somebody would trip over it. */
+  /** Where a strip runs, and every place somebody would step on it. */
   private cord(x: number, y: number, ax: number, ay: number, c: (typeof C)[keyof typeof C]): void {
     const { fx } = this.app;
     const { board } = this.g;
@@ -987,17 +993,17 @@ export class Round {
     const modes = this.modes(t);
     const trap = role === 'trap';
     const tags = traits(copied ? TOWERS[copied.k] : def, st);
-    const turns = ({ chair: 'Turn the chair', fan: 'Turn the fan', copy: 'Turn the copier' } as Partial<Record<string, string>>)[def.role];
-    const aims = ({ mortar: 'Choose where it lands', cord: 'Lay the cord' } as Partial<Record<string, string>>)[def.role];
+    const turns = ({ chair: 'Turn the chair', fan: 'Turn the fan', drawer: 'Turn the cabinet', copy: 'Turn the copier' } as Partial<Record<string, string>>)[def.role];
+    const aims = ({ mortar: 'Choose where it lands', cord: 'Lay the tape' } as Partial<Record<string, string>>)[def.role];
     const extra = h(
       'div',
       { class: 'extra' },
       tags.length ? h('p', { class: 'tags' }, tags.join(' · ')) : null,
       t.quiet ? h('p', { class: 'quiet' }, QUIET[t.quiet]) : null,
       modes ? h('p', { class: 'mode' }, trap ? (TRAP_TARGET_HELP[t.mode] ?? '') : TARGET_HELP[t.mode]) : null,
-      st.bank ? h('button', { class: 'key petrol pot', type: 'button', 'data-k': 'pot', disabled: claim <= 0, onclick: () => this.send({ c: 'claim', id: t.id }) }, h('span', { class: 'cap' }, 'Empty the pot', h('span', { class: 'num' }, claim))) : null,
-      turns && !(role === 'fan' && st.allRound && !copied) ? h('button', { class: 'key', type: 'button', 'data-k': 'turn', onclick: () => this.send({ c: 'turn', id: t.id, dir: (t.dir + 1) % 4 }) }, h('span', { class: 'cap' }, turns)) : null,
-      aims ? h('button', { class: 'key', type: 'button', 'data-k': 'aim', onclick: () => { this.aiming = t.id; this.notes.say(def.role === 'cord' ? 'Tap where the other end of the cord goes.' : 'Choose where the tomatoes land.', innerWidth / 2, innerHeight / 2, false); } }, h('span', { class: 'cap' }, aims)) : null,
+      st.bank ? h('button', { class: 'key petrol pot', type: 'button', 'data-k': 'pot', disabled: claim <= 0, onclick: () => this.send({ c: 'claim', id: t.id }) }, h('span', { class: 'cap' }, 'Empty the tin', h('span', { class: 'num' }, claim))) : null,
+      turns && !(role === 'fan' && st.allRound && !copied) && !(role === 'drawer' && st.sides === 4 && !copied) ? h('button', { class: 'key', type: 'button', 'data-k': 'turn', onclick: () => this.send({ c: 'turn', id: t.id, dir: (t.dir + 1) % 4 }) }, h('span', { class: 'cap' }, turns)) : null,
+      aims ? h('button', { class: 'key', type: 'button', 'data-k': 'aim', onclick: () => { this.aiming = t.id; this.notes.say(def.role === 'cord' ? 'Tap where the strip ends.' : 'Tap where it should land.', innerWidth / 2, innerHeight / 2, false); } }, h('span', { class: 'cap' }, aims)) : null,
     );
     const at = this.app.stage.project(t.x, 0.6, t.y);
     hud.showSheet({

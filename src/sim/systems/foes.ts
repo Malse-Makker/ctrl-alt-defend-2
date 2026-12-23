@@ -4,15 +4,13 @@ import { DT } from '../economy';
 import type { Game } from '../game';
 import { hyp } from '../math';
 import { trackAt } from '../path';
-import type { Foe, Tower } from '../state';
+import type { Foe } from '../state';
 import { hazardPace } from './hazards';
 import { damage, killed, sing } from './towers';
 
-/** How far in front of a barrier people stop. */
-const BAR_GAP = 0.3;
-/** And in front of a lane with cars, or a closed door. */
+/** How far people stop in front of a lane with cars, or a closed door. */
 const CROSS_GAP = { car: 1.35, door: 0.7 };
-/** Close enough to catch somebody's song. */
+/** Close enough to catch somebody's tune, or their smell. */
 const HUM_R = 0.8;
 const at = { x: 0, y: 0, dx: 1, dy: 0 };
 
@@ -42,7 +40,6 @@ export function spawnFoe(g: Game, k: string, track: number, d: number, extra: bo
     born: g.s.tick,
     slow: 1,
     slowT: 0,
-    aura: 1,
     haste: 1,
     stunT: 0,
     stunTakes: 1,
@@ -62,9 +59,10 @@ export function spawnFoe(g: Game, k: string, track: number, d: number, extra: bo
     gateT: 0,
     buzz: 0,
     buzzBy: 1,
+    awake: false,
     phase: 1,
     callT: 4,
-    actT: def.boss?.cry?.every ?? def.boss?.smoke?.every ?? def.heal?.every ?? 0,
+    actT: def.boss?.cry?.every ?? def.boss?.smoke?.every ?? def.boss?.swap?.every ?? def.heal?.every ?? 0,
     gone: false,
   };
   g.s.foes.push(f);
@@ -72,9 +70,8 @@ export function spawnFoe(g: Game, k: string, track: number, d: number, extra: bo
   return f;
 }
 
-export function stun(f: Foe, time: number, from: Tower, takes = 1): boolean {
+export function stun(f: Foe, time: number, takes = 1): boolean {
   const def = COLLEAGUES[f.k];
-  if (def.onlyFears && def.onlyFears !== from.k) return false;
   const t = time * (def.stunShare ?? 1) * f.stunFall;
   if (t <= 0.02) return false;
   f.stunTakes = f.stunT > 0 ? Math.max(f.stunTakes, takes) : takes;
@@ -86,13 +83,14 @@ export function stun(f: Foe, time: number, from: Tower, takes = 1): boolean {
 }
 
 export function slow(f: Foe, mult: number, time: number): void {
-  if (COLLEAGUES[f.k].onlyFears || time <= 0) return;
+  if (time <= 0) return;
   if (f.slowT <= 0 || mult <= f.slow) f.slow = mult;
   f.slowT = Math.max(f.slowT, time);
 }
 
 export function pushBack(g: Game, f: Foe, tiles: number): void {
-  f.d = Math.max(0, f.d - tiles * (COLLEAGUES[f.k].boss ? 0.2 : 1));
+  const def = COLLEAGUES[f.k];
+  f.d = Math.max(0, f.d - tiles * (def.boss ? 0.2 : def.wheels ? 2 : 1));
   trackAt(g.board.tracks[f.track], f.d, at);
   f.x = at.x;
   f.y = at.y;
@@ -102,7 +100,8 @@ function pace(f: Foe, floor: number): number {
   if (f.stunT > 0 || f.wait) return 0;
   const def = COLLEAGUES[f.k];
   let v = def.speed;
-  if (!def.onlyFears) v *= f.aura * (f.slowT > 0 ? f.slow : 1);
+  if (f.slowT > 0) v *= f.slow;
+  if (def.wakes && f.awake) v *= def.wakes;
   if (def.boss && f.phase >= 3) v *= def.boss.hurry;
   return v * f.haste * f.wind * floor * (f.buzz > 0 ? f.buzzBy : 1);
 }
@@ -135,13 +134,13 @@ export function stepFoes(g: Game): void {
     if (f.bleedT > 0) {
       f.bleedT -= DT;
       const by = g.tower(f.bleedBy);
-      damage(g, f, f.bleed * DT, { by, hit: false, box: f.worm === 2 });
+      damage(g, f, f.bleed * DT, { by, hit: false, box: 'past' });
       if (f.gone) {
         killed(g, f, 0, by);
         continue;
       }
       if (f.worm && g.s.tick % 10 === f.id % 10) {
-        for (const o of g.s.foes) if (!o.gone && o.bleedT <= 0 && !COLLEAGUES[o.k].onlyFears && hyp(o.x - f.x, o.y - f.y) <= HUM_R) sing(o, f.bleed, f.bleedT, f.bleedBy, f.worm);
+        for (const o of g.s.foes) if (!o.gone && o.bleedT <= 0 && hyp(o.x - f.x, o.y - f.y) <= HUM_R) sing(o, f.bleed, f.bleedT, f.bleedBy, f.worm);
       }
       if (f.bleedT <= 0) f.bleed = f.worm = 0;
     }
@@ -191,23 +190,6 @@ export function stepFoes(g: Game): void {
       const stop = c.d - CROSS_GAP[c.def.kind];
       if (f.d <= stop + 1e-6 && next > stop) next = Math.max(f.d, stop);
     }
-    for (const b of g.s.bars) {
-      if (b.track !== f.track || b.hp <= 0) continue;
-      const stop = b.d - BAR_GAP;
-      if (f.d > stop + 1e-6 || next <= stop) continue;
-      // A keyboard across the walkway: kick it until it gives.
-      next = Math.max(f.d, stop);
-      b.hp -= (def.boss ? 25 : Math.max(1, def.focus)) * DT;
-      if (b.thorns > 0) {
-        const by = g.tower(b.by);
-        damage(g, f, b.thorns * DT, { by, hit: false, box: true });
-        if (f.gone) {
-          killed(g, f, 0, by);
-          break;
-        }
-      }
-    }
-    if (f.gone) continue;
     f.d = next;
     if (f.d >= track.len) {
       leak(g, f);
@@ -232,32 +214,30 @@ interface Ring {
 /** Everything that works by standing near something. Worked out again every tick. */
 export function stepAuras(g: Game): void {
   const s = g.s;
-  const slows: Ring[] = [];
   const buffs: Ring[] = [];
-  const quietZones: Ring[] = [];
+  const batteries: Ring[] = [];
   for (const t of s.towers) {
     const st = g.stats(t);
-    if (st.silenceProof) quietZones.push({ x: t.x, y: t.y, r: st.range, f: 1, id: t.id });
+    if (st.battery) batteries.push({ x: t.x, y: t.y, r: st.range, f: 1, id: t.id });
     // A quiet tower does nothing, and that includes helping.
     if (t.quiet) continue;
-    if (st.slowAura < 1) slows.push({ x: t.x, y: t.y, r: st.range, f: st.slowAura, id: t.id });
-    if (st.buffRate < 1) buffs.push({ x: t.x, y: t.y, r: st.range, f: st.buffRate, id: t.id });
+    if (st.buffDigital < 1) buffs.push({ x: t.x, y: t.y, r: st.range, f: st.buffDigital, id: t.id });
   }
 
   const hurry: Foe[] = [];
-  const talkers: Foe[] = [];
+  const nerds: Foe[] = [];
   const nags: Foe[] = [];
   let consultant: Foe | null = null;
   let manager: Foe | null = null;
   g.noCoffee = false;
   for (const f of s.foes) {
     const def = COLLEAGUES[f.k];
-    if (def.silence && f.stunT <= 0) talkers.push(f);
+    if (def.reboots && f.stunT <= 0 && !f.wait) nerds.push(f);
+    if (def.haste) hurry.push(f);
     const b = def.boss;
     if (!b) continue;
     if (b.blocksCoffee && g.onFloor(f)) g.noCoffee = true;
-    if (b.haste) hurry.push(f);
-    if (b.nag && f.phase >= b.nag.from) nags.push(f);
+    if (b.nag) nags.push(f);
     if (!g.onFloor(f)) continue;
     if (b.cover && !consultant) consultant = f;
     if (b.rush && !manager) manager = f;
@@ -272,12 +252,9 @@ export function stepAuras(g: Game): void {
   g.cover = c ? { taken: consultant!.phase >= 3 ? c.taken3 : c.taken, haste: c.haste } : null;
 
   for (const f of s.foes) {
-    let aura = 1;
-    for (const a of slows) if (a.f < aura && hyp(f.x - a.x, f.y - a.y) <= a.r) aura = a.f;
-    f.aura = aura;
     let h = g.rush;
     for (const b of hurry) {
-      const hz = COLLEAGUES[b.k].boss!.haste!;
+      const hz = COLLEAGUES[b.k].haste!;
       if (b !== f && hyp(f.x - b.x, f.y - b.y) <= hz.r) h = Math.max(h, hz.mult);
     }
     if (g.cover && !COLLEAGUES[f.k].boss) h = Math.max(h, g.cover.haste);
@@ -288,7 +265,7 @@ export function stepAuras(g: Game): void {
   let givers = false;
   for (const t of s.towers) {
     let rate = 1;
-    for (const b of buffs) if (b.id !== t.id && b.f < rate && hyp(t.x - b.x, t.y - b.y) <= b.r) rate = b.f;
+    if (buffs.length && g.sort(t) === 'digital') for (const b of buffs) if (b.id !== t.id && b.f < rate && hyp(t.x - b.x, t.y - b.y) <= b.r) rate = b.f;
     for (const n of nags) {
       const nag = COLLEAGUES[n.k].boss!.nag!;
       if (hyp(t.x - n.x, t.y - n.y) <= nag.r && g.noticed(n, t)) rate *= nag.mult;
@@ -301,14 +278,14 @@ export function stepAuras(g: Game): void {
     if (s.stuck && s.stuck.tx === t.tx && s.stuck.ty === t.ty) t.quiet = 'phone';
     else if (s.audit && s.audit.k === t.k && g.time < s.audit.until) t.quiet = 'audit';
     else if (g.role(t) !== 'economy') {
-      const proof = quietZones.some((q) => q.id === t.id);
       if (
-        talkers.length &&
-        !quietZones.some((q) => hyp(q.x - t.x, q.y - t.y) <= q.r) &&
-        talkers.some((f) => hyp(f.x - t.x, f.y - t.y) <= COLLEAGUES[f.k].silence! && g.onFloor(f) && g.noticed(f, t))
+        nerds.length &&
+        g.sort(t) === 'digital' &&
+        !batteries.some((q) => hyp(q.x - t.x, q.y - t.y) <= q.r) &&
+        nerds.some((f) => hyp(f.x - t.x, f.y - t.y) <= COLLEAGUES[f.k].reboots! && g.onFloor(f) && g.noticed(f, t))
       )
-        t.quiet = 'chat';
-      else if (t.hush > 0 && !proof) t.quiet = 'cry';
+        t.quiet = 'off';
+      else if (t.hush > 0) t.quiet = 'cry';
       else if (offline && g.sort(t) === 'digital' && !s.hazard.solved.includes(t.owner)) t.quiet = 'net';
     }
     if (!was !== !t.quiet && (g.role(t) === 'economy' || t.k === 'copier')) givers = true;

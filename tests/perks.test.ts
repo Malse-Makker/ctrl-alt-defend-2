@@ -23,10 +23,10 @@ describe('perks', () => {
     const g = day({ budget: 3, caffeine: 2, discount: 2, reboot: 2, early: 1, refs: 1, union: 1 });
     expect(g.coffee()).toBe(plain.coffee() + 30);
     expect(g.s.focusMax).toBe(120);
-    expect(g.price('artillery')).toBe(Math.round(plain.price('artillery') * 0.9));
+    expect(g.price('computer')).toBe(Math.round(plain.price('computer') * 0.9));
     expect(g.s.rules.cad).toBe(plain.s.rules.cad - 24);
     g.payTo(0, 1000);
-    const r = g.place('autoreply', ...spot(g, 'autoreply'));
+    const r = g.place('stapler', ...spot(g, 'stapler'));
     expect(g.sellValue(g.tower(r.id!)!)).toBe(Math.floor(r.cost! * 0.75));
     expect(g.place('chair', ...spot(g, 'chair')).ok).toBe(true);
     expect(g.place('chair', ...spot(g, 'chair')).ok).toBe(true);

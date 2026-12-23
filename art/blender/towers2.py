@@ -1,12 +1,7 @@
-"""The other towers, first half: Headphones, Office Artillery, The Shredder, Typewriter,
-Thumbtacks and Take a Number. Same rules as towers.py."""
+"""The Loudspeaker, the Filing Cabinet, Take a Number and the Microwave. Same rules as towers.py."""
 import math
 from kit import Model, mix
-from towers import STILL, AIM, KICK, SPINY, SPINZ, BOB, POP, SWAY, SPINX, A_SPINY, A_SPINZ, A_BOB, A_POP, A_SPINX, foot, keys, screen
-
-C, Si = lambda a: math.cos(math.radians(a)), lambda a: math.sin(math.radians(a))
-FWD = (90, 0, 0)  # turns a cylinder that stands up into one that points forward
-SIDE = (0, 0, -90)  # and into one that points right
+from towers import STILL, AIM, KICK, SPINY, SPINZ, BOB, POP, SWAY, SPINX, A_SPINY, A_SPINZ, A_BOB, A_POP, A_SPINX, SLIDE, STRETCH, FWD, SIDE, C, Si, foot, keys, screen
 
 
 def knob(m, r, at, c='chrome', dot='ink', h=0.03, rr=FWD):
@@ -42,573 +37,278 @@ def bolt(m, at, r=0.016, rr=FWD, c='brass'):
     m.cyl(r, 0.012, at=at, c=c, s='metal', seg=8, r=rr)
 
 
-# ------------------------------------------------------------------ Headphones
-def headphones():
-    m = Model('headphones')
+# ------------------------------------------------------------------ Loudspeaker
+def speaker():
+    m = Model('speaker')
     foot(m, 0.36)
-    # the amplifier underneath
-    m.pad(0.54, 0.17, 0.42, at=(0, 0.05, 0), c='walnut', s='wood', b=0.03, n=2)
-    m.box(0.49, 0.125, 0.02, at=(0, 0.075, 0.205), c='chrome', s='metal', b=0.006)
-    m.pad(0.15, 0.08, 0.016, at=(-0.13, 0.1, 0.216), c='g_amber', s='screen', b=0.01, n=2)
-    m.box(0.005, 0.05, 0.008, at=(-0.115, 0.11, 0.228), c='ink', s='matte', b=0.001, r=(0, 0, -24))
-    knob(m, 0.028, (0.03, 0.137, 0.213))
-    knob(m, 0.028, (0.11, 0.137, 0.213))
-    for i in range(5):
-        m.box(0.3, 0.006, 0.014, at=(0, 0.218, -0.12 + i * 0.035), c='ink', s='matte', b=0.002)
-    m.cyl(0.028, 0.46, at=(0, 0.2, -0.02), c='chrome', s='metal', seg=12)
-    with m.part('cans', (0, 0.62, 0), BOB):
-        arc = [(0.29 * C(a), 0.6 + 0.35 * Si(a), -0.02) for a in range(0, 181, 15)]
-        m.tube(arc, 0.026, '@trim:chrome', 'metal', seg=8)
-        m.tube([(p[0] * 0.9, 0.6 + (p[1] - 0.6) * 0.92, p[2]) for p in arc[3:10]], 0.036, 'soot', 'fabric', seg=8, flat=0.7)
-        for sx in (-1, 1):
-            with m.at(sx * 0.2, 0.55, -0.02, r=(0, 0, -sx * 90)):
-                m.lathe([(0, 0.0), (0.12, 0.0), (0.155, 0.02), (0.17, 0.06), (0.165, 0.1), (0.13, 0.125), (0, 0.13)], c='@hull:mustard', seg=26)
-                m.ring(0.125, 0.045, at=(0, -0.01, 0), c='rubber', s='fabric', seg=24, tseg=8)
-                m.cyl(0.075, 0.012, at=(0, 0.127, 0), c='@trim:chalk', seg=20)
-                m.ring(0.105, 0.008, at=(0, 0.128, 0), c='chrome', s='metal', seg=22, tseg=5)
-            m.tube([(sx * 0.29, 0.6, -0.02), (sx * 0.31, 0.56, -0.02)], 0.03, 'chrome', 'metal', seg=8)
-    m.tube([(-0.24, 0.42, 0.02), (-0.2, 0.3, 0.14), (-0.06, 0.3, 0.17), (0.08, 0.26, 0.17), (0.19, 0.16, 0.225)], 0.012, 'ink', 'matte', seg=6, smooth=5)
-    # --- NOISE CANCELLING
-    with m.part('a1', (0, 0.62, 0), BOB, 'a>=1'):
-        for sx in (-1, 1):
-            with m.at(sx * 0.17, 0.55, -0.02, r=(0, 0, -sx * 90)):
-                m.ring(0.14, 0.07, at=(0, -0.01, 0), c='plum', s='fabric', seg=24, tseg=8)
-    with m.part('a2', (0, 0.62, 0), BOB, 'a>=2'):
-        m.tube([(-0.32, 0.5, 0.05), (-0.3, 0.42, 0.2), (-0.12, 0.39, 0.3)], 0.013, 'ink', seg=6, smooth=4)
-        m.ball(0.035, at=(-0.1, 0.388, 0.305), c='tomato', s='fabric', seg=10, rings=7)
-        for sx in (-1, 1):
-            m.cyl(0.028, 0.02, at=(sx * 0.33, 0.55, -0.02), c='g_screen', s='glow', seg=12, r=(0, 0, -sx * 90))
-    with m.part('a3', (0, 0, 0), STILL, 'a==3'):
-        for sx in (-1, 1):
-            with m.at(sx * 0.385, 0.0, 0.06, r=(0, sx * -10, 0)):
-                m.cyl(0.03, 0.1, c='chrome', s='metal', seg=10)
-                m.pad(0.24, 0.44, 0.24, at=(0, 0.1, 0), c='@trim:walnut', b=0.03, n=2)
-                cone(m, 0.085, (0, 0.24, 0.12))
-                cone(m, 0.04, (0, 0.42, 0.12), dust='tomato')
-    with m.part('a4', (0, 0, 0), STILL, 'a==4'):
-        # a booth lined with foam
-        m.box(0.98, 1.22, 0.07, at=(0, 0, -0.34), c='@trim:petrol', b=0.02)
-        for sx in (-1, 1):
-            m.box(0.07, 1.22, 0.56, at=(sx * 0.455, 0, -0.08), c='@trim:petrol', b=0.02)
-            m.box(0.012, 0.42, 0.3, at=(sx * 0.496, 0.62, -0.06), c='g_warm', s='lamp', b=0.004)
-        m.pad(1.0, 0.14, 0.66, at=(0, 1.19, -0.06), c='@trim:petrol', b=0.05, n=2)
-        m.box(0.5, 0.085, 0.02, at=(0, 1.215, 0.27), c='g_warm', s='lamp', b=0.006)
-        m.text('QUIET', 0.085, at=(0, 1.23, 0.284), c='ink', depth=0.006)
-        for i in range(6):
-            for j in range(5):
-                m.box(0.13, 0.13, 0.05, at=(-0.36 + i * 0.144, 0.45 + j * 0.143, -0.28), c='soot', s='fabric', b=0.004, taper=(1, 0.2) if (i + j) % 2 else (0.2, 1), r=None)
-    # --- VOLUME
-    with m.part('b1', (0, 0, 0), STILL, 'b>=1'):
-        with m.at(0.2, 0.215, 0.1):
-            m.lathe([(0, 0), (0.08, 0), (0.078, 0.05), (0.066, 0.062), (0, 0.062)], c='brass', s='metal', seg=22)
-            m.box(0.012, 0.008, 0.05, at=(0, 0.06, 0.035), c='tomato', b=0.002)
-    with m.part('b2', (0, 0, 0), POP, 'b>=2'):
-        m.pad(0.17, 0.26, 0.26, at=(0.4, 0.0, -0.12), c='soot', b=0.03, n=2)
-        cone(m, 0.085, (0.485, 0.13, -0.12), SIDE, dust='mustard')
-    with m.part('b3', (0, 0.98, 0), BOB, 'b==3'):
-        m.box(0.12, 0.05, 0.1, at=(0, 0.96, -0.03), c='ink', b=0.012)
-        for sx in (-1, 1):
-            horn(m, (sx * 0.03, 1.01, -0.02), (62, 0, -sx * 26), 1.35, '@trim:brass', 'gloss')
-    with m.part('b4', (0, 0.9, -0.03), SPINY, 'b==4'):
-        m.cyl(0.03, 0.26, at=(0, 0.95, -0.03), c='chrome', s='metal', seg=10)
-        for i in range(4):
-            with m.at(0, 1.2, -0.03, r=(0, i * 90, 0)):
-                m.pad(0.25, 0.25, 0.13, at=(0, -0.05, 0.13), c='@trim:petrol', b=0.05, n=2)
-                cone(m, 0.085, (0, 0.075, 0.2))
-        m.pad(0.22, 0.05, 0.22, at=(0, 1.38, -0.03), c='chrome', s='metal', b=0.02, n=2)
-    # --- FOCUS MUSIC
-    with m.part('c1', (0, 0, 0), STILL, 'c>=1'):
-        # a cassette, sticking out of the amplifier
-        m.box(0.16, 0.1, 0.03, at=(-0.19, 0.215, 0.1), c='pink', b=0.008, r=(-12, 0, 0))
-        m.box(0.12, 0.045, 0.006, at=(-0.19, 0.25, 0.108), c='chalk', s='paper', b=0.002, r=(-12, 0, 0))
-        for dx in (-0.03, 0.03):
-            m.cyl(0.013, 0.008, at=(-0.19 + dx, 0.27, 0.109), c='ink', seg=10, r=(78, 0, 0))
-    with m.part('c2', (0, 0, 0), STILL, 'c>=2'):
-        m.pad(0.26, 0.17, 0.11, at=(-0.36, 0.0, -0.16), c='leather', b=0.025, n=2, r=(0, -20, 0))
-        m.box(0.12, 0.1, 0.01, at=(-0.385, 0.035, -0.1), c='brass', s='metal', b=0.003, r=(0, -20, 0))
-        m.tube([(-0.44, 0.16, -0.2), (-0.5, 0.48, -0.24)], 0.006, 'chrome', 'metal', seg=5)
-    with m.part('c3', (0, 0.99, -0.02), SPINY, 'c==3'):
-        m.cyl(0.24, 0.018, at=(0, 1.04, -0.02), c='ink', seg=30, b=0.004)
-        for r in (0.13, 0.17, 0.21):
-            m.ring(r, 0.003, at=(0, 1.059, -0.02), c='slate', seg=26, tseg=4)
-        m.cyl(0.08, 0.022, at=(0, 1.041, -0.02), c='@trim:mustard', seg=20)
-        m.box(0.03, 0.004, 0.05, at=(0.03, 1.062, -0.02), c='chalk', s='paper', b=0.001)
-    with m.part('c3b', (0, 0.99, 0), STILL, 'c==3'):
-        m.pad(0.52, 0.06, 0.46, at=(0, 0.98, -0.02), c='walnut', s='wood', b=0.02, n=2)
-        m.tube([(0.22, 1.05, -0.2), (0.22, 1.09, -0.18), (0.19, 1.09, 0.0), (0.11, 1.07, 0.09)], 0.01, 'chrome', 'metal', seg=6, smooth=2)
-    with m.part('c4b', (0, 0.98, 0), STILL, 'c==4'):
-        m.pad(0.66, 0.44, 0.13, at=(0, 0.97, -0.07), c='@trim:walnut', b=0.03, n=2)
-        m.box(0.6, 0.11, 0.02, at=(0, 0.99, 0.0), c='chrome', s='metal', b=0.005)
-        for dx in (-0.2, 0.2):
-            m.pad(0.13, 0.07, 0.014, at=(dx, 1.01, 0.008), c='g_amber', s='screen', b=0.01, n=2)
-        knob(m, 0.024, (-0.05, 1.045, 0.01))
-        knob(m, 0.024, (0.05, 1.045, 0.01))
-    for sx in (-1, 1):
-        with m.part('c4' + 'ab'[sx > 0], (sx * 0.16, 1.26, 0.02), SPINZ, 'c==4'):
-            with m.at(sx * 0.16, 1.26, 0.0, r=FWD):
-                m.cyl(0.135, 0.03, c='chrome', s='metal', seg=26)
-                m.cyl(0.095, 0.036, c='coffee', seg=22)
-                m.cyl(0.03, 0.045, c='chalk', seg=12)
-                for a in (0, 120, 240):
-                    m.cyl(0.024, 0.034, at=(0.112 * C(a), 0, 0.112 * Si(a)), c='ink', s='matte', seg=8)
-    return m
-
-
-# ------------------------------------------------------------------ Office Artillery
-def artillery():
-    m = Model('artillery')
-    foot(m, 0.36)
-    for a in (90, 210, 330):
-        m.tube([(0.28 * C(a), 0.05, 0.28 * Si(a)), (0.07 * C(a), 0.36, 0.07 * Si(a))], [0.035, 0.028], 'soot', seg=8)
-    m.cyl(0.085, 0.16, at=(0, 0.3, 0), c='chrome', s='metal', seg=18)
-    p = (0, 0.5, 0)
-    with m.part('yoke', p, AIM):
-        m.cyl(0.15, 0.05, at=(0, 0.44, 0), c='soot', seg=22)
-        for sx in (-1, 1):
-            m.box(0.04, 0.24, 0.17, at=(sx * 0.13, 0.46, -0.06), c='soot', b=0.012, taper=(1, 0.6))
-            m.cyl(0.04, 0.03, at=(sx * 0.145, 0.645, -0.06), c='brass', s='metal', seg=14, r=(0, 0, -sx * 90))
-    with m.part('jaw', p, KICK):
-        # the lower jaw and the magazine of staples
-        m.pad(0.19, 0.06, 0.88, at=(0, 0.53, 0.02), c='@hull:cobalt', b=0.025, n=2)
-        m.box(0.13, 0.06, 0.8, at=(0, 0.59, 0.03), c='chrome', s='metal', b=0.008)
-        m.box(0.13, 0.02, 0.09, at=(0, 0.585, 0.4), c='steel', s='metal', b=0.004)
-        # the upper jaw: a long nose
-        with m.at(0, 0.665, -0.4, r=(-5, 0, 0)):
-            m.slab([(-0.085, 0), (0.085, 0), (0.1, 0.3), (0.095, 0.62), (0.075, 0.82), (0.04, 0.88), (-0.04, 0.88), (-0.075, 0.82), (-0.095, 0.62), (-0.1, 0.3)], 0.13, c='@hull:cobalt', b=0.03)
-            m.box(0.12, 0.02, 0.5, at=(0, 0.125, 0.46), c='@trim:chrome', s='metal', b=0.006)
-        m.box(0.16, 0.1, 0.03, at=(0, 0.6, 0.475), c='ink', s='matte', b=0.008)
-        m.box(0.085, 0.012, 0.02, at=(0, 0.655, 0.485), c='chrome', s='metal', b=0.003)
-    # --- HEAVY DUTY
-    with m.part('a1', p, KICK, 'a>=1'):
-        m.pad(0.15, 0.065, 0.4, at=(0, 0.815, 0.12), c='tomato', b=0.03, n=2, r=(-5, 0, 0))
-    with m.part('a2', p, KICK, 'a>=2'):
-        for sx in (-1, 1):
-            m.tube([(sx * 0.11, 0.7, 0.15), (sx * 0.13, 0.86, -0.22), (sx * 0.1, 0.9, -0.44)], 0.018, 'chrome', 'metal', seg=7, smooth=3)
-        m.tube([(-0.12, 0.9, -0.45), (0.12, 0.9, -0.45)], 0.028, 'tomato', seg=8)
-    with m.part('a3', p, KICK, 'a==3'):
-        m.lathe([(0, -0.34), (0.05, -0.34), (0.095, -0.3), (0.095, 0.24), (0.05, 0.3), (0, 0.31)], at=(0, 0.95, 0.02), c='@trim:tomato', seg=22, r=FWD)
-        m.ring(0.098, 0.01, at=(0, 0.95, -0.12), c='brass', s='metal', seg=20, tseg=5, r=FWD)
-        m.ring(0.098, 0.01, at=(0, 0.95, 0.16), c='brass', s='metal', seg=20, tseg=5, r=FWD)
-        m.cyl(0.055, 0.03, at=(0, 1.03, 0.04), c='brass', s='metal', seg=16)
-        m.cyl(0.045, 0.006, at=(0, 1.058, 0.04), c='chalk', s='paper', seg=16)
-        m.tube([(0, 0.95, 0.32), (0, 0.93, 0.42), (0, 0.8, 0.46), (0, 0.72, 0.44)], 0.02, 'ink', seg=7, smooth=3)
-    with m.part('a4', p, KICK, 'a==4'):
-        # a nail gun out of a shipyard
-        m.cyl(0.13, 0.52, at=(0, 0.99, -0.34), c='@hull:tomato', seg=22, r=FWD)
-        m.cyl(0.075, 0.42, at=(0, 0.99, 0.14), c='chrome', s='metal', seg=18, r=FWD)
-        m.cyl(0.095, 0.09, at=(0, 0.99, 0.5), c='ink', seg=18, r=FWD)
-        for i in range(3):
-            m.ring(0.133, 0.014, at=(0, 0.99, -0.24 + i * 0.13), c='mustard', seg=20, tseg=5, r=FWD)
-        m.cyl(0.15, 0.08, at=(0.17, 0.94, -0.06), c='brass', s='metal', seg=24, r=SIDE)
-        m.cyl(0.05, 0.02, at=(0.25, 0.94, -0.06), c='ink', seg=12, r=SIDE)
-        m.box(0.05, 0.16, 0.08, at=(0, 0.8, -0.24), c='soot', b=0.012)
-    # --- RAPID FIRE
-    with m.part('b1', p, KICK, 'b>=1'):
-        pts = [(0.05 * C(i * 40) - 0.0, 0.6 + 0.05 * Si(i * 40), -0.42 - i * 0.0045) for i in range(37)]
-        m.tube(pts, 0.011, 'mustard', 'gloss', seg=5)
-        m.cyl(0.06, 0.02, at=(0, 0.6, -0.61), c='chrome', s='metal', seg=14, r=FWD)
-    with m.part('b2', p, KICK, 'b>=2'):
-        m.pad(0.1, 0.05, 0.62, at=(-0.215, 0.55, 0.06), c='petrol', b=0.02, n=2)
-        m.pad(0.1, 0.09, 0.6, at=(-0.215, 0.63, 0.07), c='petrol', b=0.035, n=2, r=(-4, 0, 0))
-        m.box(0.075, 0.03, 0.56, at=(-0.215, 0.6, 0.07), c='chrome', s='metal', b=0.005)
-    with m.part('b3', p, KICK, 'b==3'):
-        m.pad(0.3, 0.13, 0.26, at=(0, 0.85, 0.02), c='@trim:petrol', b=0.04, n=2)
-        for k in (-1, 0, 1):
-            with m.at(k * 0.07, 0.915, 0.1, r=(90, 0, 0)):
-                with m.at(0, 0, 0, r=(0, 0, -k * 17)):
-                    m.cyl(0.036, 0.34, c='chrome', s='metal', seg=14)
-                    m.cyl(0.044, 0.05, at=(0, 0.31, 0), c='ink', seg=14)
-    with m.part('b4', p, KICK, 'b==4'):
-        m.pad(0.26, 0.24, 0.3, at=(0, 0.86, -0.22), c='@hull:petrol', b=0.05, n=2)
-        m.pad(0.17, 0.2, 0.24, at=(0.25, 0.84, -0.2), c='@trim:petrol', b=0.03, n=2)
-        for i in range(6):
-            m.box(0.045, 0.012, 0.1, at=(0.17 - i * 0.012, 1.045 - 0.003 * i * i, -0.13 + i * 0.012), c='chrome', s='metal', b=0.003, r=(0, 0, 18 + i * 4))
-        m.ring(0.13, 0.025, at=(0, 0.98, -0.05), c='ink', seg=20, tseg=6, r=FWD)
-    with m.part('b4s', (0, 0.98, 0.1), A_SPINZ, 'b==4'):
-        for i in range(6):
-            m.cyl(0.03, 0.46, at=(0.08 * C(i * 60), 0.98 + 0.08 * Si(i * 60), -0.04), c='chrome', s='metal', seg=10, r=FWD)
-        for z in (0.12, 0.36):
-            m.cyl(0.12, 0.03, at=(0, 0.98, z), c='brass', s='metal', seg=20, r=FWD)
-    # --- PRECISION
-    with m.part('c1', p, KICK, 'c>=1'):
-        for sx in (-1, 1):
-            m.ring(0.062, 0.012, at=(sx * 0.075, 0.875, 0.3), c='ink', seg=18, tseg=6, r=(84, 0, 0))
-            m.cyl(0.055, 0.006, at=(sx * 0.075, 0.875, 0.297), c='g_blue', s='screen', seg=16, r=(84, 0, 0))
-            m.tube([(sx * 0.137, 0.88, 0.3), (sx * 0.13, 0.86, 0.08)], 0.009, 'ink', seg=5)
-        m.tube([(-0.015, 0.885, 0.305), (0.015, 0.885, 0.305)], 0.01, 'ink', seg=5)
-    with m.part('c2', p, KICK, 'c>=2'):
-        m.cyl(0.014, 0.06, at=(0.16, 0.63, 0.18), c='ink', seg=8, r=SIDE)
-        m.cyl(0.045, 0.34, at=(0.235, 0.66, 0.0), c='ink', seg=16, r=FWD)
-        m.cyl(0.056, 0.06, at=(0.235, 0.66, 0.32), c='brass', s='metal', seg=16, r=FWD)
-        m.cyl(0.045, 0.008, at=(0.235, 0.66, 0.377), c='g_red', s='screen', seg=14, r=FWD)
-    with m.part('c3', (0, 0, 0), STILL, 'c==3'):
-        # the till this all goes on
-        m.pad(0.36, 0.2, 0.26, at=(0, 0.02, 0.36), c='@trim:mustard', b=0.03, n=2)
-        with m.at(0, 0.2, 0.36, r=(24, 0, 0)):
-            keys(m, 5, 3, 0.28, 0.15, (0, 0.03, 0.02), None, ['chalk', 'chalk', 'tomato', 'chalk', 'petrol'], h=0.035)
-        m.pad(0.26, 0.1, 0.06, at=(0, 0.25, 0.25), c='@trim:mustard', b=0.02, n=2)
-        m.text('$9', 0.07, at=(0, 0.275, 0.283), c='ink')
-        m.box(0.09, 0.2, 0.004, at=(-0.09, 0.32, 0.24), c='chalk', s='paper', b=0.001, r=(-10, 0, 4))
-    with m.part('c4', (0, 1.0, 0), BOB, 'c==4'):
-        for i in range(8):
-            a0 = 45 * i
-            m.lathe([(0.34, 1.32), (0.31, 1.43), (0.2, 1.52), (0.0, 1.56)], c=('@trim:mustard', 'chalk')[i % 2], s='fabric', seg=2, arc=(a0, a0 + 45))
-            m.lathe([(0.0, 1.55), (0.2, 1.505), (0.305, 1.42), (0.335, 1.32)], c='soot', s='fabric', seg=2, arc=(a0, a0 + 45))
-            m.tube([(0.335 * C(a0), 1.33, 0.335 * Si(a0)), (0.09 * C(a0), 1.12, 0.09 * Si(a0))], 0.004, 'cork', 'matte', seg=4, caps=False)
-        m.box(0.24, 0.2, 0.24, at=(0, 0.93, 0), c='oak', s='wood', b=0.012)
-        for y in (0.945, 1.09):
-            m.box(0.25, 0.03, 0.25, at=(0, y, 0), c='walnut', s='wood', b=0.006)
-    return m
-
-
-# ------------------------------------------------------------------ The Shredder
-def shredder():
-    m = Model('shredder')
-    m.pad(0.66, 0.05, 0.54, c='rubber', s='matte', b=0.02, n=2)
-    # the bin, with a window full of yesterday
-    m.pad(0.6, 0.44, 0.48, at=(0, 0.04, 0), c='soot', b=0.05, n=2)
-    m.pad(0.42, 0.25, 0.02, at=(0, 0.12, 0.235), c='bone', s='paper', b=0.02, n=2)
-    for i in range(16):
-        x = -0.17 + (i * 0.137) % 0.34
-        y = 0.15 + (i * 0.071) % 0.17
-        m.box(0.012, 0.09, 0.012, at=(x, y, 0.247), c=('chalk', 'pink', 'chalk', 'sky')[i % 4], s='paper', b=0.002, r=(0, 0, (i * 53) % 120 - 60))
-    m.box(0.46, 0.014, 0.03, at=(0, 0.375, 0.24), c='@trim:chrome', s='metal', b=0.004)
-    m.box(0.46, 0.014, 0.03, at=(0, 0.105, 0.24), c='@trim:chrome', s='metal', b=0.004)
-    # the head
-    m.pad(0.7, 0.24, 0.56, at=(0, 0.47, 0), c='@hull:steel', b=0.06, n=3)
-    m.box(0.56, 0.03, 0.22, at=(0, 0.695, 0), c='ink', s='matte', b=0.008)
-    for i in range(4):
-        m.cyl(0.018, 0.02, at=(0.17 + i * 0.045, 0.6, 0.275), c=('g_red', 'g_screen', 'chalk', 'chalk')[i], s='glow' if i < 2 else 'gloss', seg=10, r=FWD)
-    m.box(0.22, 0.05, 0.014, at=(-0.16, 0.58, 0.276), c='@trim:tomato', b=0.004)
-    for sz, nm in ((-1, 'r1'), (1, 'r2')):
-        with m.part(nm, (0, 0.715, sz * 0.055), SPINX if sz < 0 else 34):
-            m.cyl(0.04, 0.5, at=(-0.25, 0.715, sz * 0.055), c='chrome', s='metal', seg=12, r=SIDE)
-            for i in range(9):
-                x = -0.235 + i * 0.056
-                m.cyl(0.062, 0.02, at=(x, 0.715, sz * 0.055), c='steel', s='metal', seg=8, r=SIDE, b=0.002)
-    with m.part('sheet', (0, 0.8, 0), POP):
-        m.box(0.3, 0.24, 0.008, at=(0, 0.74, 0), c='chalk', s='paper', b=0.002, r=(-7, 0, 2))
-        for i in range(4):
-            m.box(0.2 - (i % 2) * 0.06, 0.012, 0.004, at=(-0.02, 0.93 - i * 0.04, 0.0 - i * -0.004), c='ink', s='matte', b=0.001, r=(-7, 0, 2))
-    # --- CROSS-CUT
+    # a wooden box on a stand, as in every canteen
+    m.cyl(0.04, 0.2, at=(0, 0.05, -0.02), c='chrome', s='metal', seg=14)
+    with m.part('box', (0, 0.4, 0), POP):
+        m.pad(0.58, 0.46, 0.32, at=(0, 0.22, -0.02), c='@hull:walnut', s='wood', b=0.04, n=2)
+        m.pad(0.5, 0.38, 0.03, at=(0, 0.26, 0.135), c='@trim:cork', s='fabric', b=0.02, n=2)
+        cone(m, 0.145, (-0.06, 0.45, 0.155))
+        cone(m, 0.05, (0.17, 0.55, 0.155), dust='tomato')
+        knob(m, 0.026, (0.17, 0.4, 0.15), 'brass')
+        knob(m, 0.026, (0.17, 0.32, 0.15), 'brass')
+    with m.part('horn0', (0, 0.72, 0), KICK, 'b<1'):
+        m.cyl(0.022, 0.13, at=(0, 0.67, -0.04), c='chrome', s='metal', seg=10)
+        horn(m, (0, 0.84, -0.17), FWD, 1.25, '@hull:mustard', 'gloss')
+    # --- MESSAGE
     with m.part('a1', (0, 0, 0), STILL, 'a>=1'):
-        for i in range(10):
-            m.box(0.035, 0.07, 0.02, at=(-0.245 + i * 0.054, 0.7, 0.13), c='chrome', s='metal', b=0.003, taper=(0.1, 0.6), r=(-20, 0, 0))
-    with m.part('a2', (0.38, 0.5, 0), SPINX, 'a>=2'):
-        m.cyl(0.17, 0.014, at=(0.375, 0.5, 0), c='chrome', s='metal', seg=30, r=SIDE, b=0.002)
-        for i in range(12):
-            a = i * 30
-            m.box(0.014, 0.05, 0.04, at=(0.382, 0.5 + 0.165 * C(a), 0.165 * Si(a)), c='chrome', s='metal', b=0.003, r=(a, 0, 0), taper=(1, 0.1))
-        m.cyl(0.05, 0.025, at=(0.375, 0.5, 0), c='tomato', seg=14, r=SIDE)
-    with m.part('a3', (0, 0.98, -0.18), SPINX, 'a==3'):
-        m.lathe([(0.1, 0), (0.17, 0), (0.17, 0), (0.17, 0.2), (0.17, 0.2), (0.1, 0.2), (0.1, 0.2), (0.1, 0)], at=(-0.1, 0.98, -0.18), c='@trim:mustard', s='gloss', seg=26, r=SIDE)
-        m.lathe([(0.075, 0), (0.1, 0), (0.1, 0), (0.1, 0.2), (0.1, 0.2), (0.075, 0.2), (0.075, 0.2), (0.075, 0)], at=(-0.1, 0.98, -0.18), c='cork', s='paper', seg=20, r=SIDE)
-    with m.part('a3b', (0, 0, 0), STILL, 'a==3'):
+        # what has to be said, and something to say it into
+        with m.at(-0.37, 0, 0.2, r=(0, 14, 0)):
+            m.pad(0.17, 0.045, 0.15, c='soot', b=0.015, n=2)
+            m.tube([(0, 0.04, -0.02), (0, 0.2, -0.05), (0.01, 0.31, 0.01)], 0.012, 'chrome', 'metal', seg=6, smooth=4)
+            m.ball(0.045, 0.05, 0.045, at=(0.012, 0.345, 0.025), c='tomato', s='fabric', seg=14, rings=9)
+            m.box(0.03, 0.012, 0.03, at=(0.045, 0.045, 0.04), c='g_red', s='glow', b=0.004)
+    with m.part('a2', (0, 0, 0), STILL, 'a>=2'):
+        # on tape, so it can be played again
+        with m.at(-0.42, 0, -0.1, r=(0, 10, 0)):
+            m.pad(0.26, 0.2, 0.26, c='tomato', b=0.03, n=2)
+            for i, x in enumerate((-0.06, 0.06)):
+                m.cyl(0.055, 0.014, at=(x, 0.2, 0.01), c='chrome', s='metal', seg=18)
+                m.cyl(0.043, 0.012, at=(x, 0.208, 0.01), c='walnut_d', seg=18)
+                m.cyl(0.012, 0.02, at=(x, 0.21, 0.01), c='chalk', seg=8)
+            m.box(0.14, 0.03, 0.01, at=(0, 0.06, 0.13), c='chalk', b=0.003)
+    with m.part('a3', (0, 1.2, -0.12), BOB, 'a==3'):
+        # what it sounded like
+        m.cyl(0.018, 0.62, at=(0.0, 0.66, -0.17), c='chrome', s='metal', seg=8)
+        m.pad(0.82, 0.32, 0.06, at=(0, 1.22, -0.16), c='chalk', b=0.1, n=3)
+        m.slab([(-0.1, 0), (0.06, 0), (-0.16, -0.15)], 0.05, at=(-0.12, 1.25, -0.135), c='chalk', r=(-90, 0, 0), b=0.006)
+        m.text('KRRZT', 0.21, at=(0, 1.31, -0.128), c='@trim:tomato', depth=0.014)
+    with m.part('a4', (0, 1.0, -0.12), BOB, 'a==4'):
+        # nobody claps first
+        m.box(0.6, 0.36, 0.22, at=(0, 1.08, -0.16), c='@hull:walnut', s='wood', b=0.025, taper=(1.12, 1.1))
+        m.box(0.74, 0.04, 0.32, at=(0, 1.43, -0.15), c='@trim:brass', s='metal', b=0.01, r=(14, 0, 0))
+        m.cyl(0.13, 0.02, at=(0, 1.26, -0.045), c='brass', s='metal', seg=24, r=FWD)
+        pts = [((0.095 if i % 2 == 0 else 0.042) * Si(i * 36), (0.095 if i % 2 == 0 else 0.042) * C(i * 36)) for i in range(10)]
+        m.slab(pts[::-1], 0.014, at=(0, 1.26, -0.012), c='tomato', r=(-90, 0, 0), b=0.003)
+        m.cyl(0.04, 0.42, at=(0, 0.66, -0.17), c='chrome', s='metal', seg=12)
+        for i, (x, c) in enumerate(((-0.2, 'tomato'), (-0.1, 'ink'), (0.0, 'mustard'), (0.1, 'ink'), (0.2, 'petrol'))):
+            m.tube([(x * 0.5, 1.45, -0.1), (x * 0.8, 1.6, -0.06), (x, 1.68, 0.02)], 0.011, 'chrome', 'metal', seg=6, smooth=3)
+            m.ball(0.046, 0.05, 0.046, at=(x * 1.04, 1.71, 0.04), c=c, s='fabric', seg=12, rings=8)
+    # --- VOLUME
+    with m.part('b1', (0, 0.72, 0), KICK, 'b==1'):
+        m.cyl(0.026, 0.14, at=(0, 0.67, -0.06), c='chrome', s='metal', seg=10)
+        horn(m, (0, 0.88, -0.24), FWD, 1.85, '@hull:mustard', 'gloss')
+    with m.part('b2', (0, 0.72, 0), KICK, 'b>=2&b<4'):
+        m.cyl(0.03, 0.14, at=(0, 0.67, -0.06), c='chrome', s='metal', seg=10)
         for sx in (-1, 1):
-            m.box(0.03, 0.34, 0.09, at=(sx * 0.135, 0.68, -0.18), c='soot', b=0.01)
-        m.box(0.19, 0.006, 0.2, at=(0, 0.93, 0.0), c='mustard', b=0.002, r=(58, 0, 0))
-    with m.part('a4', (0, 0, 0), STILL, 'a==4'):
-        for (x, z, ry) in ((0, 0.28, 0), (0, -0.28, 180), (0.36, 0, 90), (-0.36, 0, 270)):
-            wd = 0.74 if x == 0 else 0.56
-            with m.at(x, 0.72, z, r=(0, ry, 0)):
-                m.slab([(-wd / 2, 0), (wd / 2, 0), (wd / 2 + 0.13, 0.34), (-wd / 2 - 0.13, 0.34)], 0.025, c='@hull:tomato', s='gloss', r=(-67, 0, 0), b=0.006)
-        for i in range(12):
-            a = i * 30 + 15
-            m.box(0.12, 0.05, 0.02, at=(0.47 * Si(a) * 1.05, 1.02, 0.4 * C(a) * 1.02), c=('mustard', 'ink')[i % 2], b=0.005, r=(0, a, 0))
-    for sz in (-1, 1):
-        with m.part('a4' + 'xy'[sz > 0], (0, 0.86, sz * 0.12), SPINX if sz < 0 else 34, 'a==4'):
-            m.cyl(0.075, 0.6, at=(-0.3, 0.86, sz * 0.12), c='chrome', s='metal', seg=14, r=SIDE)
-            for i in range(6):
-                for k in range(5):
-                    a = k * 72 + i * 25
-                    m.box(0.07, 0.07, 0.05, at=(-0.25 + i * 0.1, 0.86 + 0.075 * C(a), sz * 0.12 + 0.075 * Si(a)), c='steel', s='metal', b=0.006, r=(a, 0, 0), taper=(0.8, 0.2))
-    # --- PAPER JAM
-    with m.part('b1', (0, 0.42, 0.28), SWAY, 'b>=1'):
-        for i, (x, y, r) in enumerate(((-0.12, 0.45, 0.07), (0.0, 0.41, 0.085), (0.12, 0.46, 0.065), (0.05, 0.5, 0.05))):
-            m.ball(r, r * 0.8, r, at=(x, y, 0.29), c=('chalk', 'paper', 'pink', 'chalk')[i], s='paper', seg=6, rings=4, r=(i * 40, i * 70, 0))
-    with m.part('b2', (0, 0, 0), STILL, 'b>=2'):
-        with m.at(-0.43, 0.0, 0.06):
-            m.cyl(0.13, 0.32, c='petrol', seg=20, top=0.155)
-            m.ring(0.155, 0.013, at=(0, 0.32, 0), c='chrome', s='metal', seg=20, tseg=6)
-            for i in range(6):
-                m.ball(0.05, at=(0.07 * C(i * 60), 0.33, 0.07 * Si(i * 60)), c=('chalk', 'pink', 'paper')[i % 3], s='paper', seg=6, rings=4, r=(i * 50, 0, i * 30))
-    with m.part('b3', (0, 0, 0), STILL, 'b==3'):
-        pts = [(0.62 * C(a) * (1 - i * 0.004), 0.02 + 0.012 * (i % 2), 0.56 * Si(a)) for i, a in enumerate(range(-150, 200, 14))]
-        for (x0, y0, z0), (x1, y1, z1) in zip(pts, pts[1:]):
-            k = 0.86
-            m.quad((x0, y0, z0), (x1, y1, z1), (x1 * k, y1, z1 * k), (x0 * k, y0, z0 * k), c='chalk', two=True)
-        m.cyl(0.13, 0.34, at=(-0.17, 0.88, -0.05), c='chalk', s='paper', seg=22, r=SIDE)
-        m.cyl(0.045, 0.42, at=(-0.21, 0.88, -0.05), c='@trim:petrol', seg=12, r=SIDE)
+            horn(m, (sx * 0.06, 0.88, -0.2), (90, 0, sx * -34), 1.75, 'petrol' if sx > 0 else '@hull:mustard', 'gloss')
+    with m.part('b3', (0, 0.3, 0), KICK, 'b==3'):
+        # you hear this one with your stomach
+        m.pad(0.98, 0.62, 0.36, at=(0, 0.0, -0.36), c='@trim:petrol', b=0.04, n=2)
         for sx in (-1, 1):
-            m.box(0.03, 0.22, 0.08, at=(sx * 0.2, 0.69, -0.05), c='soot', b=0.01)
-    with m.part('b4', (0, 0, 0), SWAY, 'b==4'):
-        m.box(0.66, 0.24, 0.025, at=(0, 0.9, 0.05), c='@trim:petrol', b=0.01, r=(-6, 0, -5))
-        m.text('OUT OF', 0.1, at=(-0.0, 1.03, 0.063), c='chalk', r=(-6, 0, -5))
-        m.text('ORDER', 0.1, at=(0.01, 0.935, 0.074), c='chalk', r=(-6, 0, -5))
-        m.box(0.03, 0.26, 0.03, at=(0, 0.68, 0.03), c='chrome', s='metal', b=0.006)
-        for i in range(14):
-            a = i * 25.7
-            m.ball(0.075, 0.055, 0.07, at=(0.43 * C(a), 0.04, 0.38 * Si(a)), c=('chalk', 'paper', 'pink', 'chalk', 'sky')[i % 5], s='paper', seg=6, rings=4, r=(i * 31, i * 77, 0))
-    with m.part('b4l', (0.24, 1.15, 0.05), SPINY, 'b==4'):
-        m.cyl(0.05, 0.1, at=(0.24, 1.12, 0.05), c='g_amber', s='glow', seg=12)
-        m.box(0.08, 0.06, 0.012, at=(0.24, 1.14, 0.1), c='chrome', s='metal', b=0.003)
-    # --- CONFIDENTIAL
-    with m.part('c1', (0, 0, 0), STILL, 'c>=1'):
-        with m.at(-0.31, 0.62, 0.0, r=(0, -90, 0)):
-            for k in range(3):
-                with m.at(0, 0, 0.012, r=(0, 0, k * 120)):
-                    m.slab([(-0.05, 0.05), (0.02, 0.05), (0.02, 0.085), (0.075, 0.03), (0.02, -0.02), (0.02, 0.012), (-0.05, 0.012)], 0.014, at=(0, 0.02, 0.012), c='leaf_l', r=(90, 0, 0), b=0.002)
-    with m.part('c2', (0, 0, 0), STILL, 'c>=2'):
-        m.box(0.12, 0.1, 0.05, at=(0, 0.2, 0.27), c='brass', s='metal', b=0.012)
-        m.tube([(-0.036, 0.29, 0.27), (-0.034, 0.345, 0.27), (0.034, 0.345, 0.27), (0.036, 0.29, 0.27)], 0.012, 'chrome', 'metal', seg=6, smooth=3)
-        m.cyl(0.014, 0.01, at=(0, 0.255, 0.293), c='ink', s='matte', seg=8, r=FWD)
+            m.pad(0.3, 0.42, 0.34, at=(sx * 0.46, 0.0, 0.0), c='@trim:petrol', b=0.035, n=2)
+            cone(m, 0.135, (sx * 0.46, 0.21, 0.175), dust='mustard')
+    with m.part('b4', (0, 0.5, 0), KICK, 'b==4'):
+        # five trucks came with it
         for sx in (-1, 1):
-            m.tube([(sx * 0.05, 0.27, 0.262), (sx * 0.3, 0.33, 0.25), (sx * 0.31, 0.34, -0.1)], 0.012, 'steel', 'metal', seg=5, smooth=1)
-    with m.part('c3b', (0, 0, 0), STILL, 'c==3'):
-        for sx in (-1, 1):
-            m.cyl(0.03, 0.56, at=(sx * 0.29, 0.7, -0.12), c='chrome', s='metal', seg=10)
-        m.pad(0.7, 0.13, 0.2, at=(0, 1.2, -0.12), c='@trim:mustard', b=0.03, n=2)
-    with m.part('c3', (0, 1, 0), POP, 'c==3'):
-        m.cyl(0.05, 0.24, at=(0, 0.99, -0.1), c='chrome', s='metal', seg=14)
-        m.box(0.5, 0.09, 0.32, at=(0, 0.91, -0.08), c='ink', b=0.015)
-        for i in range(7):
-            m.box(0.05, 0.091, 0.012, at=(-0.21 + i * 0.07, 0.91, 0.082), c='mustard', b=0.002, r=(0, 0, 25))
-    with m.part('c4', (0, 0, 0), STILL, 'c==4'):
-        m.pad(0.6, 0.42, 0.4, at=(0, 0.72, -0.06), c='@hull:mustard', b=0.05, n=2)
-        m.cyl(0.13, 0.03, at=(0, 0.92, 0.135), c='ink', seg=22, r=FWD)
-        m.cyl(0.105, 0.012, at=(0, 0.92, 0.16), c='g_amber', s='glow', seg=20, r=FWD)
+            m.box(0.07, 1.75, 0.07, at=(sx * 0.47, 0, -0.25), c='steel', s='metal', b=0.01)
+            for j in range(5):
+                with m.at(sx * 0.42, 0.24 + j * 0.3, -0.1 - 0.016 * (j - 2) ** 2, r=((j - 2) * -5, sx * -16, 0)):
+                    m.pad(0.32, 0.27, 0.27, c='@hull:petrol' if j % 2 else 'ink', b=0.03, n=2)
+                    cone(m, 0.1, (0, 0.135, 0.137), dust='@trim:mustard')
+        m.box(1.0, 0.06, 0.07, at=(0, 1.72, -0.25), c='steel', s='metal', b=0.01)
         for i in range(4):
-            m.box(0.012, 0.21, 0.014, at=(-0.06 + i * 0.04, 0.815, 0.175), c='ink', b=0.003)
-        m.cyl(0.075, 0.34, at=(0.17, 1.1, -0.12), c='soot', seg=16)
-        m.ring(0.078, 0.014, at=(0.17, 1.42, -0.12), c='brass', s='metal', seg=16, tseg=6)
-        m.ball(0.05, 0.02, 0.05, at=(0.17, 1.435, -0.12), c='g_red', s='glow', seg=10, rings=5)
-    return m
-
-
-# ------------------------------------------------------------------ Typewriter
-def typewriter():
-    m = Model('typewriter')
-    foot(m, 0.3)
-    m.cyl(0.08, 0.18, at=(0, 0.05, 0), c='chrome', s='metal', seg=16)
-    p = (0, 0.25, 0)
-    with m.part('body', p, AIM):
-        # a portable typewriter
-        with m.at(0, 0.2, 0):
-            m.slab([(-0.34, -0.3), (0.34, -0.3), (0.36, 0.0), (0.33, 0.36), (-0.33, 0.36), (-0.36, 0.0)], 0.09, c='@hull:mint', b=0.03)
-            m.pad(0.68, 0.24, 0.34, at=(0, 0.06, -0.13), c='@hull:mint', b=0.07, n=3)
-            m.box(0.36, 0.02, 0.13, at=(0, 0.292, -0.07), c='ink', s='matte', b=0.01)
-            for i in range(9):
-                m.tube([(-0.12 + i * 0.03, 0.27, -0.05), (-0.03 + i * 0.0075, 0.325, -0.16)], 0.005, 'chrome', 'metal', seg=4, caps=False)
-            keys(m, 9, 3, 0.56, 0.22, (0, 0.105, 0.19), (16, 0, 0), ['chalk', 'chalk', 'chalk', 'bone', 'chalk', 'tomato', 'chalk'], h=0.035)
-            m.box(0.3, 0.024, 0.035, at=(0, 0.075, 0.33), c='@trim:walnut', b=0.008)
-            for sx in (-1, 1):
-                m.cyl(0.075, 0.03, at=(sx * 0.19, 0.29, -0.11), c='@trim:tomato', seg=18)
-                m.cyl(0.02, 0.04, at=(sx * 0.19, 0.29, -0.11), c='chrome', s='metal', seg=8)
-    with m.part('car', p, KICK):
-        m.cyl(0.055, 0.76, at=(-0.38, 0.56, -0.2), c='ink', s='matte', seg=16, r=SIDE)
-        for sx in (-1, 1):
-            m.cyl(0.05, 0.05, at=(sx * 0.4 - 0.025, 0.56, -0.2), c='chrome', s='metal', seg=14, r=SIDE)
-        m.tube([(-0.38, 0.57, -0.16), (-0.46, 0.6, -0.08), (-0.47, 0.62, -0.02)], 0.012, 'chrome', 'metal', seg=6, smooth=2)
-        m.box(0.36, 0.34, 0.008, at=(0, 0.57, -0.245), c='chalk', s='paper', b=0.002, r=(-12, 0, 0))
-        for i in range(5):
-            m.box(0.26 - (i * 37 % 3) * 0.05, 0.012, 0.004, at=(-0.02, 0.84 - i * 0.045, -0.295 + i * 0.0095), c='ink', s='matte', b=0.001, r=(-12, 0, 0))
-    # --- HEAVY KEYS
-    with m.part('a1', p, KICK, 'a>=1'):
-        # a fresh ribbon, black and red, up from one spool and down to the other
-        for dz, c in ((0.0, 'tomato'), (-0.03, 'ink')):
-            m.tube([(-0.19, 0.4, -0.1 + dz), (-0.16, 0.47, -0.08 + dz), (-0.05, 0.5, -0.06 + dz), (0.05, 0.5, -0.06 + dz), (0.16, 0.47, -0.08 + dz), (0.19, 0.4, -0.1 + dz)], 0.017, c, 'fabric', seg=6, smooth=3)
-        with m.at(-0.42, 0.2, -0.12, r=(0, 20, 0)):
-            m.cyl(0.085, 0.05, c='tomato', seg=20)
-            m.cyl(0.05, 0.006, at=(0, 0.05, 0), c='chalk', s='paper', seg=16)
-    with m.part('a2', p, AIM, 'a>=2'):
-        with m.at(0.44, 0.24, 0.12, r=(0, -14, 0)):
-            m.box(0.12, 0.2, 0.12, c='chrome', s='metal', b=0.014)
-            m.box(0.08, 0.02, 0.08, at=(0, 0.2, 0), c='steel', s='metal', b=0.004)
-            m.text('A', 0.12, at=(0, 0.1, 0.064), c='tomato', depth=0.008)
-    with m.part('a3', (0, 0.95, -0.12), A_BOB, 'a==3'):
-        m.cyl(0.03, 0.1, at=(0, 0.88, -0.17), c='chrome', s='metal', seg=8)
-        with m.at(0, 0.98, -0.12, r=(24, 0, 0)):
-            m.box(0.5, 0.17, 0.3, c='@trim:tomato', b=0.03, taper=(0.86, 0.84))
-            m.box(0.4, 0.01, 0.22, at=(0, 0.166, 0), c='chalk', b=0.004)
-            m.text('SHIFT', 0.12, at=(0, 0.18, 0.0), c='tomato_d', r=(-90, 0, 0))
-        m.ball(0.022, at=(0.2, 1.17, -0.17), c='g_red', s='glow', seg=8, rings=6)
-    for i, h in enumerate((0.36, 0.48, 0.36)):
-        with m.part('a4' + 'xyz'[i], (0, 0.95, -0.12), (A_BOB, A_POP, A_BOB)[i], 'a==4'):
-            x = -0.22 + i * 0.22
-            m.box(0.1, h, 0.09, at=(x, 1.04, -0.14), c='@trim:tomato', b=0.02, r=(0, 0, 7 - i * 7), taper=(1.55, 1.2))
-            m.ball(0.066, at=(x, 0.95, -0.14), c='@trim:tomato', seg=14, rings=9)
-    # --- DEADLINE
-    with m.part('b1', p, AIM, 'b>=1'):
-        with m.at(-0.42, 0.22, 0.14, r=(0, 30, 0)):
-            m.lathe([(0, 0), (0.075, 0), (0.08, 0.015), (0.07, 0.07), (0.02, 0.12), (0, 0.12)], c='petrol', seg=18)
-            m.tube([(0, 0.11, 0), (0.02, 0.2, 0), (0.09, 0.27, 0)], [0.016, 0.011, 0.005], 'brass', 'metal', seg=7, smooth=3)
-    with m.part('b2', p, KICK, 'b>=2'):
-        m.box(0.7, 0.05, 0.012, at=(0, 0.63, -0.14), c='petrol', b=0.004)
-        for i in range(13):
-            m.box(0.005, 0.02 if i % 3 else 0.034, 0.004, at=(-0.3 + i * 0.05, 0.636, -0.132), c='chalk', s='matte', b=0.001)
-        for x in (-0.17, 0.17):
-            m.slab([(-0.03, 0), (0.03, 0), (0, 0.05)], 0.02, at=(x, 0.69, -0.13), c='tomato', r=(90, 0, 0), b=0.004)
-    with m.part('b3', p, KICK, 'b==3'):
-        for i, (c, dx) in enumerate((('ink', 0.05), ('chalk', 0.1), ('ink', 0.15), ('chalk', 0.2))):
-            m.box(0.36, 0.36, 0.006, at=(dx, 0.6 + i * 0.05, -0.262 - i * 0.02), c=c, s='paper', b=0.002, r=(-12, 0, 0))
-        m.pad(0.46, 0.07, 0.08, at=(0.12, 1.1, -0.42), c='@trim:petrol', b=0.02, n=2)
-    with m.part('b4', p, STILL + AIM, 'b==4'):
-        m.pad(0.34, 0.24, 0.2, at=(0, 0.74, -0.36), c='@hull:petrol', b=0.05, n=2)
-        screen(m, 0.2, 0.11, (0, 0.8, -0.25), c='g_screen')
-    for sx in (-1, 1):
-        with m.part('b4' + 'xy'[sx > 0], (sx * 0.22, 0.88, -0.36), A_POP if sx < 0 else A_BOB, 'b==4'):
-            m.ball(0.06, at=(sx * 0.22, 0.88, -0.34), c='brass', s='metal', seg=12, rings=8)
-            m.tube([(sx * 0.22, 0.88, -0.34), (sx * 0.44, 0.98, -0.1)], 0.03, 'chrome', 'metal', seg=8)
-            m.ball(0.045, at=(sx * 0.44, 0.98, -0.1), c='brass', s='metal', seg=12, rings=8)
-            m.tube([(sx * 0.44, 0.98, -0.1), (sx * 0.24, 0.56, 0.2)], [0.028, 0.02], 'chrome', 'metal', seg=8)
-            for k in (-1, 0, 1):
-                m.tube([(sx * 0.24, 0.56, 0.2), (sx * 0.24 + k * 0.04, 0.47, 0.23)], 0.012, 'ink', seg=5)
-    # --- CARRIAGE
-    with m.part('c1', (0.3, 0.42, 0.0), A_POP, 'c>=1'):
-        m.cyl(0.07, 0.02, at=(0.3, 0.33, 0.02), c='soot', seg=16)
-        m.lathe([(0.075, 0), (0.08, 0.005), (0.068, 0.045), (0.03, 0.068), (0, 0.07)], at=(0.3, 0.352, 0.02), c='brass', s='metal', seg=20)
-        m.ball(0.016, at=(0.3, 0.43, 0.02), c='brass', s='metal', seg=8, rings=6)
-    with m.part('c2', p, KICK, 'c>=2'):
-        for sx in (-1, 1):
-            m.cyl(0.05, 0.16, at=(sx * 0.48 - 0.08, 0.56, -0.2), c='ink', s='matte', seg=16, r=SIDE)
-            m.cyl(0.075, 0.05, at=(sx * 0.57 - 0.025, 0.56, -0.2), c='mustard', seg=18, r=SIDE)
-    for sx in (-1, 1):
-        with m.part('c3' + 'xy'[sx > 0], p, KICK, 'c==3'):
-            # for people who stand too close
-            m.tube([(sx * 0.58, 0.56, -0.2), (sx * 0.68, 0.56, -0.2)], 0.03, 'chrome', 'metal', seg=8)
-            m.pad(0.12, 0.17, 0.17, at=(sx * 0.7, 0.475, -0.2), c='chalk', s='fabric', b=0.03, n=2)
-            m.ball(0.13, 0.125, 0.125, at=(sx * 0.8, 0.565, -0.18), c='@trim:mustard', s='gloss', seg=18, rings=12)
-            m.ball(0.05, 0.05, 0.07, at=(sx * 0.77, 0.64, -0.08), c='@trim:mustard', s='gloss', seg=12, rings=8)
-    with m.part('c4', (0, 0.95, -0.12), A_POP, 'c==4'):
-        m.cyl(0.05, 0.14, at=(0, 0.84, -0.16), c='chrome', s='metal', seg=10)
-        with m.at(0, 0.97, -0.14, r=(26, 0, 0)):
-            m.slab([(-0.26, -0.24), (0.36, -0.24), (0.36, 0.24), (-0.36, 0.24), (-0.36, 0.0), (-0.26, 0.0)], 0.19, c='@trim:mustard', b=0.035)
-            m.tube([(0.2, 0.2, -0.13), (0.2, 0.2, 0.06), (-0.12, 0.2, 0.06)], 0.024, 'ink', 'matte', seg=6)
-            m.slab([(-0.22, 0.06), (-0.1, -0.03), (-0.1, 0.15)], 0.014, at=(0, 0.192, 0), c='ink', s='matte', b=0.002)
-    return m
-
-
-# ------------------------------------------------------------------ Thumbtacks
-def tack(m, at, r=None, c='tomato', k=1.0, long=True):
-    with m.at(*at, r=r):
-        if long:
-            m.lathe([(0.0, 0.0), (0.05 * k, 0.0), (0.05 * k, 0.012 * k), (0.026 * k, 0.03 * k), (0.024 * k, 0.075 * k), (0.04 * k, 0.1 * k), (0.036 * k, 0.112 * k), (0, 0.116 * k)], c=c, s='gloss', seg=12)
-        else:
-            m.ball(0.055 * k, 0.026 * k, 0.055 * k, at=(0, 0, 0), c=c, s='metal' if c in ('brass', 'chrome') else 'gloss', seg=12, rings=5, cut=(0, 90))
-        m.cyl(0.006 * k, 0.09 * k, at=(0, -0.088 * k, 0), c='chrome', s='metal', seg=5, top=0.005 * k)
-
-
-def thumbtacks():
-    m = Model('thumbtacks')
-    foot(m, 0.34)
-    m.lathe([(0.22, 0.05), (0.16, 0.09), (0.13, 0.2), (0.13, 0.2)], c='@hull:rose', seg=24)
-    # a gumball machine, filled with something else
-    p = (0, 0.3, 0)
-    with m.part('base', p, AIM):
-        m.lathe([(0.15, 0.18), (0.24, 0.2), (0.26, 0.24), (0.25, 0.42), (0.21, 0.46), (0.21, 0.46), (0, 0.46)], c='@hull:rose', seg=26)
-        m.pad(0.15, 0.11, 0.05, at=(0, 0.27, 0.225), c='chrome', s='metal', b=0.015, n=2)
-        m.box(0.09, 0.05, 0.03, at=(0, 0.285, 0.245), c='ink', s='matte', b=0.006)
-        m.slab([(-0.055, 0), (0.055, 0), (0.07, 0.16), (-0.07, 0.16)], 0.014, at=(0, 0.262, 0.24), c='chrome', s='metal', r=(22, 0, 0), b=0.004)
-        m.ring(0.222, 0.016, at=(0, 0.465, 0), c='@trim:brass', s='metal', seg=26, tseg=6)
-        for i, (a, y, r, c) in enumerate(((10, 0.55, 0.13, 'tomato'), (80, 0.53, 0.14, 'mustard'), (150, 0.55, 0.13, 'chalk'), (220, 0.54, 0.14, 'petrol'), (290, 0.55, 0.13, 'sky'), (330, 0.63, 0.09, 'brass'), (40, 0.66, 0.1, 'petrol'), (115, 0.64, 0.12, 'tomato'), (190, 0.66, 0.1, 'mustard'), (260, 0.65, 0.12, 'chalk'), (0, 0.6, 0.0, 'tomato'), (20, 0.71, 0.07, 'mustard'), (200, 0.72, 0.06, 'tomato'))):
-            tack(m, (r * C(a), y, r * Si(a)), (i * 67 % 150 - 75, i * 41, i * 97 % 160 - 80), c, 0.9)
-        m.ball(0.225, 0.215, 0.225, at=(0, 0.655, 0), c='glass', s='glass', seg=24, rings=14)
-    with m.part('lid', p, A_BOB):
-        m.lathe([(0.14, 0.82), (0.145, 0.85), (0.11, 0.9), (0.03, 0.915), (0.03, 0.915), (0.0, 0.92)], c='@hull:rose', seg=22)
-        m.ring(0.14, 0.012, at=(0, 0.83, 0), c='@trim:brass', s='metal', seg=22, tseg=5)
-        m.ball(0.03, at=(0, 0.935, 0), c='brass', s='metal', seg=10, rings=7)
-    with m.part('crank', (0, 0.4, 0.25), A_SPINZ):
-        m.box(0.13, 0.024, 0.02, at=(0, 0.385, 0.255), c='brass', s='metal', b=0.006)
-        m.cyl(0.03, 0.03, at=(0, 0.397, 0.24), c='brass', s='metal', seg=12, r=FWD)
-    # --- SHARPER
-    with m.part('a1', p, AIM, 'a>=1'):
-        for i in range(8):
-            a = i * 45 + 22
-            tack(m, (0.262 * Si(a), 0.33, 0.262 * C(a)), (90, a, 0), 'brass', 0.62, False)
-    with m.part('a2', p, A_BOB, 'a>=2'):
-        for i, (a, c) in enumerate(((-55, 'tomato'), (0, 'mustard'), (55, 'petrol'))):
-            tack(m, (0.1 * Si(a), 0.9, 0.09 * C(a) - 0.02), (18 * C(a), 0, -30 * Si(a)), c, 1.05)
-    with m.part('a3', p, A_BOB, 'a==3'):
-        m.lathe([(0.0, 0.93), (0.13, 0.93), (0.15, 0.96), (0.13, 1.0), (0, 1.01)], c='soot', seg=22)
-        for i in range(9):
-            a = i * 40
-            tack(m, (0.15 * Si(a), 0.97, 0.15 * C(a)), (-90, a + 180, 0), '@trim:tomato', 1.25, False)
-        tack(m, (0, 1.13, 0), (180, 0, 0), '@trim:tomato', 1.7, False)
-    with m.part('a4b', p, AIM, 'a==4'):
-        for sx in (-1, 1):
-            m.tube([(sx * 0.2, 0.45, -0.12), (sx * 0.4, 0.8, -0.12), (sx * 0.4, 1.12, -0.05)], 0.022, 'chrome', 'metal', seg=7, smooth=1)
-    with m.part('a4', (0, 1.13, -0.04), A_SPINX, 'a==4'):
-        m.cyl(0.15, 0.74, at=(-0.37, 1.13, -0.04), c='@hull:tomato', s='fabric', seg=22, r=SIDE)
-        for sx in (-1, 1):
-            m.cyl(0.07, 0.03, at=(sx * 0.385 - 0.015, 1.13, -0.04), c='brass', s='metal', seg=14, r=SIDE)
-        for i in range(6):
-            for k in range(7):
-                a = k * 51.4 + i * 26
-                with m.at(-0.3 + i * 0.12, 1.13 + 0.148 * C(a), -0.04 + 0.148 * Si(a), r=(a, 0, 0)):
-                    m.cyl(0.026, 0.012, c='brass', s='metal', seg=8)
-                    m.cyl(0.011, 0.075, c='chrome', s='metal', seg=5, top=0.002)
-    # --- SUPPLY
-    with m.part('b1', (0, 0, 0), STILL, 'b>=1'):
-        with m.at(0.36, 0.0, 0.12, r=(0, 24, 0)):
-            m.box(0.24, 0.16, 0.26, c='walnut', s='wood', b=0.012)
-            m.box(0.2, 0.09, 0.16, at=(0, 0.035, 0.14), c='oak', s='wood', b=0.006)
-            m.ball(0.018, at=(0, 0.08, 0.232), c='brass', s='metal', seg=8, rings=6)
+            x = -0.3 + i * 0.2
+            m.cyl(0.05, 0.09, at=(x, 1.63, -0.2), c='ink', seg=12, r=(110, 0, 0))
+            m.cyl(0.043, 0.01, at=(x, 1.6, -0.115), c=('g_red', 'g_amber', 'g_blue', 'g_red')[i], s='glow', seg=12, r=(110, 0, 0))
+    # --- JINGLE
+    with m.part('c1', (0, 0, 0), STILL, 'c>=1'):
+        with m.at(0.4, 0, 0.18, r=(0, -16, 0)):
+            m.pad(0.27, 0.18, 0.1, c='mustard', b=0.025, n=2)
+            m.pad(0.13, 0.1, 0.01, at=(-0.05, 0.04, 0.05), c='chalk', b=0.02, n=2)
             for i in range(5):
-                tack(m, (-0.06 + i * 0.03, 0.125, 0.13 + (i % 2) * 0.05), (i * 60, i * 40, 40), ('tomato', 'petrol', 'mustard')[i % 3], 0.6)
-    with m.part('b2', (0, 0, 0), STILL, 'b>=2'):
-        with m.at(-0.38, 0.05, 0.16, r=(0, 30, 74)):
-            m.box(0.17, 0.12, 0.22, c='petrol', s='paper', b=0.006)
-            m.box(0.12, 0.05, 0.224, at=(0, 0.035, 0), c='chalk', s='paper', b=0.002)
-        for i in range(8):
-            tack(m, (-0.44 + (i * 0.07) % 0.24, 0.035, 0.26 + (i * 0.053) % 0.16), (70, i * 50, i * 33), ('petrol', 'mustard', 'tomato', 'chalk')[i % 4], 0.55)
-    with m.part('b3', p, A_BOB, 'b==3'):
-        m.lathe([(0.05, 0.92), (0.1, 0.95), (0.11, 1.0), (0.1, 1.02), (0, 1.02)], c='@trim:petrol', seg=18)
-        for i in range(8):
-            a = i * 45
-            tack(m, (0.075 * C(a), 1.09 + (i % 3) * 0.05, 0.075 * Si(a)), (i * 67, i * 41, i * 97), ('tomato', 'mustard', 'chalk', 'petrol')[i % 4], 0.7)
-        m.ball(0.15, 0.145, 0.15, at=(0, 1.14, 0), c='glass', s='glass', seg=20, rings=12)
-        m.lathe([(0.09, 1.25), (0.09, 1.28), (0.02, 1.32), (0, 1.32)], c='@trim:petrol', seg=18)
-        m.ball(0.024, at=(0, 1.335, 0), c='brass', s='metal', seg=8, rings=6)
-    with m.part('b4', (0, 0, 0), STILL, 'b==4'):
-        m.box(0.92, 1.2, 0.24, at=(0, 0, -0.36), c='@hull:petrol', s='gloss', b=0.02)
-        m.box(0.8, 1.06, 0.02, at=(0, 0.07, -0.245), c='ink', s='matte', b=0.004)
-        for j in range(4):
-            m.box(0.82, 0.025, 0.08, at=(0, 0.1 + j * 0.27, -0.23), c='@trim:petrol', b=0.005)
-            for i in range(5):
-                if (i * 7 + j * 3) % 6 == 0:
-                    continue
-                m.box(0.12, 0.13 + (i * j % 3) * 0.025, 0.09, at=(-0.31 + i * 0.155, 0.125 + j * 0.27, -0.21), c=('tomato', 'chalk', 'mustard', 'sky', 'pink')[(i + j * 2) % 5], s='paper', b=0.005)
-        for sx in (-1, 1):
-            m.box(0.03, 1.12, 0.36, at=(sx * 0.475, 0.04, -0.09), c='@hull:petrol', b=0.01, r=(0, sx * 16, 0))
-    # --- HEALTH AND SAFETY
-    with m.part('c1', p, AIM, 'c>=1'):
-        m.slab([(-0.05, 0), (0.05, 0), (0.06, 0.3), (-0.06, 0.3)], 0.014, at=(0, 0.25, 0.3), c='mustard', r=(24, 0, 0), b=0.004)
-        for sx in (-1, 1):
-            m.slab([(-0.006, 0), (0.006, 0), (0.006, 0.3), (-0.006, 0.3)], 0.045, at=(sx * 0.055, 0.25, 0.3), c='mustard', r=(24, 0, 0), b=0.003)
+                m.box(0.1, 0.006, 0.004, at=(-0.05, 0.056 + i * 0.016, 0.056), c='ink', s='matte', b=0.001)
+            knob(m, 0.024, (0.075, 0.115, 0.05))
+            m.box(0.07, 0.03, 0.006, at=(0.075, 0.045, 0.05), c='g_amber', s='screen', b=0.002)
+            m.tube([(-0.09, 0.17, -0.02), (-0.09, 0.24, -0.02), (0.09, 0.24, -0.02), (0.09, 0.17, -0.02)], 0.01, 'ink', seg=6, smooth=2)
+            m.tube([(0.12, 0.17, -0.03), (0.22, 0.5, -0.06)], 0.006, 'chrome', 'metal', seg=5)
     with m.part('c2', (0, 0, 0), STILL, 'c>=2'):
-        with m.at(-0.27, 0.05, -0.26):
-            m.lathe([(0, 0), (0.07, 0), (0.075, 0.02), (0.075, 0.2), (0.03, 0.25), (0.03, 0.25)], c='chalk', seg=16)
-            m.box(0.1, 0.08, 0.02, at=(0, 0.07, 0.068), c='petrol', s='paper', b=0.004)
-            m.lathe([(0.032, 0.25), (0.034, 0.28), (0.01, 0.36), (0, 0.362)], c='tomato', seg=12)
-    with m.part('c3', p, A_BOB, 'c==3'):
-        # prongs up: every parent knows this one
-        m.pad(0.34, 0.16, 0.24, at=(0, 0.94, -0.01), c='@trim:mustard', b=0.05, n=3)
-        m.box(0.045, 0.17, 0.03, at=(0, 1.09, -0.07), c='brass', s='metal', b=0.006)
+        # the big ones
+        for i, (x, z, c) in enumerate(((0.38, -0.14, 'ink'), (0.5, -0.06, 'ink'))):
+            m.cyl(0.062, 0.27, at=(x, 0, z), c=c, seg=16, b=0.008)
+            m.cyl(0.0635, 0.08, at=(x, 0.17, z), c='brass', s='metal', seg=16, b=0.003)
+            m.cyl(0.022, 0.022, at=(x, 0.268, z), c='chrome', s='metal', seg=10)
+            m.box(0.012, 0.045, 0.006, at=(x, 0.08, z + 0.062), c='chalk', b=0.001)
+            m.box(0.045, 0.012, 0.006, at=(x, 0.097, z + 0.062), c='chalk', b=0.001)
+    with m.part('c3', (0, 1.5, -0.12), SWAY, 'c==3'):
+        # bing, bong, and the two in between
+        m.box(0.76, 0.06, 0.08, at=(0, 1.52, -0.15), c='@trim:walnut', s='wood', b=0.015)
         for sx in (-1, 1):
-            m.box(0.035, 0.13, 0.05, at=(sx * 0.085, 1.09, 0.04), c='brass', s='metal', b=0.006)
-        m.tube([(0.16, 1.0, -0.01), (0.3, 1.0, -0.02), (0.36, 0.86, -0.06), (0.33, 0.55, -0.14)], 0.022, 'chalk', seg=7, smooth=4)
-    with m.part('c4', p, A_BOB, 'c==4'):
-        # hard hat and a warning sign
-        m.ball(0.21, 0.17, 0.24, at=(0, 0.92, 0), c='@trim:mustard', seg=24, rings=8, cut=(0, 90))
-        m.lathe([(0.19, 0.915), (0.27, 0.905), (0.275, 0.915), (0.19, 0.935)], c='@trim:mustard', seg=24, sq=(0.95, 1.12))
-        m.pad(0.07, 0.03, 0.4, at=(0, 1.075, 0), c='chalk', b=0.012, n=2)
-    with m.part('c4s', p, AIM, 'c==4'):
-        m.cyl(0.018, 0.75, at=(-0.36, 0.4, -0.1), c='chrome', s='metal', seg=8)
-        m.tube([(-0.18, 0.42, -0.06), (-0.36, 0.42, -0.1)], 0.018, 'chrome', 'metal', seg=7)
-        m.slab([(-0.21, 0), (0.21, 0), (0, -0.36)], 0.03, at=(-0.36, 1.08, -0.1), c='ink', r=(90, 0, 0), b=0.01)
-        m.slab([(-0.165, -0.025), (0.165, -0.025), (0, -0.31)], 0.012, at=(-0.36, 1.08, -0.066), c='mustard', r=(90, 0, 0), b=0.004)
-        m.box(0.03, 0.12, 0.012, at=(-0.36, 1.18, -0.056), c='ink', b=0.004)
-        m.box(0.032, 0.03, 0.012, at=(-0.36, 1.125, -0.056), c='ink', b=0.004)
+            m.box(0.05, 0.92, 0.06, at=(sx * 0.36, 0.66, -0.17), c='@trim:walnut', s='wood', b=0.012)
+        for i in range(4):
+            x = -0.24 + i * 0.16
+            m.tube([(x, 1.54, -0.13), (x, 1.46, -0.13)], 0.005, 'ink', seg=4)
+            m.cyl(0.036, 0.44 - i * 0.07, at=(x, 1.02 + i * 0.07, -0.13), c='brass', s='metal', seg=14)
+    with m.part('c4f', (0, 1.2, -0.12), BOB, 'c==4'):
+        m.box(0.5, 0.05, 0.16, at=(0, 0.98, -0.15), c='@trim:walnut', s='wood', b=0.015)
+        m.cyl(0.03, 0.34, at=(0, 0.66, -0.17), c='chrome', s='metal', seg=10)
+        for sx in (-1, 1):
+            m.tube([(sx * 0.22, 1.0, -0.15), (sx * 0.38, 1.2, -0.17), (sx * 0.38, 1.5, -0.17), (sx * 0.26, 1.66, -0.17)], 0.028, ('g_red', 'g_amber')[sx > 0], 'glow', seg=8, smooth=4)
+        m.text('No.1', 0.2, at=(0, 1.74, -0.15), c='@trim:tomato', depth=0.03)
+    with m.part('c4', (0, 1.36, -0.12), SPINZ, 'c==4'):
+        m.cyl(0.31, 0.02, at=(0, 1.36, -0.13), c='brass', s='metal', seg=36, r=FWD)
+        for r in (0.16, 0.2, 0.24, 0.28):
+            m.ring(r, 0.004, at=(0, 1.36, -0.107), c='mustard_d', s='metal', seg=32, tseg=4, r=FWD)
+        m.cyl(0.1, 0.012, at=(0, 1.36, -0.11), c='tomato', seg=24, r=FWD)
+        m.box(0.09, 0.02, 0.004, at=(0, 1.4, -0.096), c='chalk', s='paper', b=0.001)
+        m.cyl(0.014, 0.02, at=(0, 1.36, -0.1), c='ink', seg=8, r=FWD)
+    return m
+
+
+# ------------------------------------------------------------------ Filing Cabinet
+def cabinet():
+    m = Model('cabinet')
+    H = 0.92
+    # its front is where the drawer comes out
+    m.box(0.56, 0.05, 0.5, c='soot', b=0.012)
+    m.box(0.56, 0.03, 0.5, at=(0, H, 0), c='@hull:mint', b=0.012)
+    for sx in (-1, 1):
+        m.box(0.03, H - 0.04, 0.5, at=(sx * 0.265, 0.045, 0), c='@hull:mint', b=0.01)
+    with m.part('back', (0, 0, 0), STILL, 'b<3'):
+        m.box(0.54, H - 0.05, 0.03, at=(0, 0.045, -0.235), c='@hull:mint', b=0.008)
+    m.box(0.5, H - 0.06, 0.02, at=(0, 0.05, 0.0), c='ink', s='matte', b=0.004)
+    for y in (0.045, 0.485):
+        m.box(0.52, 0.025, 0.46, at=(0, y, 0), c='@hull:mint', b=0.006)
+
+    def front(y, h, c='@hull:mint', trim='@trim:chrome', z=0.24):
+        m.box(0.5, h, 0.035, at=(0, y, z), c=c, b=0.012)
+        m.box(0.15, 0.06, 0.012, at=(0, y + h * 0.58, z + 0.02), c='chrome', s='metal', b=0.004)
+        m.box(0.12, 0.04, 0.006, at=(0, y + h * 0.58 + 0.01, z + 0.028), c='chalk', s='paper', b=0.002)
+        m.tube([(-0.09, y + h * 0.33, z + 0.015), (-0.08, y + h * 0.3, z + 0.055), (0.08, y + h * 0.3, z + 0.055), (0.09, y + h * 0.33, z + 0.015)], 0.014, trim, 'metal', seg=7, smooth=2)
+
+    # the lower drawer stays shut
+    with m.part('low', (0, 0, 0), STILL):
+        front(0.08, 0.38)
+
+    def drawer(name, deg, show):
+        d = (Si(deg), 0.7, C(deg))
+        with m.part(name + 'b', d, STRETCH, show):
+            with m.at(r=(0, deg, 0)):
+                m.box(0.46, 0.02, 0.22, at=(0, 0.53, 0.12), c='steel', s='metal', b=0.004)
+                for sx in (-1, 1):
+                    m.box(0.016, 0.24, 0.22, at=(sx * 0.225, 0.53, 0.12), c='steel', s='metal', b=0.004)
+                    m.box(0.02, 0.03, 0.22, at=(sx * 0.24, 0.63, 0.12), c='chrome', s='metal', b=0.004)
+                # everything in it, on its way out
+                for i in range(6):
+                    m.box(0.4, 0.27 - 0.03 * (i % 2), 0.012, at=(0, 0.55, 0.05 + i * 0.03), c=('cork', 'mustard', 'cork', 'pink', 'cork', 'sky')[i], s='paper', b=0.003)
+                    m.box(0.09, 0.04, 0.012, at=(-0.14 + (i % 4) * 0.09, 0.81 - 0.03 * (i % 2), 0.05 + i * 0.03), c='chalk', s='paper', b=0.003)
+        with m.part(name + 'f', d, SLIDE, show):
+            with m.at(r=(0, deg, 0)):
+                front(0.52, 0.38)
+
+    drawer('d0', 0, 'max>=0')
+    # --- CONTENTS
+    with m.part('a1', (0, 0, 0), STILL, 'a>=1&a<3'):
+        # what did not fit
+        for i in range(6):
+            m.box(0.34, 0.022, 0.25, at=(0.05, H + 0.03 + i * 0.023, -0.05), c=('cork', 'mustard', 'cork', 'pink', 'cork', 'chalk')[i], s='paper', b=0.003, r=(0, (i * 13) % 15 - 7, 0))
+        m.box(0.3, 0.004, 0.2, at=(0.055, H + 0.166, -0.05), c='chalk', s='paper', b=0.001, r=(0, 12, 0))
+    with m.part('a2', (0, 0, 0), STILL, 'a==2'):
+        for i in range(7):
+            m.box(0.012, 0.22, 0.24, at=(-0.23 + i * 0.022, H + 0.03, -0.05), c=('tomato', 'chalk', 'petrol', 'chalk', 'mustard', 'chalk', 'tomato')[i], s='paper', b=0.003, r=(0, 0, 6 - i * 1.5))
+            m.box(0.014, 0.03, 0.05, at=(-0.24 + i * 0.023, H + 0.245, 0.03 - (i % 3) * 0.055), c='chalk', s='paper', b=0.002)
+    with m.part('a3', (0, H, 0), BOB, 'a==3'):
+        # A to Z, and nobody ever got past C
+        for i in range(8):
+            w = 0.062
+            x = -0.235 + i * 0.066
+            r = (0, 0, -14 if i == 7 else 0)
+            m.box(w, 0.36, 0.27, at=(x + (0.03 if i == 7 else 0), H + 0.03, -0.03), c='@trim:tomato' if i % 2 else 'walnut_d', b=0.012, r=r)
+            for y in (0.07, 0.27):
+                m.box(w + 0.004, 0.022, 0.274, at=(x + (0.045 if i == 7 and y > 0.1 else 0.03 if i == 7 else 0), H + 0.03 + y, -0.03), c='brass', s='metal', b=0.002, r=r)
+        m.box(0.4, 0.085, 0.27, at=(0, H + 0.39, -0.03), c='petrol', b=0.014, r=(0, 9, 0))
+        m.box(0.38, 0.06, 0.262, at=(0.012, H + 0.4025, -0.024), c='paper', s='paper', b=0.004, r=(0, 9, 0))
+    with m.part('a4', (0, H, 0), BOB, 'a==4'):
+        # the drawer nobody was supposed to open
+        def bar(x, y, z, ry=0):
+            m.box(0.15, 0.085, 0.29, at=(x, y, z), c='brass', s='metal', b=0.012, taper=(0.72, 0.88), r=(0, ry, 0))
+        for j, n in enumerate((3, 3, 2, 1)):
+            for i in range(n):
+                if j % 2:
+                    bar(0, H + 0.03 + j * 0.087, (i - (n - 1) / 2) * 0.15 - 0.02, 90)
+                else:
+                    bar((i - (n - 1) / 2) * 0.165, H + 0.03 + j * 0.087, -0.02)
+        for i, (x, z, n) in enumerate(((0.22, 0.17, 3), (-0.2, 0.18, 2))):
+            for k in range(n):
+                m.cyl(0.036, 0.014, at=(x, H + 0.03 + k * 0.0145, z), c='brass', s='metal', seg=14, b=0.003)
+        m.ball(0.03, 0.03, 0.03, at=(0.0, H + 0.42, -0.02), c='g_warm', s='glow', seg=8, rings=6)
+    # --- RAILS
+    with m.part('b1', (0, 0, 0), STILL, 'b>=1'):
+        with m.at(0.37, 0, 0.14):
+            m.lathe([(0, 0), (0.075, 0), (0.08, 0.015), (0.08, 0.12), (0.03, 0.17), (0.026, 0.19), (0, 0.19)], c='petrol', seg=18)
+            m.tube([(0, 0.18, 0), (0.0, 0.26, 0.03), (0.0, 0.32, 0.15)], [0.02, 0.013, 0.006], 'chrome', 'metal', seg=8, smooth=3)
+            m.tube([(0.02, 0.15, -0.03), (0.02, 0.16, -0.11), (0.02, 0.06, -0.12), (0.02, 0.04, -0.07)], 0.011, 'petrol', seg=6, smooth=3)
+    with m.part('b2', (0, 0, 0), STILL, 'b>=2'):
+        # rails that run on past the cabinet
+        for sx in (-1, 1):
+            m.box(0.022, 0.05, 0.86, at=(sx * 0.3, 0.7, 0.02), c='chrome', s='metal', b=0.006)
+            m.box(0.03, 0.07, 0.03, at=(sx * 0.3, 0.69, 0.44), c='petrol', b=0.008)
+            m.cyl(0.018, 0.012, at=(sx * 0.311, 0.725, 0.12), c='ink', seg=8, r=(0, 0, -sx * 90))
+    drawer('d2', 180, 'b>=3')
+    with m.part('b3', (0, 0, 0), STILL, 'b==3'):
+        m.box(0.62, 0.06, 0.56, at=(0, H + 0.02, 0), c='@trim:petrol', b=0.015)
+        for i, a in enumerate((0, 180)):
+            with m.at(0, H + 0.085, 0, r=(0, a, 0)):
+                m.slab([(-0.1, 0.02), (0.1, 0.02), (0, 0.2)], 0.02, c='chalk', b=0.004)
+        m.box(0.05, 0.02, 0.1, at=(0, H + 0.085, 0), c='chalk', b=0.004)
+    with m.part('b4', (0, 0, 0), STILL, 'b==4'):
+        # a cabinet with only fronts
+        for sx in (-1, 1):
+            m.box(0.06, H, 0.56, at=(sx * 0.31, 0, 0), c='@hull:petrol', b=0.015)
+        m.box(0.76, 0.08, 0.7, at=(0, H + 0.02, 0), c='@trim:petrol', b=0.02)
+        m.cyl(0.06, 0.24, at=(0, H + 0.09, 0), c='chrome', s='metal', seg=14)
+    with m.part('b4s', (0, H + 0.3, 0), SPINY, 'b==4'):
+        for i in range(4):
+            with m.at(0, H + 0.24, 0, r=(0, i * 90, 0)):
+                m.slab([(-0.06, 0.05), (0.06, 0.05), (0.06, 0.2), (0.13, 0.2), (0, 0.36), (-0.13, 0.2), (-0.06, 0.2)], 0.05, c='@trim:mustard', b=0.01)
+        m.ball(0.075, at=(0, H + 0.28, 0), c='chrome', s='metal', seg=14, rings=9)
+    drawer('d1', 90, 'b==4')
+    drawer('d3', 270, 'b==4')
+    # --- SPRING
+    def coil(x, y, r, turns, z0, z1, rad, c):
+        n = turns * 9
+        return [(x + r * C(i * 40), y + r * Si(i * 40), z0 + (z1 - z0) * i / n) for i in range(n + 1)], rad, c
+    with m.part('c1', (0, 0, 0), STILL, 'c>=1'):
+        for sx in (-1, 1):
+            pts, rad, c = coil(sx * 0.35, 0.6, 0.055, 6, -0.2, 0.2, 0.015, 'mustard')
+            m.tube(pts, rad, c, seg=6)
+            m.box(0.12, 0.12, 0.02, at=(sx * 0.34, 0.54, -0.215), c='chrome', s='metal', b=0.006)
+    with m.part('c2', (0, 0.7, 1), SLIDE, 'c>=2'):
+        # that corner
+        for sx in (-1, 1):
+            for y in (0.52, 0.84):
+                m.box(0.09, 0.07, 0.05, at=(sx * 0.225, y, 0.245), c='mustard', b=0.006)
+                m.box(0.03, 0.074, 0.054, at=(sx * 0.225, y - 0.002, 0.245), c='ink', b=0.004)
+            m.slab([(0, 0), (sx * 0.075, 0.035), (0, 0.07)], 0.05, at=(sx * 0.255, 0.915, 0.22), c='chrome', s='metal', r=(90, 0, 0), b=0.004)
+    with m.part('c3', (0, 0.7, 1), SLIDE, 'c==3'):
+        # three so far this week
+        for i, (x, c, L) in enumerate(((-0.14, '@trim:tomato', 0.42), (0.02, '@trim:mustard', 0.5), (0.16, 'petrol', 0.36))):
+            m.slab([(-0.03, 0), (0.03, 0), (0.05, -L + 0.06), (0, -L), (-0.05, -L + 0.06)], 0.014, at=(x, 0.9, 0.282), c=c, s='fabric', r=(-90, 0, 0), b=0.003)
+            for k in range(3):
+                m.box(0.085, 0.022, 0.006, at=(x, 0.9 - 0.12 - k * 0.1, 0.281), c='chalk', s='fabric', b=0.002, r=(0, 0, 28))
+        m.box(0.54, 0.035, 0.07, at=(0, 0.89, 0.24), c='chrome', s='metal', b=0.008)
+        for i in range(9):
+            m.slab([(-0.02, 0), (0.02, 0), (0, 0.04)], 0.012, at=(-0.24 + i * 0.06, 0.925, 0.27), c='chrome', s='metal', r=(-90, 0, 0), b=0.001)
+    with m.part('c3t', (0, H, 0), BOB, 'c==3'):
+        m.box(0.5, 0.26, 0.05, at=(0, H + 0.08, -0.12), c='@trim:mustard', b=0.02)
+        m.text('TIES?', 0.15, at=(0, H + 0.15, -0.093), c='ink', depth=0.01)
+        for sx in (-1, 1):
+            m.cyl(0.014, 0.07, at=(sx * 0.17, H + 0.02, -0.12), c='chrome', s='metal', seg=6)
+    with m.part('c4b', (0, 0, 0), STILL, 'c==4'):
+        # do not stand here, do not stand there either
+        m.box(0.5, 0.44, 0.07, at=(0, H + 0.02, -0.24), c='@hull:mustard', b=0.02)
+        for i in range(4):
+            m.box(0.07, 0.445, 0.074, at=(-0.19 + i * 0.13, H + 0.018, -0.24), c='ink', b=0.004, r=(0, 0, 0))
+    with m.part('c4', (0, 0.7, 1), STRETCH, 'c==4'):
+        pts, rad, c = coil(0, H + 0.24, 0.16, 7, -0.2, 0.2, 0.036, 'chrome')
+        m.tube(pts, rad, c, 'metal', seg=8)
+    with m.part('c4f', (0, 0.7, 1), SLIDE, 'c==4'):
+        m.cyl(0.22, 0.05, at=(0, H + 0.24, 0.2), c='@trim:tomato', seg=28, r=FWD)
+        m.cyl(0.12, 0.012, at=(0, H + 0.24, 0.25), c='chalk', seg=24, r=FWD)
+        m.box(0.16, 0.3, 0.04, at=(0, 0.72, 0.262), c='@trim:tomato', b=0.012)
     return m
 
 
@@ -636,31 +336,34 @@ def number():
     with m.part('ticket', p, A_POP):
         m.slab([(-0.07, 0), (0.07, 0), (0.07, 0.15), (0.045, 0.17), (0.02, 0.15), (0, 0.17), (-0.02, 0.15), (-0.045, 0.17), (-0.07, 0.15)], 0.006, at=(0, 0.478, 0.22), c='chalk', s='paper', r=(38, 0, 0))
         m.text('48', 0.075, at=(0, 0.41, 0.327), c='tomato', r=(-52, 0, 0))
-    # --- COUNTER 4
+    # --- FORMS
     with m.part('a1', (0, 0, 0), STILL, 'a>=1'):
-        with m.at(0.33, 0.05, 0.2, r=(0, 20, 0)):
-            m.box(0.17, 0.03, 0.12, c='ink', b=0.01)
-            m.box(0.14, 0.012, 0.09, at=(0, 0.028, 0), c='tomato', s='fabric', b=0.003)
-            m.box(0.11, 0.035, 0.07, at=(0.01, 0.045, 0), c='walnut', s='wood', b=0.008)
-            m.lathe([(0, 0.075), (0.022, 0.075), (0.018, 0.12), (0.034, 0.16), (0.03, 0.19), (0, 0.2)], at=(0.01, 0, 0), c='tomato', seg=14)
+        # block capitals, so that somebody can read it
+        for i, (x, z, ry, t, c) in enumerate(((0.3, 0.24, 18, 'A', 'tomato'), (0.44, 0.16, -8, 'B', 'chalk'))):
+            with m.at(x, 0.0, z, r=(0, ry, 0)):
+                m.box(0.13, 0.13, 0.13, c=c, b=0.014)
+                m.text(t, 0.11, at=(0, 0.028, 0.065), c='chalk' if c == 'tomato' else 'ink', depth=0.006)
     with m.part('a2', (0, 0, 0), STILL, 'a>=2'):
-        for i in range(9):
-            m.box(0.2, 0.017, 0.27, at=(-0.34, 0.05 + i * 0.018, 0.02), c=('chalk', 'pink', 'chalk', 'putty')[i % 4], s='paper', b=0.002, r=(0, (i * 11) % 15 - 7, 0))
-        m.tube([(-0.38, 0.225, 0.1), (-0.29, 0.232, -0.05)], 0.011, 'tomato', seg=6)
+        # white for us, pink for them, yellow for nobody
+        for k, (c, dx) in enumerate((('chalk', 0), ('pink', 0.035), ('mustard', 0.07))):
+            for i in range(4):
+                m.box(0.22, 0.014, 0.29, at=(-0.36 - dx * 0.4, 0.005 + (k * 4 + i) * 0.0148, 0.02 + dx), c=c, s='paper', b=0.002, r=(0, (i * 11) % 7 - 3 + k * 5, 0))
+        m.tube([(-0.44, 0.2, 0.14), (-0.33, 0.205, 0.0)], 0.011, 'tomato', seg=6)
     with m.part('a3', p, A_BOB, 'a==3'):
-        m.cyl(0.02, 0.36, at=(0, 1.06, -0.05), c='chrome', s='metal', seg=8)
-        m.slab([(-0.26, -0.09), (0.18, -0.09), (0.32, 0.0), (0.18, 0.09), (-0.26, 0.09)], 0.05, at=(0, 1.3, -0.075), c='@trim:tomato', r=(90, 0, 0), b=0.012)
-        m.text('4', 0.14, at=(0.0, 1.3, -0.018), c='chalk', depth=0.008)
-        m.slab([(-0.24, -0.06), (0.16, -0.06), (0.16, 0.06), (-0.24, 0.06), (-0.33, 0)], 0.04, at=(0, 1.13, -0.07), c='chalk', r=(90, 0, 0), b=0.01)
-        m.text('27-B', 0.085, at=(-0.03, 1.13, -0.022), c='ink')
-    with m.part('a4', (0, 1.1, -0.05), A_POP, 'a==4'):
-        # DENIED
-        m.box(0.56, 0.1, 0.36, at=(0, 1.06, -0.05), c='@trim:tomato', b=0.02)
-        m.box(0.5, 0.03, 0.3, at=(0, 1.035, -0.05), c='ink', s='fabric', b=0.004)
-        m.lathe([(0, 1.16), (0.1, 1.16), (0.07, 1.2), (0.055, 1.3), (0.09, 1.4), (0.125, 1.47), (0.1, 1.55), (0, 1.58)], at=(0, 0, -0.05), c='walnut', s='wood', seg=22)
-        m.ring(0.098, 0.016, at=(0, 1.175, -0.05), c='brass', s='metal', seg=22, tseg=6)
-        m.box(0.36, 0.07, 0.006, at=(0, 1.075, 0.132), c='chalk', s='paper', b=0.002)
-        m.text('DENIED', 0.07, at=(0, 1.11, 0.138), c='tomato')
+        m.cyl(0.02, 0.42, at=(0, 1.06, -0.05), c='chrome', s='metal', seg=8)
+        m.slab([(0.34, -0.12), (-0.24, -0.12), (-0.42, 0.0), (-0.24, 0.12), (0.34, 0.12)], 0.05, at=(0, 1.33, -0.075), c='@trim:tomato', r=(90, 0, 0), b=0.012)
+        m.text('WRONG', 0.14, at=(0.02, 1.285, -0.018), c='chalk', depth=0.008)
+    with m.part('a4', p, A_BOB, 'a==4'):
+        # the other form
+        with m.at(0, 1.08, -0.1, r=(-8, 0, 0)):
+            m.box(0.7, 0.8, 0.04, c='@hull:walnut', s='wood', b=0.015)
+            m.box(0.61, 0.7, 0.012, at=(0, 0.03, 0.022), c='chalk', s='paper', b=0.003)
+            m.pad(0.26, 0.08, 0.05, at=(0, 0.74, 0.03), c='chrome', s='metal', b=0.02, n=2)
+            m.text('27-B', 0.19, at=(0, 0.53, 0.036), c='ink', depth=0.008)
+            for i in range(5):
+                m.box(0.5 - 0.1 * (i % 2), 0.014, 0.004, at=(-0.03 * (i % 2), 0.44 - i * 0.07, 0.036), c='ink', s='matte', b=0.001)
+            m.ring(0.1, 0.014, at=(0.17, 0.17, 0.04), c='tomato', s='matte', seg=20, tseg=5, r=(78, 0, 0))
+            m.text('NO', 0.11, at=(0.17, 0.135, 0.04), c='tomato', depth=0.006, r=(0, 0, 14))
     # --- WAITING ROOM
     def seat(x, z, a, c, k=1.0):
         with m.at(x, 0.0, z, r=(0, a, 0), s=k):
@@ -696,7 +399,7 @@ def number():
         m.cyl(0.02, 0.02, at=(0, 1.35, 0.0), c='brass', s='metal', seg=10, r=FWD)
         m.box(0.42, 0.13, 0.03, at=(0, 0.985 + 0.02, 0.05), c='@trim:petrol', b=0.008)
         m.text('LUNCH', 0.1, at=(0, 1.07, 0.068), c='chalk')
-    # --- EXPRESS DESK
+    # --- WINDOWS
     def board(x, y, z, a, txt, c, k=0.8):
         with m.at(x, y, z, r=(0, a, 0), s=k):
             m.pad(0.4, 0.21, 0.11, c=c, b=0.03, n=2)
@@ -712,9 +415,13 @@ def number():
             m.cyl(0.042, 0.05, at=(0, 0.06, 0.04), c='chrome', s='metal', seg=16, r=FWD)
             m.cyl(0.03, 0.01, at=(0, 0.06, 0.087), c='g_blue', s='screen', seg=14, r=FWD)
             m.box(0.04, 0.03, 0.02, at=(0.045, 0.12, 0.02), c='chalk', b=0.006)
+            m.box(0.15, 0.1, 0.01, at=(0.0, -0.12, 0.03), c='mustard', s='paper', b=0.004)
+            m.ball(0.022, 0.026, 0.008, at=(-0.04, -0.065, 0.037), c='skin2', s='matte', seg=8, rings=6)
+            for k in range(3):
+                m.box(0.06, 0.008, 0.004, at=(0.03, -0.055 - k * 0.018, 0.036), c='ink', s='matte', b=0.001)
     with m.part('c3', p, A_BOB, 'c==3'):
         m.box(0.86, 0.04, 0.05, at=(0, 1.07, -0.08), c='chrome', s='metal', b=0.01)
-        for i, t in enumerate(('49', '50', '51')):
+        for i, t in enumerate(('48', '49', '50')):
             board(-0.31 + i * 0.31, 1.12 + (0.05 if i == 1 else 0), -0.06, (i - 1) * 16, t, '@trim:mustard', 0.76)
     with m.part('c4', p, A_POP, 'c==4'):
         # five o'clock, whoever you are
@@ -723,8 +430,187 @@ def number():
             m.box(0.035, 0.42, 0.08, at=(sx * 0.36, 1.0, -0.04), c='@trim:brass', s='metal', b=0.008)
         for i in range(5):
             m.box(0.68, 0.046, 0.02, at=(0, 1.23 - i * 0.052, 0.0), c='chrome', s='metal', b=0.006)
+        m.box(0.4, 0.13, 0.02, at=(0, 1.05, 0.02), c='tomato', b=0.006)
+        m.text('CLOSED', 0.085, at=(0, 1.08, 0.032), c='chalk')
         m.lathe([(0, 1.39), (0.06, 1.39), (0.055, 1.46), (0.03, 1.5), (0, 1.505)], at=(0, 0, -0.06), c='g_red', s='glow', seg=14)
     return m
 
 
-MORE = {'headphones': headphones, 'artillery': artillery, 'shredder': shredder, 'typewriter': typewriter, 'thumbtacks': thumbtacks, 'number': number}
+# ------------------------------------------------------------------ Microwave
+def fish(m, at, r=(0, 0, 0), k=1.0, c='steel', belly='chalk'):
+    """Lies on its side, nose towards +x."""
+    with m.at(*at, r=r, s=k):
+        m.ball(0.17, 0.035, 0.07, at=(0, 0.035, 0), c=c, s='metal', seg=16, rings=9)
+        m.ball(0.13, 0.03, 0.045, at=(0.01, 0.034, 0.03), c=belly, s='gloss', seg=12, rings=7)
+        m.slab([(-0.14, 0), (-0.25, 0.075), (-0.22, 0), (-0.25, -0.075)], 0.014, at=(0, 0.028, 0), c=c, s='metal', b=0.003)
+        m.slab([(-0.03, -0.05), (0.05, -0.055), (-0.02, -0.105)], 0.01, at=(0, 0.03, 0), c=c, s='metal', b=0.002)
+        m.ball(0.017, 0.009, 0.017, at=(0.115, 0.06, 0.0), c='chalk', seg=8, rings=5)
+        m.ball(0.009, 0.007, 0.009, at=(0.117, 0.067, 0.0), c='ink', seg=6, rings=4)
+
+
+def microwave():
+    m = Model('microwave')
+    # on the little cupboard next to the sink
+    for sx in (-1, 1):
+        for z in (-0.17, 0.17):
+            m.cyl(0.022, 0.24, at=(sx * 0.29, 0, z), c='chrome', s='metal', seg=9)
+    m.box(0.74, 0.04, 0.5, at=(0, 0.23, 0), c='walnut', s='wood', b=0.012)
+    m.box(0.62, 0.02, 0.4, at=(0, 0.06, 0), c='walnut', s='wood', b=0.008)
+    Y = 0.27
+    with m.part('body', (0, Y, 0), POP):
+        # a box with one side missing
+        for y, h in ((Y, 0.045), (Y + 0.425, 0.045)):
+            m.box(0.72, h, 0.48, at=(0, y, 0), c='@hull:bone', b=0.015)
+        m.box(0.04, 0.42, 0.48, at=(-0.34, Y + 0.03, 0), c='@hull:bone', b=0.012)
+        m.box(0.2, 0.42, 0.48, at=(0.26, Y + 0.03, 0), c='@hull:bone', b=0.012)
+        m.box(0.6, 0.42, 0.03, at=(-0.03, Y + 0.03, -0.22), c='@hull:bone', b=0.008)
+        m.box(0.48, 0.38, 0.02, at=(-0.08, Y + 0.045, -0.2), c='g_warm', s='lamp', b=0.004)
+        m.box(0.48, 0.01, 0.4, at=(-0.08, Y + 0.045, 0), c='chrome', s='metal', b=0.002)
+        # the panel: a clock that is always wrong
+        m.box(0.165, 0.38, 0.016, at=(0.265, Y + 0.05, 0.238), c='walnut_d', s='wood', b=0.008)
+        m.box(0.125, 0.06, 0.012, at=(0.265, Y + 0.345, 0.248), c='ink', s='gloss', b=0.004)
+        m.text('0:00', 0.05, at=(0.265, Y + 0.357, 0.256), c='g_red', s='glow', depth=0.004)
+        for y, r in ((0.265, 0.045), (0.15, 0.045)):
+            knob(m, r, (0.265, Y + y, 0.245))
+        m.box(0.12, 0.04, 0.02, at=(0.265, Y + 0.065, 0.248), c='tomato', b=0.008)
+        for i in range(5):
+            m.box(0.02, 0.006, 0.26, at=(0.2 + i * 0.03, Y + 0.468, -0.02), c='ink', s='matte', b=0.001)
+    with m.part('plate', (-0.08, Y + 0.06, 0), SPINY):
+        with m.at(-0.08, Y + 0.055, 0.0):
+            m.lathe([(0, 0), (0.12, 0), (0.185, 0.022), (0.185, 0.03), (0.12, 0.012), (0, 0.012)], c='sky', s='gloss', seg=26)
+            fish(m, (0.01, 0.014, 0), k=0.92)
+    with m.part('door', (0, Y, 0), POP, 'b<1'):
+        with m.at(-0.075, Y + 0.035, 0.245):
+            for y in (0, 0.355):
+                m.box(0.5, 0.045, 0.03, at=(0, y, 0), c='ink', b=0.008)
+            for x in (-0.23, 0.23):
+                m.box(0.045, 0.4, 0.03, at=(x, 0, 0), c='ink', b=0.008)
+            m.box(0.43, 0.33, 0.01, at=(0, 0.035, 0), c='g_amber', s='glass', b=0.002)
+            m.box(0.026, 0.3, 0.035, at=(0.215, 0.05, 0.035), c='chrome', s='metal', b=0.01)
+    # --- FISH
+    with m.part('a1', (0, 0, 0), STILL, 'a>=1'):
+        with m.at(-0.42, 0, 0.2, r=(0, -28, 0)):
+            m.lathe([(0, 0), (0.13, 0), (0.17, 0.02), (0.17, 0.028), (0.12, 0.012), (0, 0.012)], c='chalk', s='gloss', seg=22, sq=(1.2, 0.8))
+            fish(m, (0.01, 0.014, 0), k=0.95, c='cobalt')
+            for i in range(4):
+                m.box(0.012, 0.012, 0.07, at=(-0.07 + i * 0.045, 0.076, -0.015), c='ink', s='matte', b=0.003, r=(0, 22, 0))
+    with m.part('a2', (0, 0, 0), STILL, 'a>=2'):
+        # hung up to smoke
+        with m.at(-0.46, 0, -0.12):
+            m.cyl(0.013, 0.74, at=(0, 0, 0), c='chrome', s='metal', seg=7)
+            m.box(0.05, 0.03, 0.26, at=(0, 0.72, 0.0), c='walnut', s='wood', b=0.006)
+            for z in (-0.085, 0.085):
+                fish(m, (0.03, 0.5, z), (0, 0, -90), 0.95, 'brass', 'mustard')
+    with m.part('a3', (0, 0.74, 0), BOB, 'a==3'):
+        # it should not be that round
+        with m.at(-0.02, 0.745, -0.02):
+            m.lathe([(0, 0), (0.24, 0), (0.25, 0.015), (0.262, 0.03), (0.262, 0.25), (0.25, 0.265), (0.23, 0.27), (0.14, 0.325), (0, 0.345)], c='chrome', s='metal', seg=32)
+            m.cyl(0.265, 0.17, at=(0, 0.045, 0), c='@trim:tomato', s='gloss', seg=32, b=0.003)
+            m.cyl(0.267, 0.025, at=(0, 0.055, 0), c='mustard', s='gloss', seg=32, b=0.002)
+            m.cyl(0.267, 0.025, at=(0, 0.18, 0), c='mustard', s='gloss', seg=32, b=0.002)
+            m.slab([(-0.12, 0), (-0.02, 0.045), (0.1, 0.0), (-0.02, -0.045)], 0.012, at=(0.0, 0.13, 0.262), c='chalk', r=(90, 0, 0), b=0.003)
+            m.slab([(-0.1, 0), (-0.17, 0.045), (-0.17, -0.045)], 0.012, at=(0.0, 0.13, 0.258), c='chalk', r=(90, 0, 0), b=0.003)
+            m.tube([(0.02, 0.335, 0.03), (0.04, 0.36, 0.1), (0.04, 0.34, 0.14)], 0.014, 'steel', 'metal', seg=6, smooth=3)
+            m.tube([(0.16, 0.32, 0), (0.2, 0.42, 0.0)], [0.012, 0.03], 'lime', 'glow', seg=7)
+    with m.part('a4', (0, 0.74, 0), BOB, 'a==4'):
+        # nobody dares to look
+        for i, (x, z, L) in enumerate(((-0.33, 0.21, 0.3), (-0.16, 0.262, 0.44), (0.04, 0.262, 0.24), (0.2, 0.262, 0.36), (0.37, 0.12, 0.3), (-0.375, 0.02, 0.22))):
+            m.tube([(x, 0.76, z * 0.93), (x, 0.73, z), (x, 0.74 - L * 0.6, z), (x, 0.74 - L, z)], [0.05, 0.045, 0.024, 0.036], 'lime', 'gloss', seg=9, smooth=2)
+        m.pad(0.8, 0.09, 0.56, at=(0, 0.72, 0), c='lime', s='gloss', b=0.045, n=3)
+        for x, z, r in ((-0.24, 0.08, 0.1), (0.2, -0.1, 0.13), (0.28, 0.14, 0.07), (-0.1, -0.14, 0.08)):
+            m.ball(r, r * 0.62, r, at=(x, 0.8, z), c='lime', s='gloss', seg=16, rings=9)
+        # and what is left of it
+        with m.at(0, 1.06, -0.02, r=(0, 0, 24)):
+            m.tube([(-0.36, 0, 0), (0.18, 0, 0)], 0.018, 'chalk', seg=7)
+            for i in range(6):
+                h = 0.09 + 0.025 * (3 - abs(i - 3))
+                m.tube([(-0.2 + i * 0.065, -h, 0), (-0.185 + i * 0.065, 0, 0), (-0.2 + i * 0.065, h, 0)], 0.012, 'chalk', seg=5)
+            m.slab([(0.16, 0.1), (0.3, 0.06), (0.36, 0), (0.3, -0.06), (0.16, -0.1)], 0.05, at=(0, 0, 0.025), c='chalk', r=(-90, 0, 0), b=0.014)
+            m.cyl(0.026, 0.056, at=(0.26, 0.022, -0.028), c='ink', s='matte', seg=10, r=FWD)
+            m.slab([(-0.34, 0), (-0.5, 0.12), (-0.45, 0), (-0.5, -0.12)], 0.026, at=(0, 0, 0.013), c='chalk', r=(-90, 0, 0), b=0.004)
+        m.tube([(0.0, 0.8, -0.02), (-0.02, 1.0, -0.02)], 0.03, 'lime', 'gloss', seg=8)
+    for i in range(3):
+        with m.part('a4f%d' % i, (0.0, 1.2, 0.0), SPINY, 'a==4'):
+            m.ball(0.02, at=(0.42 * C(i * 120), 1.16 + 0.12 * i, 0.3 * Si(i * 120)), c='ink', seg=7, rings=5)
+    # --- SMELL
+    with m.part('b1', (0, Y, 0), POP, 'b>=1'):
+        # wide open
+        with m.at(-0.325, Y + 0.035, 0.24, r=(0, -72, 0)):
+            for y in (0, 0.355):
+                m.box(0.5, 0.045, 0.03, at=(0.25, y, 0), c='ink', b=0.008)
+            for x in (0.02, 0.48):
+                m.box(0.045, 0.4, 0.03, at=(x, 0, 0), c='ink', b=0.008)
+            m.box(0.43, 0.33, 0.01, at=(0.25, 0.035, 0), c='g_amber', s='glass', b=0.002)
+            m.box(0.026, 0.3, 0.035, at=(0.465, 0.05, 0.035), c='petrol', b=0.01)
+    with m.part('b2', (0, 0, 0), STILL, 'b>=2'):
+        with m.at(0.46, 0, 0.1, r=(0, 26, 0)):
+            m.cyl(0.085, 0.03, c='petrol', seg=18)
+            m.cyl(0.016, 0.2, at=(0, 0.03, -0.03), c='chrome', s='metal', seg=8)
+            m.cyl(0.05, 0.08, at=(0, 0.28, -0.08), c='petrol', seg=14, r=FWD)
+            for r in (0.06, 0.1, 0.13):
+                m.ring(r, 0.006, at=(0, 0.28, 0.045), c='chrome', s='metal', seg=22, tseg=4, r=FWD)
+    with m.part('b2s', (0.46, 0.28, 0.1), SPINZ, 'b>=2'):
+        with m.at(0.46, 0.28, 0.1, r=(0, 26, 0)):
+            for i in range(4):
+                m.box(0.055, 0.1, 0.01, at=(0, 0.015, 0.02), c='chalk', b=0.003, r=(0, 0, i * 90))
+    with m.part('b3', (0, 1.4, -0.05), SWAY, 'b==3'):
+        # it will not wash out
+        m.cyl(0.016, 0.76, at=(0.0, 0.74, -0.14), c='chrome', s='metal', seg=8)
+        m.tube([(0, 1.5, -0.14), (0.0, 1.56, -0.1), (0.0, 1.5, -0.06), (0, 1.42, -0.06)], 0.01, 'chrome', 'metal', seg=6, smooth=3)
+        m.tube([(-0.24, 1.32, -0.06), (0, 1.42, -0.06), (0.24, 1.32, -0.06)], 0.014, 'walnut', 'wood', seg=7)
+        m.box(0.42, 0.46, 0.1, at=(0, 0.88, -0.06), c='@trim:petrol', s='fabric', b=0.035)
+        for sx in (-1, 1):
+            m.tube([(sx * 0.17, 1.3, -0.06), (sx * 0.29, 1.18, -0.05), (sx * 0.31, 0.96, -0.03)], [0.07, 0.065, 0.055], '@trim:petrol', 'fabric', seg=10, smooth=3)
+            m.slab([(0, 0), (sx * 0.1, 0.02), (sx * 0.05, -0.09)], 0.02, at=(sx * 0.01, 1.36, 0.012), c='chalk', s='fabric', r=(-90, 0, 0), b=0.003)
+        m.slab([(-0.026, 0), (0.026, 0), (0.042, -0.26), (0, -0.31), (-0.042, -0.26)], 0.012, at=(0, 1.33, 0.016), c='tomato', s='fabric', r=(-90, 0, 0), b=0.003)
+        for i, x in enumerate((-0.36, 0.38)):
+            m.tube([(x + 0.03 * Si(j * 70), 1.0 + j * 0.055, -0.03) for j in range(8)], 0.013, 'lime', 'glow', seg=5)
+    with m.part('b4', (0, 0.74, 0), BOB, 'b==4'):
+        # connected to the ventilation
+        m.cyl(0.17, 0.32, at=(0, 0.74, -0.02), c='steel', s='metal', seg=24)
+        for y in (0.8, 0.9, 1.0):
+            m.ring(0.172, 0.012, at=(0, y, -0.02), c='chrome', s='metal', seg=24, tseg=5)
+        m.box(0.48, 0.36, 0.44, at=(0, 1.05, -0.02), c='@hull:petrol', b=0.02)
+        for i in range(4):
+            with m.at(0, 1.23, -0.02, r=(0, i * 90, 0)):
+                m.box(0.3, 0.26, 0.16, at=(0, -0.13, 0.27), c='steel', s='metal', b=0.012, taper=(1, 1))
+                m.box(0.36, 0.32, 0.03, at=(0, -0.16, 0.36), c='@trim:petrol', b=0.01)
+                for k in range(4):
+                    m.box(0.29, 0.03, 0.03, at=(0, -0.115 + k * 0.065, 0.375), c='chalk', b=0.004, r=(28, 0, 0))
+    # --- NOT IN THE MICROWAVE
+    with m.part('c1', (0, 0, 0), STILL, 'c>=1'):
+        with m.at(0.24, 0, 0.36):
+            m.lathe([(0, 0), (0.07, 0), (0.14, 0.09), (0.145, 0.1), (0.13, 0.1), (0.1, 0.05), (0, 0.05)], c='chalk', s='gloss', seg=24)
+            m.cyl(0.128, 0.012, at=(0, 0.075, 0), c='tomato', s='gloss', seg=22, b=0.003)
+            for x, z in ((0.03, 0.04), (-0.05, -0.02), (0.04, -0.05)):
+                m.ball(0.02, 0.012, 0.02, at=(x, 0.09, z), c='orange', seg=8, rings=5)
+            m.tube([(0.05, 0.09, 0.02), (0.17, 0.19, -0.02)], [0.018, 0.009], 'chrome', 'metal', seg=6)
+        for x, y, r in ((-0.22, 0.5, 0.032), (0.05, 0.42, 0.024), (-0.05, 0.57, 0.02), (0.13, 0.6, 0.03)):
+            m.ball(r, r, 0.006, at=(x, y, 0.262), c='tomato', s='gloss', seg=10, rings=5)
+    with m.part('c2', (0, 0.74, 0), BOB, 'c>=2'):
+        with m.at(0.26, 0.74, 0.08):
+            m.lathe([(0, 0), (0.05, 0), (0.02, 0.03), (0.02, 0.05), (0.06, 0.09), (0.055, 0.09), (0, 0.07)], c='mustard', seg=16)
+            m.lathe([(0, 0.05), (0.05, 0.075), (0.066, 0.12), (0.055, 0.18), (0.03, 0.21), (0, 0.22)], c='chalk', s='gloss', seg=18)
+            m.tube([(-0.05, 0.13, 0.04), (-0.02, 0.15, 0.062), (0.01, 0.125, 0.067), (0.045, 0.15, 0.05)], 0.005, 'ink', 'matte', seg=4)
+    with m.part('c3', (0, 0.8, 0), BOB, 'c==3'):
+        # somebody left it on the plate
+        with m.at(-0.1, 0.72, -0.04, r=(0, 0, 12)):
+            m.tube([(0, 0, 0), (0, 0.26, 0), (0, 0.36, 0)], [0.028, 0.024, 0.03], 'chrome', 'metal', seg=9)
+            m.box(0.22, 0.12, 0.035, at=(0, 0.35, 0), c='chrome', s='metal', b=0.015)
+            for i in range(4):
+                m.box(0.028, 0.26, 0.03, at=(-0.093 + i * 0.062, 0.45, 0), c='chrome', s='metal', b=0.008, taper=(0.6, 0.6))
+        for i, (x, y) in enumerate(((-0.33, 1.32), (0.02, 1.46), (0.12, 1.18), (-0.38, 1.05))):
+            m.slab([(-0.03, 0.09), (0.03, 0.09), (0.008, 0.02), (0.045, 0.02), (-0.03, -0.1), (-0.005, -0.01), (-0.045, -0.01)], 0.02, at=(x, y, 0.0), c='g_amber', s='glow', r=(-90, 0, 0), b=0.003)
+    with m.part('c4', (0, 0.74, 0), BOB, 'c==4'):
+        # a swan, by the look of it
+        for i in range(9):
+            a = i * 40
+            m.ball(0.14, 0.12, 0.13, at=(0.15 * C(a), 0.88 + 0.03 * (i % 3), -0.02 + 0.12 * Si(a)), c='chrome' if i % 2 else 'steel', s='metal', seg=7, rings=5, r=(i * 31, i * 47, i * 19))
+        m.tube([(0.16, 0.92, 0.02), (0.3, 1.12, 0.03), (0.2, 1.36, 0.03), (0.27, 1.5, 0.05), (0.4, 1.46, 0.06)], [0.1, 0.06, 0.05, 0.05, 0.014], 'chrome', 'metal', seg=7, smooth=4)
+        m.slab([(0, 0), (-0.32, 0.12), (-0.28, 0.26), (-0.06, 0.2)], 0.05, at=(-0.06, 0.98, -0.02), c='chrome', s='metal', r=(-90, 0, 0), b=0.012)
+        for i, (x, y, k, rz) in enumerate(((-0.42, 1.24, 1.5, 20), (0.5, 1.12, 1.3, -24), (-0.02, 1.58, 1.7, 0))):
+            m.slab([(-0.03 * k, 0.1 * k), (0.035 * k, 0.1 * k), (0.01 * k, 0.02 * k), (0.05 * k, 0.02 * k), (-0.035 * k, -0.12 * k), (-0.006 * k, -0.012 * k), (-0.05 * k, -0.012 * k)], 0.03, at=(x, y, 0.02), c='g_blue', s='glow', r=(-90, 0, rz), b=0.004)
+    return m
+
+
+MORE = {'speaker': speaker, 'cabinet': cabinet, 'number': number, 'microwave': microwave}

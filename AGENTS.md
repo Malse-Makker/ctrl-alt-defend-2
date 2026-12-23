@@ -9,7 +9,9 @@ has the setup and the way to work.
   dealt with and walks off.
 - **Focus** is your health, **Coffee** is your money.
 - Every tower has a verb of its own. If a new tower only shoots the one in front, it is too close to
-  Auto-Reply.
+  the Stapler.
+- A thing does what it does in a real office, only far too well. A path is a part of the thing.
+  A colleague has one habit, and you can see it from what they wear or carry. See `docs/ONTWERP.md`.
 - Upgrades: three paths of four tiers, rule **4-2-0**. Tier 3 changes what the tower does. You can
   see every upgrade on the tower.
 - A floor is one working day. The sun moves, the lamps come on, the boss comes at the end.
