@@ -39,6 +39,7 @@ export class Attract implements Scene {
     }
     g.events.length = 0;
     this.view = new RoundView(g, this.app.pup, this.app.fx, this.app.stage, QUIET);
+    this.view.signs = false;
   }
 
   fit(): void {

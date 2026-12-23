@@ -42,3 +42,19 @@ export function trap(el: HTMLElement, close?: () => void): () => void {
     before?.focus?.({ preventScroll: true });
   };
 }
+
+/** An easy day or a normal one: one person at your desk, or a crowd. */
+export function pace(easy: boolean, set: (easy: boolean) => void): HTMLElement {
+  const el = h('div', { class: 'shifts pace', role: 'radiogroup', 'aria-label': 'How hard' });
+  const draw = (): void => {
+    el.replaceChildren(...([[true, 'Easy', 'person'], [false, 'Normal', 'crowd']] as const).map(([v, name, icon]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === easy), class: v === easy ? 'on' : '', onclick: () => {
+      if (v === easy) return;
+      easy = v;
+      set(v);
+      draw();
+      el.querySelector<HTMLElement>('.on')?.focus({ preventScroll: true });
+    } }, h('span', { html: ICON[icon], style: 'display:contents' }), name)));
+  };
+  draw();
+  return el;
+}

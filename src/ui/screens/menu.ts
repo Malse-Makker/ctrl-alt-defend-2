@@ -12,7 +12,7 @@ export function menuScreen(o: { floor: string; resume(): void; again(): void; op
       { class: 'memo2' },
       h('h2', {}, 'Back in five'),
       h('p', {}, o.team ? 'Your team keeps working while you read this.' : `${o.floor} waits for you.`),
-      h('div', { class: 'list' }, key('Back to work', o.resume, { tone: 'red' }), o.team ? null : key('Start this day over', o.again), key('Settings', o.options), o.stop ? key('Stop this day for everyone', o.stop) : null, key(o.team ? 'Leave the team' : 'Go home', o.leave)),
+      h('div', { class: 'list' }, key('Back to work', o.resume, { tone: 'red', icon: 'play' }), o.team ? null : key('Start this day over', o.again, { icon: 'retry' }), key('Settings', o.options, { icon: 'gear' }), o.stop ? key('Stop this day for everyone', o.stop, { icon: 'close' }) : null, key(o.team ? 'Leave the team' : 'Go home', o.leave, { icon: 'door' })),
       h('dl', { class: 'keys' }, ([['Space', 'next wave'], ['1 to R', 'pick a tower'], ['Shift', 'keep building'], ['A S D', 'upgrade'], ['T, X', 'target, sell'], ['P, F', 'pause, speed'], ['Delete', 'Ctrl Alt Del']] as const).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
     ),
   );
@@ -23,7 +23,7 @@ export function menuScreen(o: { floor: string; resume(): void; again(): void; op
 
 export interface OptionsApi {
   set: Settings;
-  changed(what: 'sound' | 'quality' | 'calm'): void;
+  changed(what: 'sound' | 'quality' | 'calm' | 'hints'): void;
   back(): void;
   wipe(): void;
   fps(): number;
@@ -75,7 +75,11 @@ export function optionsScreen(api: OptionsApi): Screen {
         set.calm = v;
         api.changed('calm');
       }),
-      h('div', { class: 'list row2' }, key('Done', api.back, { tone: 'red' }), wipe),
+      check('The hand helps me', () => set.hints, (v) => {
+        set.hints = v;
+        api.changed('hints');
+      }),
+      h('div', { class: 'list row2' }, key('Done', api.back, { tone: 'red', icon: 'check' }), wipe),
       fps,
     ),
   );

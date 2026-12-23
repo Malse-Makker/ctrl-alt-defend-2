@@ -1,5 +1,5 @@
 // Which screen comes after which.
-import { Game, type Options } from '../sim/game';
+import { Game, shopFor, type Options } from '../sim/game';
 import { recognitionFor, recordPay } from '../sim/economy';
 import { machineScreen } from '../ui/screens/machine';
 import { promotionScreen } from '../ui/screens/promotion';
@@ -125,12 +125,13 @@ export class Flow {
           this.click();
           this.options();
         },
+        easy: this.easy,
         extras: [
-          { label: 'Work as a team', go: () => {
+          { label: 'Work as a team', icon: 'people', go: () => {
             this.click();
             this.door('');
           } },
-          { label: 'Perks', dot: perkWaiting(p), go: () => {
+          { label: 'Perks', icon: 'gift', dot: perkWaiting(p), go: () => {
             this.click();
             this.machine();
           } },
@@ -157,6 +158,7 @@ export class Flow {
           this.title();
         },
         click: this.click,
+        easy: this.easy,
       }),
     );
   }
@@ -190,8 +192,7 @@ export class Flow {
       handbookScreen({
         met: app.store.p.met,
         reach: app.store.reach,
-        face: (k) => app.face(k),
-        towerPic: (k, t) => app.towerPic(k, t),
+        cards: { face: (k, big) => app.face(k, big), towerPic: (k, t) => app.towerPic(k, t), films: app.films, shop: shopFor(app.store.reach) },
         back: () => {
           app.sound.play('paper');
           this.title();
@@ -200,6 +201,12 @@ export class Flow {
       }),
     );
   }
+
+  private readonly easy = (on: boolean): void => {
+    this.click();
+    this.app.store.p.settings.easy = on;
+    this.app.store.keep();
+  };
 
   private options(): void {
     const { app } = this;
@@ -517,8 +524,8 @@ export class Flow {
         recognition: gain,
         record,
         sound: app.sound,
-        face: (k) => app.face(k),
-        towerPic: (k, t) => app.towerPic(k, t),
+        cards: { face: (k, big) => app.face(k, big), towerPic: (k, t) => app.towerPic(k, t), films: app.films, shop: g.shop },
+        easy: team ? null : { on: p.settings.easy, set: this.easy },
         next: next ? { label: `Up to floor ${id + 1}`, go: first(() => void this.play(id + 1)) } : null,
         again: first(() => void this.play(id, { mode: g.s.mode })),
         lift: first(() => void this.home(Math.min(id + (g.s.phase === 'won' && next ? 1 : 0), app.store.reach))),

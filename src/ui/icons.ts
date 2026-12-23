@@ -24,6 +24,13 @@ export const ICON = {
   check: svg('<path d="M5 12.5 10 17.5 19.5 7"/>'),
   up: svg('<path d="M12 3.500 20.500 12.500H15.500V20.500H8.500V12.500H3.500z" fill="currentColor" stroke-linejoin="round"/>'),
   hand: svg('<path d="M9 12.500V5a1.700 1.700 0 0 1 3.400 0v5.500l5.200 1c1.500.3 2.400 1.500 2.200 3l-.6 4c-.2 1.500-1.400 2.500-2.900 2.500h-4.100c-1 0-1.900-.4-2.500-1.200L5 14.800c-.6-.8-.4-1.800.3-2.300.7-.5 1.600-.4 2.200.2z" fill="currentColor" stroke-linejoin="round"/>'),
+  lift: svg('<path d="M7.500 20V4.500M3.500 9l4-4.500 4 4.500M16.500 4v15.500M12.500 15l4 4.500 4-4.500" stroke-width="2.600"/>'),
+  door: svg('<path d="M6 20.500V3.500h11v17M3.500 20.500h17M13.500 12v.1" stroke-width="2.400"/>'),
+  gift: svg('<path d="M4 10h16v10.500H4zM3 6.500h18V10H3zM12 6.500v14M12 6.500C9 6.500 6.500 5.500 7 3.800c.6-1.700 4-.8 5 2.700 1-3.500 4.400-4.400 5-2.700.5 1.700-2 2.700-5 2.700z" stroke-width="2"/>'),
+  person: svg('<circle cx="12" cy="7" r="4" fill="currentColor"/><path d="M4.500 21c0-5 3-8 7.500-8s7.500 3 7.500 8z" fill="currentColor"/>'),
+  crowd: svg('<circle cx="12" cy="6.500" r="3.200" fill="currentColor"/><circle cx="4.500" cy="9" r="2.200" fill="currentColor"/><circle cx="19.500" cy="9" r="2.200" fill="currentColor"/><path d="M6.500 20c0-4.500 2-7.500 5.500-7.500s5.500 3 5.500 7.500zM1.500 18.500c0-3 1.200-5 3-5M22.500 18.500c0-3-1.200-5-3-5" fill="currentColor"/>'),
+  sad: svg('<circle cx="12" cy="12" r="9"/><path d="M8.500 16.500c1.800-2.400 5.200-2.400 7 0M9 9.500v.1M15 9.500v.1"/>'),
+  happy: svg('<circle cx="12" cy="12" r="9"/><path d="M7.800 13.500c1.600 4 6.800 4 8.400 0zM9 9v.1M15 9v.1"/>'),
   turn: svg('<path d="M18.5 8.500A7.5 7.5 0 1 0 19.5 13M19 4v4.800h-4.8"/>'),
 } as const;
 export type IconName = keyof typeof ICON;

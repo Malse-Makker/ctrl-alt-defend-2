@@ -134,6 +134,8 @@ export class RoundView {
   /** Who helps whom, worked out twice a second. */
   /** Point out what you can buy: for whoever plays, not on the title or in a film. */
   tips = false;
+  /** Signs over people's heads. */
+  signs = true;
   /** Signs grow when the floor is small on the screen: they have to stay readable on a phone. */
   big = 1;
   private readonly ups = new Set<number>();
@@ -869,7 +871,7 @@ export class RoundView {
   /** The one thing to know about somebody, as long as it is true. */
   private sign(b: Body, f: Foe, ghost: boolean): Cell | null {
     const def = COLLEAGUES[b.k];
-    if (def.boss) return null;
+    if (def.boss || !this.signs) return null;
     if (ghost) return 'sHidden';
     if (f.shield > 0) return 'sBox';
     if (def.takes?.physical !== undefined && def.takes.physical < 0.5) return 'sHelmet';

@@ -1,5 +1,5 @@
 import { cls, fill, h } from '../dom';
-import { key, stars, type Screen } from './kit';
+import { key, pace, stars, type Screen } from './kit';
 import { LEVELS, LEVEL_COUNT } from '../../sim/data/levels';
 import { COLLEAGUES } from '../../sim/data/colleagues';
 import { TOWERS, TOWER_ORDER } from '../../sim/data/towers';
@@ -18,6 +18,7 @@ export interface LiftApi {
   go(level: number, mode: Mode): void;
   back(): void;
   click(): void;
+  easy(on: boolean): void;
 }
 
 /** The panel in the lift: one button a floor, and the sign of the floor you point at. */
@@ -71,7 +72,7 @@ export function liftScreen(api: LiftApi): Screen {
       draw();
       (sign.querySelector('.shifts .on') as HTMLElement | null)?.focus();
     } }, m.name))) : null;
-    const go = open ? key('Clock in', () => api.go(at, mode), { tone: 'red', cls: 'go2' }) : h('span', { class: 'locked' }, `Finish floor ${at - 1} first`);
+    const go = open ? key('Clock in', () => api.go(at, mode), { tone: 'red', cls: 'go2', icon: 'play' }) : h('span', { class: 'locked' }, `Finish floor ${at - 1} first`);
     if (mode !== 'career') {
       const got = records[`${mode}:${at}`] ?? 0;
       fill(
@@ -95,7 +96,7 @@ export function liftScreen(api: LiftApi): Screen {
         h('div', {}, h('h3', {}, 'On this floor'), h('div', { class: 'pics' }, who.filter((w) => w !== boss).map((w) => pic(api.face(w), COLLEAGUES[w].name.replace('The ', ''))), boss ? pic(api.face(boss), COLLEAGUES[boss].name) : null)),
         fresh.length ? h('div', {}, h('h3', {}, 'New on your keyboard'), h('div', { class: 'pics' }, fresh.map((k) => pic(api.towerPic(k), TOWERS[k].name)))) : null,
       ),
-      h('footer', {}, h('span', { class: 'best' }, best !== undefined ? best >= 100 ? 'Best day: nobody got through' : `Best day: ${best}% Focus left` : `${l.waves.length} waves`), go),
+      h('footer', {}, h('span', { class: 'best' }, best !== undefined ? best >= 100 ? 'Best day: nobody got through' : `Best day: ${best}% Focus left` : `${l.waves.length} waves`), open ? pace(api.profile.settings.easy, api.easy) : null, go),
     );
   };
 
