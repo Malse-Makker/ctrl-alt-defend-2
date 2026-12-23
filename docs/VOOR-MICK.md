@@ -21,3 +21,8 @@ De server gebruikt nu Caddy in plaats van Nginx Proxy Manager. De DNS staat al g
 6. Kijk op https://cad2.makkers.net
 
 Dit doe ik niet zelf, omdat ik van jou niets anders op de server mag aanraken.
+
+Tot die tijd is de game alleen via een tunnel te zien, want de server laat van buiten alleen poort 80 en 443 door:
+
+1. Laat dit draaien op je pc: `ssh -N -L 8092:127.0.0.1:8092 ubuntu@makkers.net`
+2. Open http://localhost:8092
