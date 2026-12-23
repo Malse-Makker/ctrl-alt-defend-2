@@ -109,7 +109,7 @@ export class Guide {
       return ok ? this.point(dt, ok) : this.rest();
     }
     // A job on the desk is new for everybody the first time.
-    const job = this.idle > 4 || this.asked > 0 ? d.chore() : null;
+    const job = this.idle > (wait < 8 ? 1.5 : 4) || this.asked > 0 ? d.chore() : null;
     if (job) return this.point(dt, job.to, job.from);
     if (this.asked <= 0 && this.idle < wait) return this.rest();
     this.thinkT -= dt;
