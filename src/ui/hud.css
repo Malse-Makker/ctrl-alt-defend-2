@@ -121,6 +121,8 @@
 .order .what p { font-size: 14px; line-height: 1.35; color: #4b4638; margin-top: 3px; }
 .order .what .once { color: #8a5a06; font-weight: 650; }
 .order .buy, .order .why { grid-column: 1 / -1; margin-top: 9px; }
+/* the price stays in sight however much there is to read */
+.sheet .order .buy { position: sticky; bottom: 7px; z-index: 2; }
 .order .buy > .cap { font: 700 23px/1 var(--n); min-height: 42px; gap: 5px; position: relative; }
 .order .buy .upp { display: inline-flex; } .order .buy .upp svg { width: 24px; height: 24px; } .order .buy:not(:disabled) .upp { animation: upp .9s infinite alternate ease-in-out; }
 @keyframes upp { to { transform: translateY(-4px); } }

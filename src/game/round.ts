@@ -63,6 +63,8 @@ export class Round {
   /** Kind of tower in your hand. */
   private hand: string | null = null;
   private ghost: Tile | null = null;
+  /** Where it was before this finger came down. */
+  private held: Tile | null = null;
   /** Touch: the tower waits on this tile until you say yes. */
   private readonly ask: HTMLElement;
   private askYes!: HTMLButtonElement;
@@ -327,19 +329,33 @@ export class Round {
     this.hud.el.style.setProperty('--deck', b.height > innerHeight * 0.8 ? '56px' : `${Math.round(innerHeight - b.top)}px`);
   }
 
+  /** Where the tower in your hand hangs. Above a finger you can see it; at the very bottom there is no room for that. */
+  private lift(y: number): number {
+    return this.touch ? y - 54 * Math.max(0, Math.min(1, (innerHeight - y) / 80)) : y;
+  }
+
+  /** The tile under this spot. A desk may stand in front of another tile: with a tower in your hand you mean the one where it fits. */
   private tileAt(x: number, y: number): Tile | null {
+    const all = this.tilesAt(x, y);
+    const { hand, g } = this;
+    if (!hand || all.length < 2) return all[0] ?? null;
+    const shown = this.guide?.spot;
+    return all.find((t) => shown?.tx === t.tx && shown.ty === t.ty) ?? all.find((t) => !g.tileWhy(hand, t.tx, t.ty) && !g.towerAt(t.tx, t.ty)) ?? all[0];
+  }
+
+  private tilesAt(x: number, y: number): Tile[] {
     const { board } = this.g;
+    const out: Tile[] = [];
     // Worktops are higher than the floor: first see whether you point at one of those.
     for (const top of new Set([...board.tops].filter((v) => v > 0))) {
       const p = this.app.stage.pick(x, y, top);
       if (!p) continue;
       const [tx, ty] = [Math.floor(p.x), Math.floor(p.z)];
-      if (board.inside(tx, ty) && board.tops[ty * board.w + tx] === top) return { tx, ty };
+      if (board.inside(tx, ty) && board.tops[ty * board.w + tx] === top) out.push({ tx, ty });
     }
     const p = this.app.stage.pick(x, y);
-    if (!p) return null;
-    const [tx, ty] = [Math.floor(p.x), Math.floor(p.z)];
-    return board.inside(tx, ty) ? { tx, ty } : null;
+    if (p && board.inside(Math.floor(p.x), Math.floor(p.z))) out.push({ tx: Math.floor(p.x), ty: Math.floor(p.z) });
+    return out;
   }
 
   /** A tower is taller than its tile: the pot of a coffee machine counts as the machine too. */
@@ -376,6 +392,7 @@ export class Round {
       return;
     }
     this.pan = { x: e.clientX, y: e.clientY, far: 0, pinch: 0, zoom: 1 };
+    this.held = this.ghost;
     if (this.hand && this.touch) this.hold(e.clientX, e.clientY - 46);
   }
 
@@ -393,7 +410,7 @@ export class Round {
         this.touch = e.pointerType !== 'mouse';
         if (this.hand !== d.id) this.take(d.id);
       }
-      if (d.on) this.hold(e.clientX, e.clientY - (this.touch ? 54 : 0));
+      if (d.on) this.hold(e.clientX, this.lift(e.clientY));
       return;
     }
     if (this.pointers.size === 2 && this.pan) {
@@ -407,7 +424,10 @@ export class Round {
     }
     if (e.pointerType === 'mouse') this.touch = false;
     if (this.pan && at) {
-      if (this.hand && this.touch) return this.hold(e.clientX, e.clientY - 46);
+      if (this.hand && this.touch) {
+        this.pan.far = Math.max(this.pan.far, Math.hypot(e.clientX - this.pan.x, e.clientY - this.pan.y));
+        return this.hold(e.clientX, e.clientY - 46);
+      }
       const dx = e.clientX - this.last.x;
       const dy = e.clientY - this.last.y;
       this.pan.far += Math.abs(dx) + Math.abs(dy);
@@ -432,9 +452,11 @@ export class Round {
       this.drag = null;
       setTimeout(() => (this.swallow = false), 0);
       if (d.on && !off && this.hand) {
-        const over = document.elementFromPoint(e.clientX, e.clientY);
-        if (over && this.hud.board.contains(over)) this.drop();
-        else this.confirm();
+        // It goes by where the tower hangs: the finger under it may already be on the desk.
+        const over = document.elementFromPoint(e.clientX, this.lift(e.clientY));
+        if (this.ghost && !over?.closest('.well')) this.confirm();
+        // It does not fit there: back to the shelf.
+        if (this.hand && !(this.shift && !this.touch)) this.drop();
       }
       return;
     }
@@ -465,10 +487,10 @@ export class Round {
       return;
     }
     if (this.hand) {
-      if (!this.touch) {
-        this.hold(x, y);
-        this.confirm();
-      }
+      // With a finger the first tap shows it there, and a second one on the same tile builds it.
+      const { held } = this;
+      this.hold(x, y);
+      if (!this.touch || (held && this.ghost && held.tx === this.ghost.tx && held.ty === this.ghost.ty)) this.confirm();
       return;
     }
     const cup = this.cupUnder(x, y);

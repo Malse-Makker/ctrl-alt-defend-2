@@ -80,6 +80,14 @@ export class Pointer {
   }
 }
 
+/** The middle of something on a sheet, scrolled into sight if it has to be. */
+export function onSheet(e: Element | null | undefined): Spot | null {
+  const sheet = e?.closest('.sheet')?.getBoundingClientRect();
+  const r = e?.getBoundingClientRect();
+  if (e && sheet && r && (r.top < sheet.top || r.bottom > sheet.bottom)) e.scrollIntoView({ block: 'nearest' });
+  return middle(e);
+}
+
 /** The middle of something on the page. */
 export function middle(e: Element | null | undefined): Spot | null {
   const r = e?.getBoundingClientRect();

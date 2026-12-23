@@ -4,7 +4,7 @@ import { TOWERS, modelKey } from '../sim/data/towers';
 import type { Game } from '../sim/game';
 import { cls, h } from '../ui/dom';
 import { ICON } from '../ui/icons';
-import { Pointer, middle, type Spot } from '../ui/pointer';
+import { Pointer, middle, onSheet, type Spot } from '../ui/pointer';
 import { sign, type SignName } from '../ui/signs';
 import { voice } from '../ui/voice';
 
@@ -156,7 +156,7 @@ export class Guide {
     // Another sheet lies on top of what you need.
     const open = d.open();
     if (open !== null && !(step.do === 'upgrade' && step.id === open)) {
-      const x = $('.sheet .x');
+      const x = onSheet(d.root.querySelector('.sheet .x'));
       return x ? this.point(dt, x) : this.rest();
     }
     switch (step.do) {
@@ -174,7 +174,10 @@ export class Guide {
         this.tell([d.pic(step.k) ?? '', role === 'economy' ? 'Put a Coffee Machine here. It makes Coffee.' : `Put the ${name.replace(/^The /, '')} here.`]);
         const to = d.tile(step.tx, step.ty);
         const hand = d.hand();
-        if (hand === step.k) return this.point(dt, d.yes(step.tx, step.ty) ?? to);
+        // A tile under one of the keys cannot be tapped, but you can drag something there.
+        const bare = document.elementFromPoint(to.x, to.y)?.tagName === 'CANVAS';
+        const yes = d.yes(step.tx, step.ty);
+        if (hand === step.k && (yes || bare)) return this.point(dt, yes ?? to);
         return this.at(dt, to, $(`[data-id="${step.k}"]`), d.pic(step.k));
       }
       case 'upgrade': {
@@ -184,9 +187,7 @@ export class Guide {
         if (open !== step.id) return this.at(dt, d.tower(step.id));
         const keys = [...d.root.querySelectorAll('.sheet .buy')];
         const b = keys.length > 1 ? keys[step.line === 2 ? 1 : 0] : keys[0];
-        const at = middle(b);
-        if (!at) b?.scrollIntoView({ block: 'nearest' });
-        return this.at(dt, at);
+        return this.at(dt, onSheet(b));
       }
     }
   }

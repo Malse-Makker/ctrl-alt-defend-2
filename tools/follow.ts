@@ -46,8 +46,9 @@ try {
       acts++;
       if (from && touch) {
         await p.touchscreen.touchStart(from.x, from.y);
-        // Dragged with a finger the tower hangs above it.
-        for (let i = 1; i <= 5; i++) await p.touchscreen.touchMove(from.x + ((to.x - from.x) * i) / 5, from.y + ((to.y + 54 - from.y) * i) / 5);
+        // Dragged with a finger the tower hangs above it, a bit less at the very bottom of the screen.
+        const y = to.y + 54 <= h - 80 ? to.y + 54 : (to.y + 0.675 * h) / 1.675;
+        for (let i = 1; i <= 5; i++) await p.touchscreen.touchMove(from.x + ((to.x - from.x) * i) / 5, from.y + ((y - from.y) * i) / 5);
         await wait(40);
         await p.touchscreen.touchEnd();
       } else if (from) {

@@ -2,6 +2,37 @@
 
 What changed for players, newest first.
 
+## [0.27.0] - 2026-12-23
+
+Every floor is now a little harder than the one before.
+
+- Floors 2, 3 and 6 were far too easy and floor 4 was too hard. From floor 8 up it stayed the same. All fifteen floors have new waves.
+- A day starts quietly and gets busier. The end of the afternoon is what you build for.
+- Every boss has as much HP as somebody who plays well can just manage. The Smoking Colleague and the Cleaner walk a little slower.
+- You start with more Coffee on the higher floors: 9 more per floor, it was 5.
+- Late waves have more kinds of people in them. Before, a few Couriers carried most of the weight.
+
+Towers:
+
+- Stronger: Office Chair, Paper Bin, The Bindery, Tape Drive, The Mainframe, Record Player, The Wall of Sound, Ticker Tape and The Disposal Unit.
+- A little weaker: Head to Toe, Terms and Conditions, Freshly Waxed, Short Circuit, Speed Dial and the Direct Line models of the Telephone.
+- The card of a new tower shows what it costs today.
+
+Other days:
+
+- Boss Rush starts with more Coffee, and the last bosses are a lot heavier.
+- Today's job no longer picks five days that nobody could win.
+- An easy day is easier: everybody gives up at 55% of their HP, it was 62%.
+- In a team people are 10% heavier for every extra player, because everybody brings Coffee of their own.
+
+Fixed:
+
+- The order button on the card of a tower stays in sight. On a laptop it could slide under the edge.
+- With a tower in your hand, a tap puts it on the tile you tapped, and a second tap builds it. Before, it landed a little higher.
+- Drag a tower to a place where it does not fit and it goes back to the shelf.
+- You can drag a tower to the lowest tiles of the floor on a phone.
+- Five kinds of people in one wave fit on the narrowest phones.
+
 ## [0.26.0] - 2026-12-23
 
 More to find, more to come back for, and kinder to small mistakes.

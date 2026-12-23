@@ -4,6 +4,8 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
+| 2026-12-23 | De bestelknop op de kaart van een toren blijft altijd in beeld | Op een laptopscherm viel hij half onder de rand. Het wijzende handje tikte dan mis en kwam niet verder |
+| 2026-12-23 | Met een toren in je hand legt een tik hem precies op die tegel, en nog een tik bouwt hem. Een sleep naar een plek waar het niet kan legt hem terug | Eerst kwam hij 46 pixels boven je vinger terecht, en na een mislukte sleep kon je blijven tikken zonder dat er iets gebeurde |
 | 2026-12-23 | In een team is iedereen 10% zwaarder per extra speler | Elke speler begint met eigen Coffee. Met z'n vieren had je een kwart meer ruimte dan alleen |
 | 2026-12-23 | Boss Rush: meer Coffee om mee te beginnen, en de late bazen zijn veel zwaarder | De testspelers versloegen op de helft van de vloeren alle vijftien. Dan is er geen record meer om te verbeteren |
 | 2026-12-23 | Paperless office komt niet meer voor op vloer 6, 7 en 13, en Open day niet op 9 en 14 | Die dagen waren niet te winnen |

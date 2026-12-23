@@ -8,6 +8,8 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
   (`docs/VOOR-MICK.md`). `cad2.makkers.net` werkt zodra mick daar stap 1 heeft gedaan.
 - **Klaar**: 15 levels met mini-games en bazen, titel, lift, resultaat, handboek, bewaren, geluid, teams, perks, promotie,
   Endless, Boss Rush, Ctrl+Alt+Del.
+- **Klaar sinds 0.27**: de balans van het hele spel. Een gewone speler (`casual`) wint vloer 1 tot 11 altijd, met 2,7 sterren
+  beneden en 1,7 rond vloer 10. Vloer 15 wint hij 6 van de 10 keer. Wie het handje volgt wint bijna elke dag.
 - **Klaar sinds 0.26**: de kantoorkat, bekers om op te rapen, terugnemen, pijlen op de route, Today's job, stickers, passen voor
   meer spelers op één apparaat, voorlezen, installeren en spelen zonder verbinding, Easy in teams, lichtere torens op
   telefoons. Zie `docs/ONTWERP.md`, onder "Wat er elke dag anders is".
@@ -24,7 +26,9 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
   2. `npx tsx tools/tune.ts all 6` laat twee soorten spelers elke vloer spelen en schrijft het gewicht per golf en het geld naar
      `tools/heft.json`. `KEEP=1 npx tsx tools/boss.ts all 2` doet hetzelfde voor de bazen. Samen een minuut of tien.
   3. `npx tsx tools/waves.ts all write` zet dat in de levels. Wie er komt staat in `tools/themes.ts`.
-  4. `npx tsx tools/difficulty.ts all 2` meet het na, met `EASY=1` voor een makkelijke dag. `tools/crowd.ts` doet teams.
+  4. `KEEP=1 npx tsx tools/level.ts all 5` speelt meer dagen en zet elke vloer precies op zijn doel. Daarna weer stap 3.
+  5. `npx tsx tools/difficulty.ts all 2` meet het na, met `EASY=1` voor een makkelijke dag. `tools/crowd.ts` doet teams.
+  `tests/balance.test.ts` bewaakt de randen: elke vloer is te winnen, en alleen Staplers is nooit genoeg vanaf vloer 3.
   Pas de golven in de levels niet met de hand aan: de volgende keer afstellen overschrijft ze.
 - **Snelheid** (deze pc, 0.24, 32 torens met alle modellen door elkaar en 36 collega's): 48 beelden per seconde op 1440x810,
   103 op telefoonformaat. Nog niet op een echte telefoon gemeten.
@@ -51,6 +55,8 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
 - Spelen per script met beelden: `npx tsx tools/drive.ts 1440x810 uitmap "/?floor=1" "eval skip(200); wait 900; shot a"`.
   In dev staan `app`, `flow` en `skip(seconden, bot)` op `window`. `FREE=1` zet vsync uit: goed voor fps meten, slecht voor
   tijd (beelden komen dan in stoten).
+- Na een wijziging aan de HUD of het startgeld: speel een paar vloeren na met `tools/follow.ts` op 390x844, 844x390 en
+  1440x810. De tests in de simulatie zien niet dat een knop buiten beeld valt.
 - Kan iemand die niet leest dit spelen: `npx tsx tools/follow.ts 7 390x844` (vloer, scherm). Hij doet alleen wat het handje
   toont.
 - Zonder verbinding: `public/sw.js` werkt alleen in de echte build. Alles met `?v=` of een hash in de naam komt uit de bewaarde
