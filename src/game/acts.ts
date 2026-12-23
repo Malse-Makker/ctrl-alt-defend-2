@@ -1,6 +1,7 @@
 // What is on in the little theatre (demo.ts): for everybody you can meet one act that goes wrong and one
 // that works. tests/acts.test.ts plays them all.
 import type { LevelDef } from '../sim/data/level-types';
+import { COLLEAGUES } from '../sim/data/colleagues';
 import type { Line } from '../sim/data/towers';
 import { Game } from '../sim/game';
 import { spawnFoe } from '../sim/systems/foes';
@@ -14,6 +15,9 @@ export interface Act {
   with?: { who: string; n: number; gap?: number; ahead?: number }[];
   /** How much of their HP they have, to make the point within a few seconds. */
   hp?: number;
+  /** Seconds until they do what they are known for, and until they call somebody in. */
+  act?: number;
+  call?: number;
   /** Which towers, on which tile of the strip. The walkway runs along y = 1. */
   towers: { k: string; x: number; y: number; lv?: number; line?: Line; dir?: number; mode?: 'strongest' }[];
   /** Seconds, if it should stop before everybody is gone. */
@@ -65,12 +69,21 @@ export function rehearse(a: Act): Game {
     if (t.mode) own.mode = t.mode;
     if (t.k === 'bin') [own.ax, own.ay] = [t.x + 0.5, 1.5];
   }
-  for (let i = 0; i < Math.round((a.lead ?? 0) * 30); i++) g.step();
+  for (let i = 0; i < Math.round((a.lead ?? 0) * 30); i++) {
+    g.s.timer = 1e6;
+    g.step();
+  }
   const walk = (who: string, n: number, gap: number, from: number): void => {
     for (let i = 0; i < n; i++) {
       const f = spawnFoe(g, who, 0, 0, false, a.hp ?? 1);
       // Whoever has not come in yet waits before the door.
       f.gateT = from + i * gap;
+      // Bosses skip the part where they call half the building in.
+      if (COLLEAGUES[who].boss) f.phase = 3;
+      if (who === a.who) {
+        f.actT = a.act ?? f.actT;
+        f.callT = a.call ?? 99;
+      }
     }
   };
   walk(a.who, a.n ?? 1, a.gap ?? 0.5, 0);
@@ -79,24 +92,41 @@ export function rehearse(a: Act): Game {
   return g;
 }
 
-/** `no`: what does not work, and what happens then. `yes`: what does. */
+/** `no`: what does not work, and what happens then. `yes`: what does, best first: the card shows the first one you have the towers for. */
 export interface Card {
   no: Act;
-  yes: Act;
+  yes: readonly Act[];
+}
+
+export function answer(k: string, shop: readonly string[]): Act {
+  const { yes } = CARDS[k];
+  return yes.find((a) => a.towers.every((t) => shop.includes(t.k))) ?? yes[yes.length - 1];
 }
 
 export const CARDS: Record<string, Card> = {
-  intern: { no: { who: 'intern', n: 9, gap: 0.22, towers: [{ k: 'stapler', x: 2, y: 0 }] }, yes: { who: 'intern', n: 9, gap: 0.22, towers: [{ k: 'computer', x: 2, y: 0, lv: 3, line: 1 }] } },
-  newhire: { no: { who: 'newhire', n: 2, gap: 0.7, towers: [{ k: 'stapler', x: 2, y: 0 }] }, yes: { who: 'newhire', n: 2, gap: 0.7, towers: [{ k: 'stapler', x: 2, y: 0, lv: 3, line: 1 }] } },
-  courier: { no: { who: 'courier', n: 7, gap: 0.18, towers: [{ k: 'stapler', x: 2, y: 0 }] }, yes: { who: 'courier', n: 7, gap: 0.18, towers: [{ k: 'fan', x: 4, y: 0, dir: 2, lv: 2 }, { k: 'headphones', x: 2, y: 0, lv: 2 }] } },
-  longcoat: { no: { who: 'longcoat', n: 1, towers: [{ k: 'stapler', x: 0, y: 0, lv: 2 }] }, yes: { who: 'longcoat', n: 1, towers: [{ k: 'stapler', x: 0, y: 0, lv: 2 }, { k: 'computer', x: 4, y: 0, lv: 2 }] } },
-  sleepyhead: { no: { who: 'sleepyhead', n: 1, towers: [{ k: 'stapler', x: 2, y: 0 }] }, yes: { who: 'sleepyhead', n: 1, towers: [{ k: 'stamp', x: 2, y: 0, lv: 3, line: 1 }] } },
-  safety: { no: { who: 'safety', n: 1, hp: 0.6, towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: { who: 'safety', n: 1, hp: 0.6, towers: [{ k: 'computer', x: 2, y: 0, lv: 3, line: 2 }] } },
-  ficus: { no: { who: 'ficus', n: 2, gap: 0.8, towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: { who: 'ficus', n: 2, gap: 0.8, towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }, { k: 'lamp', x: 3, y: 0 }] } },
-  baker: { no: { who: 'baker', n: 1, with: [{ who: 'newhire', n: 3, gap: 0.45, ahead: 0 }], towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: { who: 'baker', n: 1, with: [{ who: 'newhire', n: 3, gap: 0.45, ahead: 0 }], towers: [{ k: 'stapler', x: 2, y: 0, lv: 3, line: 2, mode: 'strongest' }, { k: 'stapler', x: 3, y: 0, lv: 2 }] } },
-  archivist: { no: { who: 'archivist', n: 1, hp: 0.8, towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: { who: 'archivist', n: 1, hp: 0.8, towers: [{ k: 'shredder', x: 2, y: 0, lv: 2 }] } },
-  oldhand: { no: { who: 'oldhand', n: 1, hp: 0.6, towers: [{ k: 'computer', x: 2, y: 0, lv: 2 }] }, yes: { who: 'oldhand', n: 1, hp: 0.6, towers: [{ k: 'stapler', x: 2, y: 0, lv: 3, line: 1 }] } },
-  speakerphone: { no: { who: 'speakerphone', n: 1, with: [{ who: 'intern', n: 4, gap: 0.3, ahead: -0.3 }], towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: { who: 'speakerphone', n: 1, hp: 0.6, with: [{ who: 'intern', n: 4, gap: 0.3, ahead: -0.3 }], towers: [{ k: 'headphones', x: 2, y: 0, lv: 4, line: 1 }] } },
-  itguy: { no: { who: 'itguy', n: 1, towers: [{ k: 'computer', x: 2, y: 0, lv: 2 }] }, yes: { who: 'itguy', n: 1, towers: [{ k: 'stapler', x: 2, y: 0, lv: 3, line: 1 }] } },
-  guide: { no: { who: 'guide', n: 1, with: [{ who: 'intern', n: 6, gap: 0.25, ahead: 0.3 }], towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: { who: 'guide', n: 1, with: [{ who: 'intern', n: 6, gap: 0.25, ahead: 0.3 }], towers: [{ k: 'notes', x: 2, y: 0, lv: 3, line: 2 }, { k: 'computer', x: 4, y: 0, lv: 2 }] } },
+  intern: { no: { who: 'intern', n: 9, gap: 0.22, towers: [{ k: 'stapler', x: 2, y: 0 }] }, yes: [{ who: 'intern', n: 9, gap: 0.22, towers: [{ k: 'computer', x: 2, y: 0, lv: 3, line: 1 }] }, { who: 'intern', n: 9, gap: 0.22, towers: [{ k: 'stapler', x: 1, y: 0, lv: 3, line: 1 }, { k: 'stapler', x: 3, y: 0, lv: 3, line: 1 }] }] },
+  newhire: { no: { who: 'newhire', n: 2, gap: 0.7, towers: [{ k: 'stapler', x: 2, y: 0 }] }, yes: [{ who: 'newhire', n: 2, gap: 0.7, towers: [{ k: 'stapler', x: 2, y: 0, lv: 3, line: 1 }] }] },
+  courier: { no: { who: 'courier', n: 7, gap: 0.18, towers: [{ k: 'stapler', x: 2, y: 0 }] }, yes: [{ who: 'courier', n: 7, gap: 0.18, towers: [{ k: 'fan', x: 4, y: 0, dir: 2, lv: 2 }, { k: 'headphones', x: 2, y: 0, lv: 2 }] }, { who: 'courier', n: 7, gap: 0.18, towers: [{ k: 'stapler', x: 1, y: 0, lv: 3, line: 1 }, { k: 'stapler', x: 3, y: 0, lv: 4, line: 1 }] }] },
+  longcoat: { no: { who: 'longcoat', n: 1, towers: [{ k: 'stapler', x: 0, y: 0, lv: 2 }] }, yes: [{ who: 'longcoat', n: 1, towers: [{ k: 'stapler', x: 0, y: 0, lv: 2 }, { k: 'computer', x: 4, y: 0, lv: 2 }] }] },
+  sleepyhead: { no: { who: 'sleepyhead', n: 1, towers: [{ k: 'stapler', x: 2, y: 0 }] }, yes: [{ who: 'sleepyhead', n: 1, towers: [{ k: 'stamp', x: 2, y: 0, lv: 3, line: 1 }] }, { who: 'sleepyhead', n: 1, towers: [{ k: 'stapler', x: 2, y: 0, lv: 4, line: 2 }] }] },
+  safety: { no: { who: 'safety', n: 1, hp: 0.6, towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: [{ who: 'safety', n: 1, hp: 0.6, towers: [{ k: 'computer', x: 2, y: 0, lv: 3, line: 2 }] }] },
+  ficus: { no: { who: 'ficus', n: 2, gap: 0.8, towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: [{ who: 'ficus', n: 2, gap: 0.8, towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }, { k: 'lamp', x: 3, y: 0 }] }, { who: 'ficus', n: 2, gap: 0.8, towers: [{ k: 'headphones', x: 2, y: 0, lv: 3, line: 1 }] }] },
+  baker: { no: { who: 'baker', n: 1, with: [{ who: 'newhire', n: 3, gap: 0.45, ahead: 0 }], towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: [{ who: 'baker', n: 1, hp: 0.85, with: [{ who: 'newhire', n: 3, gap: 0.45, ahead: 0 }], towers: [{ k: 'stapler', x: 2, y: 0, lv: 3, line: 2, mode: 'strongest' }, { k: 'stapler', x: 3, y: 0, lv: 2 }] }] },
+  archivist: { no: { who: 'archivist', n: 1, hp: 0.8, towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: [{ who: 'archivist', n: 1, hp: 0.8, towers: [{ k: 'shredder', x: 2, y: 0, lv: 2 }] }] },
+  oldhand: { no: { who: 'oldhand', n: 1, hp: 0.6, towers: [{ k: 'computer', x: 2, y: 0, lv: 2 }] }, yes: [{ who: 'oldhand', n: 1, hp: 0.6, towers: [{ k: 'stapler', x: 2, y: 0, lv: 3, line: 1 }] }] },
+  speakerphone: { no: { who: 'speakerphone', n: 1, with: [{ who: 'intern', n: 4, gap: 0.3, ahead: -0.3 }], towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: [{ who: 'speakerphone', n: 1, hp: 0.6, with: [{ who: 'intern', n: 4, gap: 0.3, ahead: -0.3 }], towers: [{ k: 'headphones', x: 2, y: 0, lv: 4, line: 1 }] }] },
+  itguy: { no: { who: 'itguy', n: 1, towers: [{ k: 'computer', x: 2, y: 0, lv: 2 }] }, yes: [{ who: 'itguy', n: 1, towers: [{ k: 'stapler', x: 2, y: 0, lv: 3, line: 1 }] }] },
+  guide: { no: { who: 'guide', n: 1, with: [{ who: 'intern', n: 6, gap: 0.25, ahead: 0.3 }], towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: [{ who: 'guide', n: 1, with: [{ who: 'intern', n: 6, gap: 0.25, ahead: 0.3 }], towers: [{ k: 'notes', x: 1, y: 0, lv: 3, line: 2 }, { k: 'computer', x: 3, y: 0, lv: 3, line: 1 }] }] },
+  headofcomms: { no: { who: 'headofcomms', hp: 0.07, call: 0.8, towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: [{ who: 'headofcomms', hp: 0.07, call: 0.8, towers: [{ k: 'stapler', x: 2, y: 0, lv: 3, line: 1, mode: 'strongest' }, { k: 'stapler', x: 3, y: 0, lv: 2 }] }] },
+  repairguy: { no: { who: 'repairguy', hp: 0.07, towers: [{ k: 'coffee', x: 1, y: 0, lv: 3, line: 1 }, { k: 'coffee', x: 3, y: 0, lv: 3, line: 1 }] }, yes: [{ who: 'repairguy', hp: 0.07, towers: [{ k: 'stapler', x: 1, y: 0, lv: 3, line: 1 }, { k: 'stamp', x: 3, y: 0, lv: 3, line: 1 }] }, { who: 'repairguy', hp: 0.07, towers: [{ k: 'stapler', x: 1, y: 0, lv: 3, line: 1 }, { k: 'stapler', x: 3, y: 0, lv: 3, line: 1 }] }] },
+  presenter: { no: { who: 'presenter', hp: 0.05, towers: [{ k: 'stapler', x: 2, y: 0 }] }, yes: [{ who: 'presenter', hp: 0.05, towers: [{ k: 'stapler', x: 1, y: 0, lv: 3, line: 1 }, { k: 'shredder', x: 3, y: 0, lv: 2 }] }, { who: 'presenter', hp: 0.05, towers: [{ k: 'stapler', x: 1, y: 0, lv: 3, line: 1 }, { k: 'stapler', x: 3, y: 0, lv: 3, line: 1 }] }] },
+  cleaner: { no: { who: 'cleaner', hp: 0.06, lead: 9, towers: [{ k: 'wetfloor', x: 1, y: 0 }, { k: 'wetfloor', x: 3, y: 0 }] }, yes: [{ who: 'cleaner', hp: 0.06, towers: [{ k: 'stapler', x: 1, y: 0, lv: 3, line: 1 }, { k: 'stapler', x: 3, y: 0, lv: 2 }] }] },
+  linemanager: { no: { who: 'linemanager', hp: 0.05, towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: [{ who: 'linemanager', hp: 0.05, towers: [{ k: 'phone', x: 4, y: 0, lv: 3, line: 1 }, { k: 'stapler', x: 3, y: 0, lv: 3, line: 1 }] }, { who: 'linemanager', hp: 0.05, towers: [{ k: 'stapler', x: 1, y: 0, lv: 3, line: 1 }, { k: 'stapler', x: 3, y: 0, lv: 3, line: 1 }] }] },
+  baby: { no: { who: 'baby', hp: 0.05, act: 1.6, sec: 9.6, towers: [{ k: 'stapler', x: 2, y: 0 }, { k: 'stapler', x: 3, y: 0 }] }, yes: [{ who: 'baby', hp: 0.05, act: 1.6, towers: [{ k: 'stapler', x: 2, y: 0, lv: 3, line: 1 }, { k: 'headphones', x: 3, y: 0, lv: 2 }] }] },
+  smoker: { no: { who: 'smoker', hp: 0.05, act: 0.8, towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: [{ who: 'smoker', hp: 0.05, act: 0.8, towers: [{ k: 'stapler', x: 1, y: 0, lv: 3, line: 1 }, { k: 'fan', x: 4, y: 0, dir: 2, lv: 2 }] }] },
+  facilities: { no: { who: 'facilities', hp: 0.05, act: 1.4, towers: [{ k: 'stapler', x: 1, y: 0, lv: 2 }, { k: 'coffee', x: 4, y: 0 }] }, yes: [{ who: 'facilities', hp: 0.05, act: 1.4, towers: [{ k: 'stapler', x: 1, y: 0, lv: 3, line: 1 }, { k: 'stapler', x: 4, y: 0, lv: 3, line: 1 }] }] },
+  consultant: { no: { who: 'consultant', hp: 0.05, with: [{ who: 'intern', n: 5, gap: 0.3, ahead: 0.4 }], towers: [{ k: 'stapler', x: 2, y: 0 }] }, yes: [{ who: 'consultant', hp: 0.05, with: [{ who: 'intern', n: 5, gap: 0.3, ahead: 0.4 }], towers: [{ k: 'stapler', x: 2, y: 0, lv: 3, line: 1, mode: 'strongest' }, { k: 'computer', x: 3, y: 0, lv: 3, line: 1 }] }] },
+  hrmanager: { no: { who: 'hrmanager', hp: 0.05, act: 0.6, towers: [{ k: 'stapler', x: 1, y: 0, lv: 2 }, { k: 'stapler', x: 2, y: 0, lv: 2 }, { k: 'stapler', x: 3, y: 0, lv: 2 }] }, yes: [{ who: 'hrmanager', hp: 0.05, act: 0.6, towers: [{ k: 'stapler', x: 1, y: 0, lv: 3, line: 1 }, { k: 'computer', x: 2, y: 0, lv: 3, line: 2 }, { k: 'shredder', x: 3, y: 0, lv: 2 }] }] },
+  projectmanager: { no: { who: 'projectmanager', hp: 0.05, towers: [{ k: 'stapler', x: 2, y: 0 }] }, yes: [{ who: 'projectmanager', hp: 0.05, towers: [{ k: 'stapler', x: 1, y: 0, lv: 3, line: 1 }, { k: 'stamp', x: 3, y: 0, lv: 3, line: 1 }] }] },
+  finalreview: { no: { who: 'finalreview', hp: 0.07, towers: [{ k: 'stapler', x: 2, y: 0, lv: 2 }] }, yes: [{ who: 'finalreview', hp: 0.07, towers: [{ k: 'lamp', x: 1, y: 0, lv: 3, line: 1 }, { k: 'stamp', x: 3, y: 0, lv: 3, line: 1 }] }] },
 };

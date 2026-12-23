@@ -130,3 +130,15 @@ export function fit(k: string, who: string, o: { lv?: number; line?: Line; sees?
   const why = d.boss ? undefined : all.find((h) => ANSWER[h].some((t) => can.includes(t)));
   return why ? { v: 'good', why } : NEUTRAL;
 }
+
+/** What to put a tick or a cross on for these people. Only for those who need the right tool: with a mark on everything nobody looks any more. */
+export function marks(shop: readonly string[], who: readonly string[]): Map<string, 'good' | 'bad'> {
+  const picky = who.filter((k) => COLLEAGUES[k].boss || habits(COLLEAGUES[k]).some((h) => HARD.includes(h)));
+  const out = new Map<string, 'good' | 'bad'>();
+  for (const k of shop) {
+    const v = picky.map((w) => fit(k, w).v);
+    if (v.includes('good')) out.set(k, 'good');
+    else if (v.includes('bad')) out.set(k, 'bad');
+  }
+  return out;
+}

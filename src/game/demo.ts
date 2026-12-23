@@ -86,7 +86,7 @@ export class Theatre {
     const half = Math.tan((c.fov * Math.PI) / 360);
     // The whole strip from left to right, and room for a head and a bar above it.
     const d = Math.max(3.32 / (half * aspect), 1.72 / half);
-    const pitch = 0.6;
+    const pitch = 0.78;
     c.position.set(at.x, at.y + Math.sin(pitch) * d, at.z + Math.cos(pitch) * d);
     c.lookAt(at);
     c.updateMatrixWorld();

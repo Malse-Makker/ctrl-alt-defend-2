@@ -2,6 +2,7 @@
 import './hud.css';
 import { calm, cls, fill, h, text } from './dom';
 import { ICON } from './icons';
+import { sign, type SignName } from './signs';
 import type { Line } from '../sim/data/towers';
 
 export interface ShopKey {
@@ -15,6 +16,8 @@ export interface ShopKey {
   /** Not earned yet: the floor it comes with. */
   lockedUntil?: number;
   image?: string;
+  /** DIGITAL or PHYSICAL. */
+  sort?: 'plug' | 'hammer';
 }
 
 export interface HudView {
@@ -235,7 +238,7 @@ export class Hud {
         const b: HTMLButtonElement = h(
           'button',
           { class: `key tk ${s.special ? 'special' : ''}`, type: 'button', 'aria-label': `${s.name}, ${s.price} Coffee`, 'data-id': s.id, onclick: () => this.api.pick(s.id), onpointerdown: (e) => this.api.grab(s.id, e as PointerEvent), onpointerenter: (e) => (e as PointerEvent).pointerType === 'mouse' && this.showTip(s, b), onpointerleave: () => this.hideTip() },
-          h('span', { class: 'cap' }, h('span', { class: 'hk' }, s.hotkey), s.image ? h('img', { src: s.image, alt: '', draggable: 'false' }) : null),
+          h('span', { class: 'cap' }, h('span', { class: 'hk' }, s.hotkey), s.image ? h('img', { src: s.image, alt: '', draggable: 'false' }) : null, s.sort ? h('span', { class: 'sort', html: sign(s.sort, 'power', 18) }) : null),
           h('span', { class: 'price num' }, s.price),
         );
         this.keys.set(s.id, b);
@@ -259,9 +262,18 @@ export class Hud {
   }
 
   /** Who walks in next: pictures with a count. */
-  setNext(list: { image: string; n: number; name: string }[] | null): void {
+  setNext(list: { image: string; n: number; name: string; habit?: SignName; open(): void }[] | null): void {
     cls(this.telex, 'up', !list?.length);
-    if (list?.length) fill(this.telex, list.map((w) => h('span', { class: 'who num', title: w.name }, h('img', { src: w.image, alt: w.name }), `${w.n}`)));
+    if (list?.length) fill(this.telex, list.map((w) => h('button', { class: 'who num', type: 'button', title: w.name, 'aria-label': `${w.n} times ${w.name}: what helps?`, onclick: w.open }, h('img', { src: w.image, alt: '' }), w.habit ? h('span', { class: 'sgn', html: sign(w.habit, 'warn', 24) }) : null, `${w.n}`)));
+  }
+
+  /** A tick on every tower that answers the next wave, a cross on every one that does nothing for it. */
+  setMarks(m: Map<string, 'good' | 'bad'>): void {
+    for (const [id, b] of this.keys) {
+      const v = m.get(id);
+      b.querySelector('.mk')?.remove();
+      if (v) b.firstElementChild!.append(h('span', { class: `mk ${v}`, role: 'img', 'aria-label': v === 'good' ? 'Helps against the next wave' : 'No use against the next wave', html: sign(v === 'good' ? 'yes' : 'no', v, 22) }));
+    }
   }
 
   /** The Coffee counter shakes its head. */

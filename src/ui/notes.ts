@@ -1,14 +1,11 @@
-// Paper that turns up while you work: refusals, announcements, staff passes, the name on the door of a boss.
+// Paper that turns up while you work: refusals, announcements, cards of new people, the name on the door of a boss.
 import './notes.css';
 import { cls, h, text } from './dom';
-import { ICON } from './icons';
-import type { ColleagueDef } from '../sim/data/colleagues';
 
 export class Notes {
   readonly el: HTMLElement;
   private readonly slip: HTMLElement;
   private readonly memo: HTMLElement;
-  private readonly side: HTMLElement;
   private readonly plate: HTMLElement;
   private readonly plateName: HTMLElement;
   private readonly plateBar: HTMLElement;
@@ -17,19 +14,18 @@ export class Notes {
   private slipT = 0;
   private memoT = 0;
   private queue: { title: string; line: string; img?: string; sec: number; boss: boolean }[] = [];
-  private passes: { el: HTMLElement; t: number }[] = [];
-  private waiting: (() => HTMLElement)[] = [];
+  private card: { el: HTMLElement; t: number } | null = null;
+  private readonly waiting: { make: (close: () => void) => HTMLElement; sec: number }[] = [];
 
   constructor(root: HTMLElement) {
     this.slip = h('div', { class: 'slip hide' });
     this.memo = h('div', { class: 'memo off' });
-    this.side = h('div', { class: 'passes' });
     this.plateName = h('span', { class: 'nm' });
     this.plateBar = h('i');
     this.plateHp = h('span', { class: 'num' });
     this.plate = h('div', { class: 'plate off' }, h('div', { class: 'row' }, this.plateName, this.plateHp), h('div', { class: 'hp' }, this.plateBar, h('b'), h('b')));
     this.live = h('div', { class: 'sr', role: 'status', 'aria-live': 'polite' });
-    this.el = h('div', { class: 'notes' }, this.plate, this.memo, this.side, this.slip, this.live);
+    this.el = h('div', { class: 'notes' }, this.plate, this.memo, this.slip, this.live);
     root.append(this.el);
   }
 
@@ -76,29 +72,32 @@ export class Notes {
     this.memoT = m.sec;
   }
 
-  /** The staff pass of somebody you have not met. */
-  pass(d: ColleagueDef, img: string, counters: { name: string; img: string }[]): void {
-    this.waiting.push(() =>
-      h(
-        'article',
-        { class: 'pass' },
-        h('button', { class: 'x', type: 'button', 'aria-label': 'Close', html: ICON.close, onclick: (e) => this.drop((e.currentTarget as HTMLElement).closest('.pass') as HTMLElement) }),
-        h('span', { class: 'hole' }),
-        h('div', { class: 'who' }, h('img', { src: img, alt: '' }), h('div', {}, h('h3', {}, d.name), h('p', { class: 'q' }, d.quote))),
-        h('p', {}, d.what),
-        h('p', { class: 'help' }, h('b', {}, 'Helps: '), d.help),
-        counters.length ? h('div', { class: 'with' }, counters.map((c) => h('img', { src: c.img, alt: c.name, title: c.name }))) : null,
-      ),
-    );
+  /** The card of somebody new. They come one at a time, and stay until you say you have seen them. */
+  meet(make: (close: () => void) => HTMLElement, sec = Infinity): void {
+    this.waiting.push({ make, sec });
+    if (!this.card) this.nextCard();
   }
 
-  private drop(el: HTMLElement): void {
-    const p = this.passes.find((q) => q.el === el);
-    if (p) p.t = Math.min(p.t, 0);
+  private nextCard(): void {
+    const n = this.waiting.shift();
+    this.card?.el.remove();
+    this.card = null;
+    if (!n) return;
+    const el = h('div', { class: 'meetings' }, n.make(() => this.close()));
+    this.card = { el, t: n.sec };
+    this.el.append(el);
+    el.querySelector<HTMLElement>('.ok')?.focus({ preventScroll: true });
+  }
+
+  /** Puts the card away. Returns whether there was one. */
+  close(): boolean {
+    if (!this.card) return false;
+    this.nextCard();
+    return true;
   }
 
   get busy(): boolean {
-    return this.passes.length + this.waiting.length > 0;
+    return !!this.card;
   }
 
   boss(name: string | null, hp = 0, max = 1): void {
@@ -114,18 +113,7 @@ export class Notes {
     this.el.style.setProperty('--gap', `${Math.round(gap)}px`);
     if (this.slipT > 0 && (this.slipT -= dt) <= 0) cls(this.slip, 'hide', true);
     if (this.memoT > 0 && (this.memoT -= dt) <= 0) this.nextMemo();
-    if (this.waiting.length && this.passes.length < 1) {
-      const el = this.waiting.shift()!();
-      this.side.append(el);
-      this.passes.push({ el, t: 9 });
-    }
-    for (const p of this.passes) {
-      const was = p.t;
-      p.t -= dt;
-      if (was > 0 && p.t <= 0) p.el.classList.add('out');
-      if (p.t < -0.35) p.el.remove();
-    }
-    this.passes = this.passes.filter((p) => p.t >= -0.35);
+    if (this.card && (this.card.t -= dt) <= 0) this.nextCard();
   }
 
   dispose(): void {

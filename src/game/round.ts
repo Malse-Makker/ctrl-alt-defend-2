@@ -8,10 +8,12 @@ import { TARGET_HELP, TARGET_LABELS, TARGET_MODES, TOWERS, TOWER_ORDER, TRAP_TAR
 import { BOX_COST, EARLY_PER_COFFEE, STAR_BONUS, TICK_RATE } from '../sim/economy';
 import type { Ev, Tower } from '../sim/state';
 import { bossOf } from '../sim/modes';
+import { habits, marks } from '../sim/fit';
 import type { App } from '../app/app';
 import type { Room } from '../render/room';
 import { C } from '../render/fx';
 import { Hud, type HudView, type OrderPage } from '../ui/hud';
+import { meetCard } from '../ui/meet';
 import { Notes } from '../ui/notes';
 import { cls, h, text } from '../ui/dom';
 import type { Driver } from './driver';
@@ -112,7 +114,7 @@ export class Round {
     this.hud.setShop(
       TOWER_ORDER.map((id, i) => {
         const t = TOWERS[id];
-        return { id, name: t.name, short: t.short, price: t.cost, hotkey: HOTKEYS[i], special: t.special, lockedUntil: g.shop.includes(id) ? undefined : t.unlockLevel, image: app.towerPic(id) };
+        return { id, name: t.name, short: t.short, price: t.cost, hotkey: HOTKEYS[i], special: t.special, lockedUntil: g.shop.includes(id) ? undefined : t.unlockLevel, image: app.towerPic(id), sort: t.damageClass === 'digital' ? 'plug' : t.damageClass ? 'hammer' : undefined };
       }),
     );
     this.ask = h(
@@ -419,6 +421,7 @@ export class Round {
     if (on.tagName === 'INPUT' || on.tagName === 'TEXTAREA') return;
     const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
     const button = on.tagName === 'BUTTON';
+    if (this.notes.busy && k !== 'Escape') return;
     if (k === ' ' && !(button && !on.classList.contains('go'))) {
       e.preventDefault();
       this.next();
@@ -478,6 +481,7 @@ export class Round {
   }
 
   private cancel(): boolean {
+    if (this.notes.close()) return true;
     if (this.crew?.close()) return true;
     if (this.pointing) {
       this.pointing = false;
@@ -592,9 +596,15 @@ export class Round {
 
   // ---------------------------------------------------------------- telling
 
+  /** Their card. The day waits while you look, unless there are others in the room. */
   private meet(k: string): void {
-    const d = COLLEAGUES[k];
-    this.notes.pass(d, this.app.face(k, true), d.counters.filter((c) => this.g.shop.includes(c)).slice(0, 4).map((c) => ({ name: TOWERS[c].name, img: this.app.towerPic(c) ?? '' })).filter((c) => c.img));
+    if (this.g.over) return;
+    this.app.sound.play('paper');
+    const { app } = this;
+    this.notes.meet((close) => meetCard({ face: (x, big) => app.face(x, big), towerPic: (x, m) => app.towerPic(x, m), films: app.films, shop: this.g.shop }, k, () => {
+      app.sound.play('click');
+      close();
+    }), this.driver.crew ? 14 : Infinity);
   }
 
   private nextUp(): void {
@@ -602,7 +612,10 @@ export class Round {
     const groups = g.s.wave < g.waves.total ? g.waves.wave(g.s.wave) : [];
     const n = new Map<string, number>();
     for (const w of groups) n.set(w.who, (n.get(w.who) ?? 0) + w.n);
-    this.hud.setNext([...n].map(([k, c]) => ({ image: this.app.face(k), n: c, name: COLLEAGUES[k].name })));
+    this.hud.setNext([...n].map(([k, c]) => ({ image: this.app.face(k), n: c, name: COLLEAGUES[k].name, habit: COLLEAGUES[k].boss ? 'boss' : habits(COLLEAGUES[k])[0], open: () => this.meet(k) })));
+    this.hud.setMarks(marks(g.shop, [...n.keys()]));
+    // Somebody new in the next wave: time to see what helps, and to build it.
+    for (const k of n.keys()) if (this.app.store.first('met', k)) this.meet(k);
   }
 
   private tell(list: Ev[]): void {
@@ -623,7 +636,6 @@ export class Round {
             app.sound.play('wave');
             this.notes.announce(e.n === e.of ? 'Last wave' : `Wave ${e.n}`, e.early ? `Early start: ${e.early} Coffee extra` : '', { sec: 1.5 });
           }
-          for (const w of g.waves.wave(e.n - 1)) if (app.store.first('met', w.who) && !COLLEAGUES[w.who].boss) this.meet(w.who);
           this.hooks.wave?.(this);
           break;
         }
@@ -763,7 +775,7 @@ export class Round {
     const { stage, pup, fx } = app;
     const { crew } = this.driver;
     const speed = crew ? crew.info.speed : app.store.p.settings.speed;
-    const still = this.paused || (this.covered && !crew);
+    const still = this.paused || ((this.covered || this.notes.busy) && !crew);
     const dt = still ? 0 : real * speed;
     this.time += real;
     const alpha = this.driver.advance(

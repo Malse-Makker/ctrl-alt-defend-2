@@ -24,21 +24,6 @@
 .plate .hp i { position: absolute; inset: 0; background: linear-gradient(#ea5a3f, #c2341d); transform-origin: 0 50%; transition: transform .12s linear; }
 .plate .hp b { position: absolute; top: 0; bottom: 0; width: 2px; left: 66%; background: #2a1c08; } .plate .hp b + b { left: 33%; }
 
-/* staff pass */
-.passes { position: absolute; left: calc(14px + var(--safe-l)); bottom: calc(var(--deck, 104px) + 14px); }
-.pass { position: relative; width: 262px; padding: 30px 15px 13px; background: var(--chalk); border-radius: 11px; box-shadow: 0 12px 34px #0000006b; pointer-events: auto; font-size: 15px; line-height: 1.35; animation: pass .4s cubic-bezier(.2, 1.2, .4, 1); transition: transform .3s, opacity .3s; transform-origin: 50% 0; }
-@keyframes pass { from { transform: translateY(40px) rotate(-5deg); opacity: 0; } }
-.pass.out { transform: translateY(24px) rotate(3deg); opacity: 0; }
-.pass .hole { position: absolute; left: 50%; top: 10px; width: 46px; height: 9px; margin-left: -23px; border-radius: 5px; background: #2b3330; box-shadow: 0 1px 2px #000 inset; }
-.pass .x { position: absolute; right: 5px; top: 4px; width: 32px; height: 32px; padding: 6px; border: 0; background: none; border-radius: 6px; }
-.pass .x:hover { background: #ece4d2; }
-.pass .who { display: grid; grid-template-columns: 82px 1fr; gap: 12px; align-items: center; margin-bottom: 9px; }
-.pass .who > img { width: 82px; height: 92px; object-fit: cover; background: #0f6d71; border-radius: 4px; }
-.pass h3 { font-size: 19px; line-height: 1.1; font-weight: 770; }
-.pass .q { font-size: 14px; line-height: 1.25; color: #5b5440; margin-top: 4px; }
-.pass .help { margin-top: 5px; } .pass .help b { font-weight: 720; }
-.pass .with { display: flex; margin: 5px 0 -5px -5px; } .pass .with img { width: 48px; height: 48px; }
-
 /* the buttons that go with a tower in your hand, on a phone */
 .hand { position: absolute; display: flex; gap: 6px; transform: translate(-50%, 0); pointer-events: auto; z-index: 4; }
 .hand .key > .cap { min-height: 40px; padding: 0 14px; font-size: 16px; }
@@ -50,11 +35,9 @@
 @keyframes point { to { box-shadow: 0 0 0 4px #ffd84f, 0 0 22px 6px #ffd84fb3; } }
 
 @media (max-width: 699px) and (orientation: portrait) {
-  .pass { width: min(330px, calc(100vw - 28px)); }
   .memo b { font-size: 18px; } .memo span { font-size: 14px; } .memo { padding: 7px 14px 8px; } .memo.boss b { font-size: 21px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .pass { width: 236px; padding: 26px 12px 10px; font-size: 14px; } .pass .who { grid-template-columns: 58px 1fr; margin-bottom: 5px; } .pass .who > img { width: 58px; height: 62px; } .pass .with { display: none; }
   .memo { top: calc(var(--gap, 50px) + 6px); padding: 5px 13px 6px; } .memo b { font-size: 17px; } .memo.boss b { font-size: 19px; } .memo img { width: 54px; height: 54px; } .memo span { font-size: 14px; }
   .plate { width: 270px; padding: 4px 10px 7px; } .plate .row { font-size: 15px; } .plate .hp { height: 9px; }
   .coach { font-size: 15px; padding: 7px 12px; }

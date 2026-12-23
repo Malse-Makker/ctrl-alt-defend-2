@@ -54,4 +54,3 @@
 }
 @media (prefers-reduced-motion: reduce) { .chore, .tick { animation: none; } }
 /* the staff pass of somebody new steps aside for the job */
-@media (min-width: 700px) { :has(> .chore) .passes { left: calc(344px + var(--safe-l)); } }

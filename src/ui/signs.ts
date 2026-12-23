@@ -81,6 +81,9 @@ export const TONES: Record<Tone, { plate: string; ink: string }> = {
   plain: { plate: 'transparent', ink: 'currentColor' },
 };
 
+/** A hammer has the colour of the base of every PHYSICAL tower, a plug that of the DIGITAL ones. */
+const plateOf = (name: SignName, tone: Tone): string => (name === 'hammer' && tone === 'power' ? '#c9331d' : TONES[tone].plate);
+
 /** The picture without a plate, in the colour of the text around it. `back` is what lies behind it. */
 export function glyph(name: SignName, ink = 'currentColor', back = 'var(--paper)'): string {
   const g: Glyph = GLYPH[name];
@@ -91,7 +94,8 @@ export function glyph(name: SignName, ink = 'currentColor', back = 'var(--paper)
 
 /** Yellow plates stand on a point, blue ones on a side, answers are round: colour is never the only difference. */
 export function sign(name: SignName, tone: Tone = 'power', size = 24): string {
-  const { plate, ink } = TONES[tone];
+  const { ink } = TONES[tone];
+  const plate = plateOf(name, tone);
   const body = glyph(name, ink, tone === 'plain' ? 'var(--paper)' : plate);
   if (tone === 'plain') return `<svg class="sg" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false">${body}</svg>`;
   const round = tone === 'good' || tone === 'bad';
@@ -100,7 +104,8 @@ export function sign(name: SignName, tone: Tone = 'power', size = 24): string {
 
 /** The same sign on a canvas, 128 pixels around the middle: for the sheet of pictures the floor uses. */
 export function paint(c: CanvasRenderingContext2D, name: SignName, tone: Exclude<Tone, 'plain'>): void {
-  const { plate, ink } = TONES[tone];
+  const { ink } = TONES[tone];
+  const plate = plateOf(name, tone);
   const g: Glyph = GLYPH[name];
   c.save();
   c.fillStyle = '#1d2421';
@@ -140,3 +145,11 @@ export function paint(c: CanvasRenderingContext2D, name: SignName, tone: Exclude
   if (g.line) line(g.line, ink, g.w ?? 2.200);
   c.restore();
 }
+
+/** The same in words, for whoever points at one or has it read out. */
+export const SAY: Record<SignName, string> = {
+  box: 'Carries a box', hidden: 'Hides', helmet: 'PHYSICAL towers hardly hurt', noplug: 'DIGITAL towers hardly hurt', fast: 'Fast', heal: 'Makes others stronger', haste: 'Makes others faster', off: 'Turns DIGITAL towers off', loud: 'Every tower aims here',
+  two: 'Two in one', sleep: 'Wakes up when you hit', many: 'Many people', nocup: 'Stops your Coffee', slide: 'Hides behind a slide', sweep: 'Cleans the floor', slow: 'Slow', cry: 'Makes towers stop', smoke: 'Smoke', swap: 'Swaps towers', shield: 'Protects others',
+  audit: 'Stops your biggest tower', rush: 'Everyone gets faster', boss: 'Boss', plug: 'DIGITAL', hammer: 'PHYSICAL', hit: 'Damage', speed: 'Speed', range: 'Range', hold: 'Makes them stand still', push: 'Pushes them back', crack: 'Boxes do not stop it', eye: 'Finds who is hiding',
+  coffee: 'Makes Coffee', target: 'Who it aims at', everywhere: 'Reaches everywhere', through: 'Goes through people', help: 'Helps the towers next to it', heat: 'Gets hotter', wind: 'Wind', water: 'Water', copy: 'Copies a tower', spark: 'Sparks', yes: 'Works', no: 'Does not work',
+};
