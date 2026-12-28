@@ -67,8 +67,7 @@ export function doorScreen(api: DoorApi): Screen {
 
 export interface LobbyApi {
   invite: string;
-  /** Host only: the highest floor to choose from, and whether Boss Rush and Endless are open. */
-  reach: number;
+  /** Host only: whether Boss Rush and Endless are open. */
   modes: boolean;
   set(s: Partial<TeamSettings>): void;
   go(): void;
@@ -122,6 +121,8 @@ export function lobbyScreen(api: LobbyApi): Lobby {
     show(info, you) {
       const host = you === info.host;
       const { settings: s } = info;
+      // The server agreed with something, so an older complaint is out of date.
+      text(why, '');
       if (shownCode !== info.code) {
         shownCode = info.code;
         caps.setAttribute('aria-label', `Code ${[...info.code].join(' ')}`);
@@ -148,7 +149,7 @@ export function lobbyScreen(api: LobbyApi): Lobby {
       const had = (document.activeElement as HTMLElement | null)?.getAttribute('aria-label');
       fill(
         plan,
-        h('div', { class: 'floorpick' }, host ? arrow('back', 'One floor down', -1, s.level > 1) : null, h('div', {}, h('b', {}, h('span', { class: 'num' }, s.level), l.name), h('p', {}, l.rule)), host ? arrow('next', 'One floor up', 1, s.level < api.reach && !!LEVELS[s.level + 1]) : null),
+        h('div', { class: 'floorpick' }, host ? arrow('back', 'One floor down', -1, s.level > 1) : null, h('div', {}, h('b', {}, h('span', { class: 'num' }, s.level), l.name), h('p', {}, l.rule)), host ? arrow('next', 'One floor up', 1, s.level < info.reach && !!LEVELS[s.level + 1]) : null),
         host ? pace(s.easy, (easy) => { api.click(); api.set({ easy }); }) : h('p', { class: 'paced' }, h('span', { html: ICON[s.easy ? 'person' : 'crowd'], style: 'display:contents' }), s.easy ? 'An easy day' : 'A normal day'),
         (host && api.modes) || s.mode !== 'career' ? h('label', { class: 'opt' }, h('span', {}, 'Kind of day'), mode) : null,
         pick('One wallet for everyone', s.shared ? 'All Coffee goes into the same pot.' : 'Income is split. Everybody spends their own.', s.shared, (v) => api.set({ shared: v })),

@@ -1,7 +1,7 @@
 // A team: a code, up to eight players, and the one game that counts. No sockets in here, so tests can use it.
 import { randomBytes } from 'node:crypto';
 import { apply, type Command } from '../../src/sim/commands';
-import { LEVELS } from '../../src/sim/data/levels';
+import { LEVELS, LEVEL_COUNT } from '../../src/sim/data/levels';
 import { DT } from '../../src/sim/economy';
 import { Game } from '../../src/sim/game';
 import { hashText } from '../../src/sim/math';
@@ -21,6 +21,9 @@ export function cleanName(raw: unknown): string {
   const s = typeof raw === 'string' ? raw.normalize('NFC').replace(/[^\p{L}\p{N} .'_-]/gu, '').replace(/\s+/g, ' ').trim() : '';
   return [...s].slice(0, 16).join('') || 'Colleague';
 }
+
+/** The highest floor somebody says they may go to. Browsers can say anything. */
+const cleanReach = (raw: unknown): number => Math.max(1, Math.min(LEVEL_COUNT, Math.floor(Number(raw)) || 1));
 
 export const fingerprint = (s: State): number => hashText(JSON.stringify(s));
 
@@ -44,12 +47,15 @@ export class Room {
   private acc = 0;
   private log: Op[] = [];
 
+  /** The highest floor this team may go to: as high as anybody in it has been, and one up for every day it wins. */
+  reach: number;
+
   constructor(
     readonly code: string,
-    /** The highest floor the host has been to. */
-    readonly reach = 1,
+    reach: unknown = 1,
   ) {
-    this.settings = { level: Math.min(reach, Math.max(...Object.keys(LEVELS).map(Number))), mode: 'career', shared: false, own: true, easy: false };
+    this.reach = cleanReach(reach);
+    this.settings = { level: this.reach, mode: 'career', shared: false, own: true, easy: false };
   }
 
   get playing(): boolean {
@@ -62,6 +68,7 @@ export class Room {
       host: this.host,
       playing: this.playing,
       settings: this.settings,
+      reach: this.reach,
       players: this.seats.map(({ name, here, gone }) => ({ name, here, gone })),
       speed: this.speed,
       paused: this.paused,
@@ -70,7 +77,7 @@ export class Room {
 
   // ---------------------------------------------------------------- who is here
 
-  join(name: unknown): Seat | string {
+  join(name: unknown, reach: unknown = 1): Seat | string {
     if (this.playing) return 'That team is in the middle of a day. Ask them to come back to the lobby.';
     if (this.seats.length >= MAX_PLAYERS) return 'That team is full.';
     const seat: Seat = { name: cleanName(name), token: randomBytes(18).toString('base64url'), here: true, gone: false, seen: Date.now() };
@@ -78,6 +85,7 @@ export class Room {
     const base = seat.name;
     while (this.seats.some((s) => s.name === seat.name)) seat.name = `${base} ${n++}`;
     this.seats.push(seat);
+    this.reach = Math.max(this.reach, cleanReach(reach));
     this.touched = Date.now();
     return seat;
   }
@@ -148,7 +156,7 @@ export class Room {
     const s = { ...this.settings };
     if (o.level !== undefined) {
       const n = Number(o.level);
-      if (!Number.isInteger(n) || !LEVELS[n] || n > this.reach) return 'The host has not been to that floor yet.';
+      if (!Number.isInteger(n) || !LEVELS[n] || n > this.reach) return 'Nobody in your team has been to that floor yet.';
       s.level = n;
     }
     if (o.mode !== undefined) {
@@ -180,6 +188,13 @@ export class Room {
 
   lobby(i: number): string | null {
     if (i !== this.host && !this.game?.over) return 'The host decides that.';
+    const day = this.game?.s;
+    if (day?.phase === 'won' && day.mode === 'career') {
+      // On to the next floor, all together.
+      const next = Math.min(LEVEL_COUNT, day.level + 1);
+      this.reach = Math.max(this.reach, next);
+      this.settings = { ...this.settings, level: next };
+    }
     this.game = null;
     this.log = [];
     this.seats = this.seats.filter((s) => !s.gone);

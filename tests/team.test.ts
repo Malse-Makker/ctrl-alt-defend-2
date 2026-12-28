@@ -49,6 +49,48 @@ describe('a team', () => {
     expect(r.set(0, { mode: 'nonsense' })).not.toBeNull();
   });
 
+  it('goes on to the next floor after a day you won', () => {
+    const r = team(2, 6);
+    expect(r.start(0, 1)).toBeNull();
+    r.game!.s.phase = 'won';
+    expect(r.lobby(1)).toBeNull();
+    expect(r.info()).toMatchObject({ reach: 7, settings: { level: 7 } });
+    expect(r.set(0, { level: 6 })).toBeNull();
+    expect(r.set(0, { level: 7 })).toBeNull();
+    expect(r.set(0, { level: 8 })).not.toBeNull();
+  });
+
+  it('stays where it was after a day you lost, called off, or played for the record', () => {
+    for (const [phase, mode] of [['lost', 'career'], ['running', 'career'], ['won', 'bossrush']] as const) {
+      const r = team(2, 6);
+      r.set(0, { mode });
+      r.start(0, 1);
+      r.game!.s.phase = phase;
+      expect(r.lobby(0)).toBeNull();
+      expect(r.info()).toMatchObject({ reach: 6, settings: { level: 6 } });
+    }
+  });
+
+  it('has no floor above the last one', () => {
+    const top = Object.keys(LEVELS).length;
+    const r = team(1, 99);
+    r.start(0, 1);
+    r.game!.s.phase = 'won';
+    r.lobby(0);
+    expect(r.info()).toMatchObject({ reach: top, settings: { level: top } });
+  });
+
+  it('goes as high as anybody in it has been, whoever is host', () => {
+    const r = team(1, 2);
+    r.join('Far', 9);
+    expect(r.info()).toMatchObject({ reach: 9, settings: { level: 2 } });
+    expect(r.set(0, { level: 9 })).toBeNull();
+    r.leave(0);
+    expect(r.set(0, { level: 8 })).toBeNull();
+    for (const odd of ['x', -4, NaN, undefined, 1e9]) r.join('Odd', odd);
+    expect(r.reach).toBe(Object.keys(LEVELS).length);
+  });
+
   it('hands the lead to somebody who is there', () => {
     const r = team(3);
     r.lost(0);

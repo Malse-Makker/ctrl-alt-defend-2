@@ -34,6 +34,8 @@ export interface TeamInfo {
   host: number;
   playing: boolean;
   settings: TeamSettings;
+  /** The highest floor the host may pick. */
+  reach: number;
   players: TeamPlayer[];
   speed: number;
   paused: boolean;
@@ -47,7 +49,7 @@ export const CALLS = ['Help over here', 'I am saving up', 'Next wave, go', 'Wait
 
 export type ToServer =
   | { t: 'create'; name: string; v: string; reach: number }
-  | { t: 'join'; code: string; name: string; v: string }
+  | { t: 'join'; code: string; name: string; v: string; reach: number }
   | { t: 'back'; code: string; token: string; v: string }
   | { t: 'set'; s: Partial<TeamSettings> }
   | { t: 'cmd'; c: Command }

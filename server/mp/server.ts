@@ -147,7 +147,7 @@ export function startServer(o: Options): { server: Server; rooms: Map<string, Ro
         if (rooms.size >= maxRooms) return bad('Every meeting room is taken. Try again in a few minutes.');
         let code = randomCode();
         while (rooms.has(code)) code = randomCode();
-        const r = new Room(code, Math.max(1, Math.min(99, Math.floor(Number(m.reach)) || 1)));
+        const r = new Room(code, m.reach);
         const s = r.join(m.name);
         if (typeof s === 'string') return bad(s);
         rooms.set(code, r);
@@ -156,7 +156,7 @@ export function startServer(o: Options): { server: Server; rooms: Map<string, Ro
       const r = rooms.get(cleanCode(String(m.code ?? '')));
       if (!r) return bad(m.t === 'join' ? 'No team with that code. Check it with whoever sent it.' : 'That team has gone home.', true);
       if (m.t === 'join') {
-        const s = r.join(m.name);
+        const s = r.join(m.name, m.reach);
         return typeof s === 'string' ? bad(s) : seat(c, r, s.token);
       }
       const s = r.back(m.token);

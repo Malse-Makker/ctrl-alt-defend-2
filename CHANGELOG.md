@@ -2,6 +2,14 @@
 
 What changed for players, newest first.
 
+## [0.27.1] - 2026-12-28
+
+Fixed:
+
+- A team can go on after a day it won. The next floor is ready in the meeting room. Before, the team server refused every floor above the one you started with.
+- A team may go as high as anybody in it has been, and that stays so when somebody else becomes host.
+- The red line in the meeting room goes away once the plan changes.
+
 ## [0.27.0] - 2026-12-23
 
 Every floor is now a little harder than the one before.

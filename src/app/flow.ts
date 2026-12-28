@@ -397,7 +397,7 @@ export class Flow {
         code,
         why,
         create: (name) => go({ t: 'create', name, reach: store.reach, v: __VERSION__ }, name),
-        join: (c, name) => go({ t: 'join', code: c, name, v: __VERSION__ }, name),
+        join: (c, name) => go({ t: 'join', code: c, name, reach: store.reach, v: __VERSION__ }, name),
         back: () => {
           this.click();
           this.quit();
@@ -447,7 +447,6 @@ export class Flow {
     this.over(null);
     this.meeting = lobbyScreen({
       invite: this.address(team.info.code),
-      reach: app.store.reach,
       modes: app.store.p.promoted >= 15,
       set: (s) => {
         this.click();

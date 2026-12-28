@@ -4,6 +4,7 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
+| 2026-12-28 | Een team mag zo hoog als iemand in het team ooit is geweest. Na een gewonnen dag staat de volgende vloer klaar | De server keek alleen bij het maken van het team naar de host. Na een winst kon je niet verder, en na een wissel van host klopte het ook niet |
 | 2026-12-23 | Versie 2 staat op game.makkers.net en versie 1 is gestopt. Versie 2 nam poort 8090 over, de proxy is niet aangepast | Mick vroeg erom. Zo is terugzetten één commando, en alles van versie 1 blijft staan |
 | 2026-12-23 | De bestelknop op de kaart van een toren blijft altijd in beeld | Op een laptopscherm viel hij half onder de rand. Het wijzende handje tikte dan mis en kwam niet verder |
 | 2026-12-23 | Met een toren in je hand legt een tik hem precies op die tegel, en nog een tik bouwt hem. Een sleep naar een plek waar het niet kan legt hem terug | Eerst kwam hij 46 pixels boven je vinger terecht, en na een mislukte sleep kon je blijven tikken zonder dat er iets gebeurde |
