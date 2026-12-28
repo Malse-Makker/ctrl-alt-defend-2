@@ -2,6 +2,25 @@
 
 What changed for players, newest first.
 
+## [0.28.0] - 2026-12-29
+
+Normal is a lot harder. We looked at 21 rounds of real players, and they won all 21.
+
+- Every floor has new waves and a heavier boss. The floors are now tuned on players who save up for the best models.
+- Everybody buys one thing a day from a Vending Machine, however many machines there are. In one real round sixty of them earned 43,603 Coffee.
+- You can have three Coffee Machines each, and the most expensive ones earn less. Both lines are now equally strong: Espresso makes the most Coffee, Vending makes less and holds people up.
+- The Direct Line of the Telephone puts what is left of a call through to the next person. The Red Phone used to waste most of its 300 damage on people who were nearly gone.
+- A key in the shop turns grey and says "max" when you have as many of that tower as you may have.
+- The pointing hand saves up for better models. On an easy day it still gets you through every floor.
+- Every extra player in a team makes people 35% heavier. It was 10%, and two players had a much easier day than one.
+- An easy day helps more on the higher floors, so it stays as friendly as it was.
+- The Ceiling lights up eight people at once, and the best Copier works at 200%. Together they used to hold the top floor by themselves.
+
+Fixed:
+
+- The Desk Lamp, the Rubber Stamp, the Shredder and the Calendar listen to their target setting. Before, they took whoever came in first, whatever you chose.
+- The Desk Lamp turns to somebody else when they overtake. It takes half of its heat along, and people cool down slowly.
+
 ## [0.27.1] - 2026-12-28
 
 Fixed:

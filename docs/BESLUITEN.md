@@ -4,6 +4,20 @@ Nieuwste bovenaan. Per besluit: datum, wat, waarom.
 
 | Datum | Wat | Waarom |
 |---|---|---|
+| 2026-12-28 | Normal is flink zwaarder. Een goede speler heeft op vloer 1 nog 1,5 keer ruimte en op vloer 15 maar 1,05 | Mick vroeg erom, en de cijfers geven hem gelijk: 21 echte rondes, 21 keer gewonnen, alle vloeren in één avond uit |
+| 2026-12-28 | De vloeren zijn afgesteld op spelers die sparen voor de beste modellen, en op een speler die eerst in koffie investeert | Eerst mikte ik op iemand die meteen alles uitgeeft. Wie spaarde had op vloer 15 tweeënhalf keer zoveel ruimte, en zo spelen echte mensen |
+| 2026-12-29 | Elke extra speler in een team maakt collega's 35% zwaarder. Dat was 10% | Met twee spelers was een dag een kwart makkelijker dan alleen, met vier spelers twee keer zo makkelijk |
+| 2026-12-29 | Easy helpt per vloer meer: collega's hebben daar 50% van hun kracht op vloer 1 en 26% op vloer 15 | Normal werd bovenin 2 tot 4 keer zo zwaar. Easy moet even vriendelijk blijven, ook voor een kind |
+| 2026-12-29 | The Ceiling verlicht acht mensen in plaats van tien, en de beste Copier werkt op 200% in plaats van 270% | Samen hielden die twee de hele bovenste vloer tegen, met verder bijna niets erbij |
+| 2026-12-29 | Op Normal belooft het handje alleen op vloer 1 tot en met 6 dat je wint. Op Easy op elke vloer | Daar komt het vanzelf tevoorschijn. Hoger moet je op Normal zelf meedenken |
+| 2026-12-28 | De Direct Line van de telefoon verbindt door: wat er van een telefoontje over is, gaat naar de volgende | Mick zag het goed: van de 300 schade van de Red Phone landde op een drukke vloer maar 38. Hij belde steeds iemand die al bijna weg was |
+| 2026-12-28 | De twee koffielijnen zijn even sterk. Espresso geeft het meeste geld, automaten geven minder maar houden mensen tegen | Automaten waren op elke drukke vloer beter. Gemeten met dezelfde speler op vijf vloeren: nu 1,33 tegen 1,31 keer ruimte |
+| 2026-12-28 | Iedereen koopt één ding per dag uit een automaat, hoeveel er ook staan. Drie koffiemachines per speler. De dure modellen leveren minder op | In een echte ronde stonden er 60 koffiemachines. Die brachten 43.603 Coffee op, tegen 493 uit verslagen collega's |
+| 2026-12-28 | Het wijzende handje spaart voor betere modellen | Op de hoge vloeren was zijn oude raad te zwak: alles meteen uitgeven |
+| 2026-12-28 | Een toets in de winkel wordt grijs en zegt "max" als je er genoeg hebt | Anders sleep je iets dat nergens mag staan |
+| 2026-12-28 | `tools/rounds.sh` toont echte rondes, één regel per ronde, zonder namen | Zo stel ik voortaan af op echte mensen |
+| 2026-12-28 | De lamp volgt altijd zijn doelkeuze en neemt de helft van zijn hitte mee als hij draait | Hij bleef op één persoon hangen, ook als er iemand voorbij liep. Zonder die halve hitte verloor het pad Third degree bijna de helft van zijn kracht |
+| 2026-12-28 | Een rondeverslag zegt ook hoeveel spelers er waren en of het Easy was | Nodig om op echte rondes te kunnen balanceren |
 | 2026-12-28 | Een team mag zo hoog als iemand in het team ooit is geweest. Na een gewonnen dag staat de volgende vloer klaar | De server keek alleen bij het maken van het team naar de host. Na een winst kon je niet verder, en na een wissel van host klopte het ook niet |
 | 2026-12-23 | Versie 2 staat op game.makkers.net en versie 1 is gestopt. Versie 2 nam poort 8090 over, de proxy is niet aangepast | Mick vroeg erom. Zo is terugzetten één commando, en alles van versie 1 blijft staan |
 | 2026-12-23 | De bestelknop op de kaart van een toren blijft altijd in beeld | Op een laptopscherm viel hij half onder de rand. Het wijzende handje tikte dan mis en kwam niet verder |

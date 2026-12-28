@@ -457,7 +457,7 @@ export class Game {
   /** On an easy day everybody who walks in has less to say. Some days, and in a team, they have more. */
   get light(): number {
     const team = 1 + E.TEAM_HP * (this.s.players - this.s.gone.length - 1);
-    return (this.s.easy ? E.EASY_HP : 1) * (this.twist?.hp ?? 1) * team;
+    return (this.s.easy ? E.easyHp(this.level.id) : 1) * (this.twist?.hp ?? 1) * team;
   }
 
   canSee(t: Tower, f: Foe): boolean {
@@ -477,6 +477,15 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- building
+
+  /** How many of these one player may have. */
+  most(k: string): number {
+    return TOWERS[k].special ? this.s.rules.specials : (TOWERS[k].limit ?? Infinity);
+  }
+
+  full(k: string, player: number): boolean {
+    return this.copies(k, player) >= this.most(k);
+  }
 
   copies(k: string, player: number): number {
     return this.s.towers.filter((t) => t.k === k && t.owner === player).length;
@@ -539,7 +548,7 @@ export class Game {
     if (why) return no(why, cost);
     if (this.towerAt(tx, ty)) return no('You already put something there.', cost);
     if (this.s.stuck && this.s.stuck.tx === tx && this.s.stuck.ty === ty) return no('Someone is on the phone at that desk.', cost);
-    if (TOWERS[k].special && this.copies(k, player) >= this.s.rules.specials) return no(this.s.rules.specials > 1 ? `You only get ${this.s.rules.specials} of these.` : 'You only get one of these.', cost);
+    if (this.full(k, player)) return no(this.most(k) > 1 ? `You only get ${this.most(k)} of these.` : 'You only get one of these.', cost);
     if (TOWERS[k].role === 'copy' && this.neighbour(tx, ty) < 0) return no('Put it right next to a tower it can copy.', cost);
     if (this.hazardOf('projector') && !this.s.hazard.solved.includes(player)) return no('The projector first. Nobody can concentrate.', cost);
     if (!this.mayBuildAt(player, tx, ty)) return no('That part of the office belongs to someone else.', cost);
@@ -584,6 +593,7 @@ export class Game {
       knocked: [],
       who: [],
       when: [],
+      warm: [],
       aimed: false,
       ax: tx + 0.5,
       ay: ty + 0.5,

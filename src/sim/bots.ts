@@ -4,7 +4,7 @@ import { DIRS, T, inLane } from './board';
 import { COLLEAGUES, weight } from './data/colleagues';
 import type { LevelDef } from './data/level-types';
 import { FORK, TOP, TOWERS, modelKey, nextModel, type Line, type TowerDef } from './data/towers';
-import { DT, TICK_RATE } from './economy';
+import { DT, TICK_RATE, WAVE_GAP } from './economy';
 import { Game, type Options } from './game';
 import type { State, Tower } from './state';
 import { CHAIR_R, canCopy, computeStats, needsSight, type Stats } from './stats';
@@ -162,7 +162,7 @@ const WATCH = new Set(['pulse', 'slam', 'trap', 'shred', 'beam']);
 /** `blind`: nothing nearby shows the hidden ones yet, so a tower that does is worth a lot more here. */
 function worth(def: TowerDef, s: Stats, cover: number, need: Need, blind = false): number {
   const { crowd, team } = need;
-  const fits = (d: number): number => d * (0.35 + 0.65 * Math.min(1, need.hp / Math.max(0.5, d)));
+  const fits = (d: number): number => (s.through ? Math.min(d, need.hp * crowd * 3) : d * (0.35 + 0.65 * Math.min(1, need.hp / Math.max(0.5, d))));
   const dmg = fits(s.damage) * (1 + (s.boss - 1) * need.boss);
   // Everybody within reach, and how many of them get something every second.
   const here = Math.max(1, crowd * s.range * 0.45);
@@ -264,12 +264,60 @@ export function spend(g: Game, b: Buy, me = 0): boolean {
   return (b.do === 'place' ? g.place(b.k, b.tx, b.ty, me) : g.upgrade(b.id, b.line, me)).ok;
 }
 
+/** Coffee a machine should bring back for every Coffee it costs, before somebody with patience buys it. */
+const PAYS = 1.35;
+
+/**
+ * Coffee that makes Coffee: the next step towards the machine that pays best over the rest of the day.
+ * Null when nothing is worth it any more.
+ */
+function invest(g: Game, me: number, most: number): Buy | null {
+  const def = TOWERS.coffee;
+  if (!g.shop.includes('coffee') || g.noCoffee) return null;
+  const waves = g.waves.total - g.s.wave;
+  const time = waves * (WAVE_GAP - 1);
+  let people = 0;
+  for (let i = g.s.wave; i < g.waves.total; i++) for (const w of g.waves.wave(i)) people += w.n;
+  const mine = g.s.towers.filter((t) => t.k === 'coffee' && t.owner === me);
+  const brings = (s: Stats, sold: number): number => (s.coffee * time) / s.brew + s.perWave * waves + Math.max(0, (s.sells?.pay ?? 0) - sold) * people * 0.85;
+  let best: { ratio: number; buy: Buy } | null = null;
+  const look = (t: Tower | null): void => {
+    // Everybody buys one thing: a second counter only sells what it charges more.
+    const sold = Math.max(0, ...g.s.towers.filter((o) => o !== t && o.k === 'coffee').map((o) => computeStats(def, o.lv, o.line).sells?.pay ?? 0));
+    const first = t ? 0 : g.price('coffee', me);
+    const now = t ? brings(computeStats(def, t.lv, t.line), sold) : 0;
+    for (const line of t?.line ? [t.line] : ([1, 2] as Line[])) {
+      let cost = first;
+      for (let lv = t?.lv ?? 1; lv <= TOP; lv++) {
+        if (lv > (t?.lv ?? 1)) cost += Math.round(nextModel(def, lv - 1, lv < FORK ? 0 : line)!.cost * g.s.costMult);
+        else if (t) continue;
+        if (lv === TOP && g.s.towers.some((o) => o !== t && o.k === 'coffee' && o.owner === me && o.lv === TOP && o.line === line)) break;
+        const ratio = (brings(computeStats(def, lv, lv < FORK ? 0 : line), sold) - now) / cost;
+        if (ratio < PAYS || (best && ratio <= best.ratio)) continue;
+        best = { ratio, buy: t ? { do: 'upgrade', id: t.id, line, cost: g.upgradePrice(t, line)! } : { do: 'place', k: 'coffee', tx: -1, ty: -1, cost: first } };
+      }
+    }
+  };
+  for (const t of mine) if (t.lv < TOP) look(t);
+  if (mine.length < most && !g.full('coffee', me)) look(null);
+  const buy = (best as { buy: Buy } | null)?.buy ?? null;
+  if (buy?.do === 'place') {
+    // Where everybody comes past, but not on the best places for something that fights.
+    const all = spotsFor(g, 'coffee', 2.2).filter((c) => ['Not enough Coffee.', undefined].includes(g.canPlace('coffee', c.tx, c.ty, me).why));
+    const seen = all.filter((c) => (c.per ?? [c.cover]).every((n) => n >= 1));
+    const spot = seen.at(-1) ?? all[0];
+    return spot ? { ...buy, tx: spot.tx, ty: spot.ty } : null;
+  }
+  return buy;
+}
+
 /**
  * Somebody who thinks before buying: looks at the next four waves, compares every tower and every
  * upgrade on what it adds per Coffee, and waits for the best one if it is worth it.
+ * `bank`: puts Coffee into machines first, for as long as nobody comes near the desk.
  * `sloppy`: how far off the guesses are, and how far from the best spot a tower ends up (0 to 1).
  */
-export function thinker(o: { name: string; machines: number; saves: boolean; sloppy?: number; me?: number }): Bot & { think(g: Game): Buy | null } {
+export function thinker(o: { name: string; machines: number; saves: boolean; bank?: boolean; sloppy?: number; me?: number }): Bot & { think(g: Game): Buy | null } {
   const me = o.me ?? 0;
   const sloppy = o.sloppy ?? 0;
   /** A guess that stays the same all day, between 0 and 1. */
@@ -281,8 +329,11 @@ export function thinker(o: { name: string; machines: number; saves: boolean; slo
   // Saving up is for quiet times: after somebody got through, anything that helps now is better.
   let focus = 0;
   let calm = 0;
+  /** Waiting for this much Coffee: until then, or until something changes, there is nothing to think about. */
+  let hold: { key: string; until: number } | null = null;
   const fresh = (g: Game): void => {
     coverOf.clear();
+    hold = null;
     seen = '';
     focus = g.s.focus;
     calm = 0;
@@ -292,6 +343,15 @@ export function thinker(o: { name: string; machines: number; saves: boolean; slo
     if (g.s.focus < focus) calm = g.time + 20;
     focus = g.s.focus;
     const saves = o.saves && g.time > calm && g.s.towers.length > 1;
+    const near = !!o.bank && g.s.foes.some((f) => !f.gone && f.d > g.board.tracks[f.track].len * 0.7);
+    const { sold, upgrades } = g.s.totals;
+    const key = [g.s.towers.length, sold, upgrades, g.s.cleared.length, g.s.wave, g.s.costMult, saves, near, g.time >= calm].join();
+    if (hold?.key === key && g.coffee(me) < hold.until) return null;
+    hold = null;
+    const wait = (until: number): null => {
+      hold = { key, until };
+      return null;
+    };
     const layout = `${g.s.towers.length},${g.s.cleared.length},${g.route(Math.max(1, g.s.wave))}`;
     if (layout !== seen) {
       spots = new Map();
@@ -309,7 +369,12 @@ export function thinker(o: { name: string; machines: number; saves: boolean; slo
     const pull = held.map((n) => Math.min(3, most / n));
     const useful = (c: Spot): number => (g.level.allDoors && c.per ? c.per.reduce((sum, n, i) => sum + n * pull[i], 0) : c.cover);
     const wavesLeft = Math.min(30, g.waves.total - g.s.wave);
-    if (machines < o.machines && fighting >= 2 + machines * 2 && wavesLeft > 9 && g.shop.includes('coffee')) {
+    if (o.bank) {
+      if (g.time >= calm && !near && fighting >= Math.min(3, 1 + Math.floor(g.s.wave / 5))) {
+        const b = invest(g, me, o.machines);
+        if (b) return b.cost <= g.coffee(me) ? b : wait(b.cost);
+      }
+    } else if (machines < o.machines && fighting >= 2 + machines * 2 && wavesLeft > 9 && g.shop.includes('coffee')) {
       const s = farSpot(g, 'coffee', me);
       if (s) return { do: 'place', k: 'coffee', tx: s.tx, ty: s.ty, cost: g.price('coffee', me) };
       if (g.coffee(me) < g.price('coffee', me)) return null;
@@ -318,7 +383,7 @@ export function thinker(o: { name: string; machines: number; saves: boolean; slo
       const def = TOWERS[k];
       if (def.role === 'economy') continue;
       if (def.role === 'copy' && !mine.some((t) => canCopy(TOWERS[t.k]) && t.spent > 90)) continue;
-      if (def.special && g.copies(k, me) > 0) continue;
+      if (g.full(k, me)) continue;
       if (g.copies(k, me) >= 4) continue;
       let list = spots.get(k);
       if (!list) spots.set(k, (list = spotsFor(g, k)));
@@ -350,7 +415,7 @@ export function thinker(o: { name: string; machines: number; saves: boolean; slo
     for (const t of mine) {
       const def = TOWERS[t.k];
       if (def.role === 'economy') {
-        if (t.lv >= 3 || wavesLeft < 10 || fighting < 4 || !g.canUpgrade(t, 1, me).cost) continue;
+        if (o.bank || t.lv >= 3 || wavesLeft < 10 || fighting < 4 || !g.canUpgrade(t, 1, me).cost) continue;
         plans.push({ cost: g.upgradePrice(t, 1)!, gain: 4 * wavesLeft * 0.1, buy: { do: 'upgrade', id: t.id, line: 1, cost: g.upgradePrice(t, 1)! } });
         continue;
       }
@@ -379,7 +444,7 @@ export function thinker(o: { name: string; machines: number; saves: boolean; slo
     const best = plans[0];
     if (!best) return null;
     const pick = best.cost <= g.coffee(me) || saves ? best : plans.find((p) => p.cost <= g.coffee(me));
-    return pick && pick.cost <= g.coffee(me) ? pick.buy : null;
+    return pick && pick.cost <= g.coffee(me) ? pick.buy : wait(saves ? best.cost : Math.min(...plans.map((p) => p.cost)));
   };
   return {
     name: o.name,
@@ -459,6 +524,8 @@ export const beginner: Bot = {
 };
 
 export const solid = (): Bot => thinker({ name: 'solid', machines: 1, saves: true });
+/** Plays like the people who sent in their rounds: machines first, then a few very good towers. */
+export const banker = (): Bot => thinker({ name: 'banker', machines: 3, saves: true, bank: true, sloppy: 0.2 });
 export const greedy = (): Bot => thinker({ name: 'greedy', machines: 0, saves: false });
 
 /** Somebody who has played a few evenings: knows what the towers do, guesses what is best, and is busy looking. */
@@ -475,7 +542,7 @@ export const casual = (): Bot => {
   };
 };
 
-export const BOTS: Record<string, () => Bot> = { idle: () => idle, spam: () => spam, beginner: () => beginner, casual, greedy, solid };
+export const BOTS: Record<string, () => Bot> = { idle: () => idle, spam: () => spam, beginner: () => beginner, casual, greedy, solid, banker };
 
 /** What any player does with a phone, a pizza or a crooked projector, a few seconds late. */
 function chores(g: Game, late: number): void {

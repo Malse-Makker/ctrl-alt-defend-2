@@ -111,6 +111,8 @@ export interface Stats {
   /** People it is passed on to, how far that jumps, and people right behind who get it too. */
   hops: number;
   hopRange: number;
+  /** What is left of a hit when somebody is sent away goes on to whoever is next, until it is used up. */
+  through: boolean;
   pierce: number;
   /** Seconds they stand still, and the damage they take from everything while they do. */
   hold: number;
@@ -202,6 +204,8 @@ export interface TowerDef {
   lines: readonly [LineDef, LineDef];
   /** A special: everyone gets one of these at most. */
   special?: boolean;
+  /** Not a special, but this many each is enough. */
+  limit?: number;
 }
 
 export const TOWERS: Record<string, TowerDef> = {
@@ -209,11 +213,12 @@ export const TOWERS: Record<string, TowerDef> = {
     id: 'coffee',
     name: 'Coffee Machine',
     flavour: "It's something.",
-    verb: 'Makes Coffee every 5 seconds once the day has started. It stops nobody, but everything next to it works a tenth faster.',
+    verb: 'Makes Coffee every 5 seconds once the day has started. It stops nobody, but everything next to it works a tenth faster. Three each.',
     short: 'Makes Coffee. Coffee buys towers.',
     neighbour: 'Towers next to it work faster.',
     role: 'economy',
     unlockLevel: 1,
+    limit: 3,
     cost: 20,
     base: { range: 1.5, coffee: 1, brew: 5, near: { speed: 0.9 } },
     better: { name: 'Bigger Pot', desc: '2 Coffee per brew.', cost: 18, set: { coffee: 2 } },
@@ -223,17 +228,17 @@ export const TOWERS: Record<string, TowerDef> = {
         quote: "Aaah, that's better.",
         models: [
           { name: 'Espresso Machine', desc: '4 Coffee per brew, and 4 at the start of every wave.', cost: 50, set: { coffee: 4, perWave: 4 } },
-          { name: 'Barista Bar', desc: '8 per brew and 8 every wave. Towers next to it work 15% faster.', cost: 100, set: { coffee: 8, perWave: 8, near: { speed: 0.85 } } },
-          { name: 'The Roastery', desc: '18 per brew and 18 every wave. Towers next to it work a quarter faster.', cost: 205, set: { coffee: 18, perWave: 18, near: { speed: 0.75 } } },
+          { name: 'Barista Bar', desc: '7 per brew and 7 every wave. Towers next to it work 15% faster.', cost: 100, set: { coffee: 7, perWave: 7, near: { speed: 0.85 } } },
+          { name: 'The Roastery', desc: '14 per brew and 14 every wave. Towers next to it work a quarter faster.', cost: 205, set: { coffee: 14, perWave: 14, near: { speed: 0.75 } } },
         ],
       },
       {
         name: 'Vending',
         quote: 'Exact change only.',
         models: [
-          { name: 'Vending Machine', desc: 'Whoever walks past buys something, once. That pays 0.6 Coffee, and they stand still for half a second.', cost: 40, set: { range: 2.2, sells: { pay: 0.6, stop: 0.5 } } },
-          { name: 'Snack Machine', desc: 'Every customer pays 1.2 and needs a whole second to choose.', cost: 80, set: { range: 2.4, sells: { pay: 1.2, stop: 1 } } },
-          { name: 'The Canteen Wall', desc: 'Every customer pays 2.5, and has to walk past everything first: 2 seconds.', cost: 180, set: { range: 2.8, sells: { pay: 2.5, stop: 2 } } },
+          { name: 'Vending Machine', desc: 'Everybody buys one thing a day. That pays a quarter Coffee, and they stop for half a second.', cost: 45, set: { range: 2.2, sells: { pay: 0.25, stop: 0.5 } } },
+          { name: 'Snack Machine', desc: 'Every customer pays 0.45 and needs a whole second to choose.', cost: 90, set: { range: 2.4, sells: { pay: 0.45, stop: 1 } } },
+          { name: 'The Canteen Wall', desc: 'Every customer pays 0.7, and has to walk past everything first: 2 seconds.', cost: 190, set: { range: 2.8, sells: { pay: 0.7, stop: 2 } } },
         ],
       },
     ],
@@ -563,9 +568,9 @@ export const TOWERS: Record<string, TowerDef> = {
         name: 'Direct line',
         quote: 'He is in a meeting. Shall I put you through?',
         models: [
-          { name: 'Direct Line', desc: '34 damage, double against bosses.', cost: 60, set: { damage: 34, boss: 2 } },
-          { name: 'Long Distance', desc: '85 damage, double against bosses.', cost: 105, set: { damage: 85 } },
-          { name: 'The Red Phone', desc: '300 damage, and two and a half times that against bosses. Nobody ever calls back.', cost: 235, set: { damage: 300, boss: 2.5, interval: 2.4 } },
+          { name: 'Direct Line', desc: '34 damage, double against bosses. What is left over goes to the next person.', cost: 60, set: { damage: 34, boss: 2, through: true } },
+          { name: 'Long Distance', desc: '85 damage, double against bosses. What is left over goes to the next person.', cost: 105, set: { damage: 85 } },
+          { name: 'The Red Phone', desc: '300 damage, and two and a half times that against bosses. One call can clear a whole corridor.', cost: 235, set: { damage: 300, boss: 2.5, interval: 2.4 } },
         ],
       },
     ],
@@ -632,7 +637,7 @@ export const TOWERS: Record<string, TowerDef> = {
         models: [
           { name: 'Twin Lamp', desc: 'Shines on two people at once, 7 a second each.', cost: 55, set: { targets: 2, dot: 7 } },
           { name: 'Four Arms', desc: 'Four people at once, 9 a second each.', cost: 100, set: { targets: 4, dot: 9 } },
-          { name: 'The Ceiling', desc: 'A whole office ceiling of lights: ten people at once, 15 a second each. Towers next to it reach a fifth further.', cost: 230, set: { targets: 10, dot: 15, range: 4.6, near: { sees: true, range: 1.2 } } },
+          { name: 'The Ceiling', desc: 'A whole office ceiling of lights: eight people at once, 13 a second each. Towers next to it reach a fifth further.', cost: 230, set: { targets: 8, dot: 13, range: 4.6, near: { sees: true, range: 1.2 } } },
         ],
       },
     ],
@@ -719,8 +724,8 @@ export const TOWERS: Record<string, TowerDef> = {
         quote: 'It says cyan. It is black and white.',
         models: [
           { name: 'Colour Copies', desc: 'As good as the original.', cost: 70, set: { share: 1 } },
-          { name: 'Enlarger', desc: 'Copies at 150% strength.', cost: 115, set: { share: 1.5 } },
-          { name: 'Better Than the Original', desc: 'Copies at 270% strength.', cost: 235, set: { share: 2.7 } },
+          { name: 'Enlarger', desc: 'Copies at 140% strength.', cost: 115, set: { share: 1.4 } },
+          { name: 'Better Than the Original', desc: 'Copies at twice the strength.', cost: 235, set: { share: 2 } },
         ],
       },
       {

@@ -53,6 +53,7 @@ export function spawnFoe(g: Game, k: string, track: number, d: number, extra: bo
     back: -1,
     sent: 0,
     wind: 1,
+    fed: false,
     exposed: false,
     shownUntil: 0,
     shown: false,

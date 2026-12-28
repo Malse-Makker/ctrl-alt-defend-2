@@ -16,13 +16,13 @@ function crowd(def: TowerDef, s: Stats): number {
   if (def.role === 'chair') return Math.min(12, s.bumps);
   if (def.role === 'trap') return s.puddles * (s.aoe ? 3 : 1.5) + s.steps / 8;
   if (def.role === 'mortar' || def.role === 'slam') return s.spots * (def.role === 'slam' ? 1.5 : 2.5) + s.aoe;
-  return s.targets * (1 + s.hops * 0.8 + s.pierce * 0.8) + (s.burst ? 2 : 0);
+  return s.targets * (1 + s.hops * 0.8 + s.pierce * 0.8) + (s.burst ? 2 : 0) + (s.through ? Math.min(6, s.damage / 45) : 0);
 }
 
 export function gauges(own: TowerDef, s: Stats, from?: TowerDef): Gauges {
   const def = from ?? own;
   const m: Gauges = new Map();
-  if (own.role === 'copy') m.set('copy', clamp(s.share / 2.7));
+  if (own.role === 'copy') m.set('copy', clamp(s.share / 2));
   if (def.role === 'economy') {
     m.set('coffee', log(s.coffee / s.brew + s.perWave / 20 + (s.sells ? s.sells.pay * 0.8 : 0), 0.1, 4.5));
     if (s.sells) m.set('hold', clamp(s.sells.stop / 2.2));

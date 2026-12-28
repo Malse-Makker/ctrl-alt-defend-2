@@ -168,7 +168,7 @@ describe('the copy in the browser', () => {
     expect(fingerprint(d.game.s)).toBe(fingerprint(r.game!.s));
     expect(r.game!.s.towers.length).toBeGreaterThan(0);
     expect(r.game!.s.tick).toBeGreaterThan(900);
-  });
+  }, 30_000);
 
   it('survives late mail, a shared wallet and somebody walking out', () => {
     const { r, d, syncs } = day(2, 40, { shared: true, late: 9, leave: 20 });

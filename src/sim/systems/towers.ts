@@ -35,9 +35,16 @@ interface Hit {
   box?: 'past' | 'breaks';
 }
 
+interface Dealt {
+  dealt: number;
+  blocked: boolean;
+  /** The share of it nobody needed any more. */
+  left: number;
+}
+
 /** The one place where anybody loses HP, so no shield or cover can be skipped by accident. */
-export function damage(g: Game, f: Foe, amount: number, o: Hit): { dealt: number; blocked: boolean } {
-  if (f.gone) return { dealt: 0, blocked: false };
+export function damage(g: Game, f: Foe, amount: number, o: Hit): Dealt {
+  if (f.gone) return { dealt: 0, blocked: false, left: 0 };
   const def = COLLEAGUES[f.k];
   if (g.cover && !def.boss) amount *= g.cover.taken;
   if (f.vulT > 0) amount *= 1 + f.vul;
@@ -47,9 +54,10 @@ export function damage(g: Game, f: Foe, amount: number, o: Hit): { dealt: number
     const cooler = g.tower(f.wait);
     if (cooler) amount *= g.stats(cooler).held;
   }
+  const all = amount;
   let dealt = 0;
   if (f.shield > 0 && !(def.box && o.box === 'past')) {
-    if (def.box && !o.box) return { dealt: 0, blocked: true };
+    if (def.box && !o.box) return { dealt: 0, blocked: true, left: 0 };
     dealt = Math.min(f.shield, amount);
     f.shield -= dealt;
     amount -= dealt;
@@ -69,7 +77,7 @@ export function damage(g: Game, f: Foe, amount: number, o: Hit): { dealt: number
     f.gone = true;
     if (def.boss?.cover) collapse(g, f);
   }
-  return { dealt, blocked: false };
+  return { dealt, blocked: false, left: all > 0 ? (all - dealt) / all : 0 };
 }
 
 /** Somebody has been dealt with: Coffee, and whoever comes out of them. */
@@ -109,14 +117,14 @@ function stick(g: Game, s: Stats, f: Foe): void {
 type How = Extract<Ev, { t: 'shot' }>['how'];
 
 /** One hit from a tower on one colleague. */
-function strike(g: Game, t: Tower, s: Stats, f: Foe, amount: number, from: { x: number; y: number }, fly: number, how: How): boolean {
+function strike(g: Game, t: Tower, s: Stats, f: Foe, amount: number, from: { x: number; y: number }, fly: number, how: How): Dealt {
   const { x, y } = f;
   const r = damage(g, f, amount * (COLLEAGUES[f.k].boss ? s.boss : 1), { by: t, box: boxed(s) });
   if (s.exposes && !f.gone) f.exposed = true;
   if (!f.gone && !r.blocked) stick(g, s, f);
   g.emit({ t: 'shot', by: t.id, foe: f.id, fx: from.x, fy: from.y, x, y, fly, dmg: r.dealt, blocked: r.blocked, dead: f.gone, how });
   if (f.gone) killed(g, f, fly, t);
-  return r.blocked;
+  return r;
 }
 
 // ------------------------------------------------------------------ aiming
@@ -142,8 +150,13 @@ function wish(g: Game, mode: TargetMode, f: Foe, d: number): number {
   }
 }
 
-/** Who this tower would hit now, best first. */
-export function targets(g: Game, t: Tower, s: Stats, n: number): Foe[] {
+/** How much better somebody has to be before a light turns away from whoever is in it: tiles, or a share of their HP. */
+const LEAD = 0.4;
+const LEAD_HP = 0.2;
+const lead = (mode: TargetMode, f: Foe): number => (mode === 'strongest' || mode === 'weakest' ? (f.hp + f.shield) * LEAD_HP : LEAD);
+
+/** Who this tower would hit now, best first. Whoever is in `held` keeps their place until somebody is clearly better. */
+export function targets(g: Game, t: Tower, s: Stats, n: number, held?: readonly number[]): Foe[] {
   const out: { f: Foe; w: number }[] = [];
   for (const f of g.s.foes) {
     if (f.gone || !visible(g, f, s.sees)) continue;
@@ -152,6 +165,7 @@ export function targets(g: Game, t: Tower, s: Stats, n: number): Foe[] {
     if (!s.calls && !g.canSee(t, f)) continue;
     const def = COLLEAGUES[f.k];
     let w = wish(g, t.mode, f, d);
+    if (held?.includes(f.id)) w += lead(t.mode, f);
     // All the attention goes to whoever asks for it; a box that will not break comes last, and so does
     // somebody who already has a note.
     if (def.taunt && d <= def.taunt && g.noticed(f, t)) w += 1e6;
@@ -159,7 +173,8 @@ export function targets(g: Game, t: Tower, s: Stats, n: number): Foe[] {
     if (s.mark && f.vulT > 0.4 && f.vul >= s.mark.more) w -= 1e4;
     out.push({ f, w });
   }
-  if (n >= out.length && n > 4) return out.map((o) => o.f);
+  // Everyone means everyone: then the order does not matter.
+  if (n === Infinity) return out.map((o) => o.f);
   out.sort((a, b) => b.w - a.w || a.f.id - b.f.id);
   return out.slice(0, n).map((o) => o.f);
 }
@@ -236,7 +251,7 @@ export function stepTowers(g: Game): void {
     if (role === 'economy') brew(g, t, s);
     else if (t.quiet) {
       busy(t);
-      t.who.length = t.when.length = 0;
+      t.who.length = t.when.length = t.warm.length = 0;
     } else WORK[role]?.(g, t, s);
   }
 }
@@ -252,12 +267,11 @@ function brew(g: Game, t: Tower, s: Stats): void {
   g.emit({ t: 'coffee', by: t.id, n: s.coffee });
 }
 
-/** Everyone who comes past buys something, once. */
+/** Everyone buys one thing a day, wherever they see it first. */
 function sell(g: Game, t: Tower, s: Stats, deal: NonNullable<Stats['sells']>): void {
-  if (g.s.tick % 30 === t.id % 30) t.knocked = t.knocked.filter((id) => g.foe(id));
   for (const f of around(g, t, s.range)) {
-    if (t.knocked.includes(f.id) || handsFull(f) || f.back >= 0) continue;
-    t.knocked.push(f.id);
+    if (f.fed || handsFull(f) || f.back >= 0) continue;
+    f.fed = true;
     stun(f, deal.stop);
     g.s.totals.fromMachines += g.earnFor(t.owner, deal.pay);
     t.brewed += deal.pay;
@@ -269,7 +283,7 @@ function sell(g: Game, t: Tower, s: Stats, deal: NonNullable<Stats['sells']>): v
 function shoot(g: Game, t: Tower, s: Stats): void {
   t.cd -= DT;
   if (t.cd > 0) return;
-  const list = targets(g, t, s, s.everyone ? 999 : s.targets);
+  const list = targets(g, t, s, s.everyone ? Infinity : s.targets);
   if (!list.length) {
     t.cd = 0;
     return noteIdle(g, t, s);
@@ -285,7 +299,7 @@ function send(g: Game, t: Tower, s: Stats, f: Foe): void {
   const fly = hyp(f.x - t.x, f.y - t.y) / (s.global ? FLY * 2.5 : FLY);
   const hit = new Set<number>([f.id]);
   const spot = { x: f.x, y: f.y };
-  const blocked = strike(g, t, s, f, s.damage, t, fly, 'shot');
+  const { blocked, left } = strike(g, t, s, f, s.damage, t, fly, 'shot');
   const others = (r: number): { o: Foe; d: number }[] =>
     g.s.foes
       .filter((o) => !o.gone && !hit.has(o.id) && visible(g, o, s.sees))
@@ -299,6 +313,17 @@ function send(g: Game, t: Tower, s: Stats, f: Foe): void {
     }
   }
   let after = fly;
+  if (s.through) {
+    let [amount, last] = [s.damage * left, f];
+    while (last.gone && amount >= 1) {
+      const next = targets(g, t, s, 1)[0];
+      if (!next) break;
+      after += 0.06;
+      const to = { x: next.x, y: next.y };
+      amount *= strike(g, t, s, next, amount, spot, after, 'hop').left;
+      [spot.x, spot.y, last] = [to.x, to.y, next];
+    }
+  }
   for (let i = 0; i < s.hops; i++) {
     const next = others(s.hopRange)[0];
     if (!next) break;
@@ -490,30 +515,31 @@ function fan(g: Game, t: Tower, s: Stats): void {
 // ------------------------------------------------------------------ the lamp
 
 /** `who` is in the light, `when` how hot it is on them. */
+/** What a light keeps of its heat when it turns from one person to another, and how fast people cool down again. */
+const HEAT_KEPT = 0.5;
+const COOLING = 0.5;
+
+/** A light goes wherever the setting says. */
 function beam(g: Game, t: Tower, s: Stats): void {
-  const list = targets(g, t, s, 99);
-  const who: number[] = [];
-  const when: number[] = [];
-  t.who.forEach((id, i) => {
-    if (who.length < s.targets && list.some((f) => f.id === id)) {
-      who.push(id);
-      when.push(t.when[i]);
-    }
+  const step = (s.ramp / t.rate) * DT;
+  const heat = new Map<number, number>(t.warm);
+  t.who.forEach((id, i) => heat.set(id, t.when[i]));
+  const who = targets(g, t, s, s.targets, t.who).map((f) => f.id);
+  const left = t.who.filter((id) => {
+    const f = g.foe(id);
+    return f && !f.gone && !who.includes(id) && near(f, t, s.range);
   });
-  for (const f of list) {
-    if (who.length >= s.targets) break;
-    if (who.includes(f.id)) continue;
-    who.push(f.id);
-    when.push(0);
-    t.shots++;
-  }
+  const taken = HEAT_KEPT * Math.max(0, ...left.map((id) => heat.get(id)!));
+  const when = who.map((id) => (t.who.includes(id) ? heat.get(id)! : Math.max(heat.get(id) ?? 0, taken)));
+  t.shots += who.filter((id) => !heat.has(id)).length;
+  t.warm = [...heat].filter(([id, h]) => !who.includes(id) && h > step * COOLING && g.foe(id)).map(([id, h]) => [id, h - step * COOLING]);
   t.who = who;
   t.when = when;
   if (!who.length) return noteIdle(g, t, s);
   busy(t);
   who.forEach((id, i) => {
     const f = g.foe(id)!;
-    when[i] = Math.min(s.heat - 1, when[i] + (s.ramp / t.rate) * DT);
+    when[i] = Math.min(s.heat - 1, when[i] + step);
     if (s.slow) slow(f, s.slow.mult, s.slow.time);
     damage(g, f, (s.dot / t.rate) * (1 + when[i]) * (COLLEAGUES[f.k].boss ? s.boss : 1) * DT, { by: t, box: boxed(s) });
     if (f.gone) killed(g, f, 0, t);

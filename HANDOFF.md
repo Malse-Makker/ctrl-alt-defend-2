@@ -1,6 +1,6 @@
 # Handoff
 
-Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
+Voor wie dit overneemt. Bijgewerkt: 2026-12-29.
 
 ## Stand
 
@@ -9,8 +9,9 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
   en blijven bewaard. Terugzetten: `docs/VOOR-MICK.md`.
 - **Klaar**: 15 levels met mini-games en bazen, titel, lift, resultaat, handboek, bewaren, geluid, teams, perks, promotie,
   Endless, Boss Rush, Ctrl+Alt+Del.
-- **Klaar sinds 0.27**: de balans van het hele spel. Een gewone speler (`casual`) wint vloer 1 tot 11 altijd, met 2,7 sterren
-  beneden en 1,7 rond vloer 10. Vloer 15 wint hij 6 van de 10 keer. Wie het handje volgt wint bijna elke dag.
+- **Klaar sinds 0.28**: Normal is flink zwaarder en afgesteld op echte rondes. Een goede speler (`banker`) heeft op vloer 1 nog
+  1,5 keer ruimte en bovenin ongeveer 1. Wie meteen alles uitgeeft (`casual`) verliest vanaf vloer 5 meestal. Easy wint wie
+  het handje volgt op elke vloer. Een extra speler in een team telt voor 35% (`TEAM_HP`).
 - **Klaar sinds 0.26**: de kantoorkat, bekers om op te rapen, terugnemen, pijlen op de route, Today's job, stickers, passen voor
   meer spelers op één apparaat, voorlezen, installeren en spelen zonder verbinding, Easy in teams, lichtere torens op
   telefoons. Zie `docs/ONTWERP.md`, onder "Wat er elke dag anders is".
@@ -22,7 +23,10 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
 - **Klaar sinds 0.23**: alle vloeren hebben een eigen vorm en één ding dat beweegt (`docs/LEVELPLAN.md`), en het titelscherm
   is een bureau met drie reuzentoetsen. Dat bureau is gewoon een level met nummer 0 (`levels/title.ts`, `open: true`).
 - **Balans**: elke vloer heeft een doel, de *ruimte*: hoeveel zwaarder iedereen mag worden voordat de dag verloren is. Die
-  loopt van 1,9 op vloer 1 naar 1,15 op vloer 15. Binnen een dag is de ochtend rustig en de middag krap. De werkwijze:
+  loopt van 1,5 op vloer 1 naar 1,05 op vloer 15, gemeten met twee goede spelers: `banker` (eerst koffie, dan torens) en
+  `follower` (doet wat het handje zegt, en dat spaart). Binnen een dag is de ochtend rustig en de middag krap. De werkwijze:
+  0. `tools/rounds.sh --version 0.28.0` toont wat echte spelers deden: Focus, geld, torens, waar het misging. Begin daar. De
+     bots zeggen hoe vloeren zich tot elkaar verhouden, de echte rondes zeggen of het geheel te zwaar of te licht is.
   1. `npx tsx tools/worth.ts` laat zien wat een toren per Coffee waard is (`ONE=1` tegen één zware collega).
   2. `npx tsx tools/tune.ts all 6` laat twee soorten spelers elke vloer spelen en schrijft het gewicht per golf en het geld naar
      `tools/heft.json`. `KEEP=1 npx tsx tools/boss.ts all 2` doet hetzelfde voor de bazen. Samen een minuut of tien.
@@ -46,9 +50,11 @@ Voor wie dit overneemt. Bijgewerkt: 2026-12-23.
 
 ## Volgende stappen
 
-1. Laten spelen door iemand die geen Engels leest, en kijken waar het hapert.
-2. Meten op een echte telefoon, geluiden naluisteren, minder driehoeken per toren.
-3. Voorlezen en installeren proberen op een echte iPhone en Android-telefoon.
+1. `tools/rounds.sh --version 0.28.0` zodra er een paar rondes gespeeld zijn: wint iedereen nog steeds alles, dan `FIRST` en
+   `LAST` in `tools/tune.ts` lager. Verliest iedereen al onderin, dan hoger.
+2. Laten spelen door iemand die geen Engels leest, en kijken waar het hapert.
+3. Meten op een echte telefoon, geluiden naluisteren, minder driehoeken per toren.
+4. Voorlezen en installeren proberen op een echte iPhone en Android-telefoon.
 
 ## Hoe werk je hier
 

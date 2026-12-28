@@ -34,6 +34,8 @@ export interface HudView {
   cad: number;
   picked: string | null;
   prices: Record<string, number>;
+  /** You have as many of these as you may have. */
+  full: string[];
   /** Seconds until the next wave comes by itself. */
   timer?: number;
   /** What calling it now pays. */
@@ -357,8 +359,9 @@ export class Hud {
     for (const [id, b] of this.keys) {
       const p = v.prices[id];
       const pr = b.querySelector('.price')!;
-      if (p !== undefined) text(pr, p);
-      cls(b, 'poor', p !== undefined && v.coffee < p);
+      const full = v.full.includes(id);
+      if (p !== undefined) text(pr, full ? 'max' : p);
+      cls(b, 'poor', full || (p !== undefined && v.coffee < p));
       cls(b, 'on', v.picked === id);
     }
     this.last = { ...v };

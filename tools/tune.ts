@@ -11,12 +11,15 @@ import { days, heavier, levelIds, spread } from './difficulty';
 import { THEMES } from './themes';
 import { dressed, hefts, keep, peaks, type Heft } from './waves';
 
-/** Somebody who has played a few evenings, and somebody who does what the hand says. Who picks at random is for an easy day. */
-const WHO = ['casual', 'follower'];
+/**
+ * Good players: one puts Coffee into machines first, the other does what the hand says. Both save up for the best
+ * models, like the people whose rounds we got (tools/rounds.sh). An easy day is for everybody else.
+ */
+export const WHO = ['banker', 'follower'];
 
 /** How much heavier a floor may get before the day is lost: the first one, and the last one. */
-const FIRST = 1.9;
-const LAST = 1.15;
+const FIRST = 1.5;
+const LAST = 1.05;
 export const roomFor = (id: number): number => FIRST * (LAST / FIRST) ** ((id - 1) / (LEVEL_COUNT - 1));
 /** Coffee a day brings in: a little more on every floor, so there is more to build. */
 export const coffeeFor = (id: number): number => 640 + 34 * (id - 1);

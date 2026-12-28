@@ -14,7 +14,7 @@ const tiles = (v: number): string => `${n1(v)} ${v === 1 ? 'tile' : 'tiles'}`;
 /** `from` is the tower a copier copies. */
 const SIGN: Record<string, SignName> = {
   Copies: 'copy', Strength: 'copy', Range: 'range', Every: 'speed', 'Calls every': 'speed', Rest: 'speed', 'New bottle': 'speed', 'Holds them': 'hold', 'They stop for': 'hold', Meeting: 'hold', 'Pushes back': 'push', Gust: 'push', 'Sends back': 'push',
-  Brews: 'coffee', 'Per wave': 'coffee', 'Per customer': 'coffee', Made: 'coffee', Targets: 'many', 'At a time': 'many', 'At once': 'many', Stamps: 'many', Circle: 'many', 'Bumps a run': 'many', 'Falls a puddle': 'many', 'Goes through': 'through', 'Passed on': 'through',
+  Brews: 'coffee', 'Per wave': 'coffee', 'Per customer': 'coffee', Made: 'coffee', Targets: 'many', 'At a time': 'many', 'Left over': 'many', 'At once': 'many', Stamps: 'many', Circle: 'many', 'Bumps a run': 'many', 'Falls a puddle': 'many', 'Goes through': 'through', 'Passed on': 'through',
   'They take': 'mark', Puddles: 'water', Water: 'water', 'When hot': 'heat', 'Into the wind': 'slow', 'They walk at': 'slow', 'They forget': 'hit', Blows: 'range', Lane: 'range', Confetti: 'spark', 'Dealt with': 'yes',
 };
 
@@ -31,7 +31,7 @@ function words(own: TowerDef, s: Stats, t: Tower, from: Tower | null): [string, 
     case 'economy':
       out.push(['Brews', `${n1(s.coffee)} per ${n1(s.brew)} s`]);
       if (s.perWave) out.push(['Per wave', `+${n1(s.perWave)}`]);
-      if (s.sells) out.push(['Per customer', n1(s.sells.pay)], ['They stop for', `${n1(s.sells.stop)} s`], reach);
+      if (s.sells) out.push(['Per customer', n2(s.sells.pay)], ['They stop for', `${n1(s.sells.stop)} s`], reach);
       out.push(['Made', n1(t.brewed)]);
       break;
     case 'shoot':
@@ -40,6 +40,7 @@ function words(own: TowerDef, s: Stats, t: Tower, from: Tower | null): [string, 
       else if (s.targets > 1) out.push(['At a time', String(s.targets)]);
       if (s.pierce) out.push(['Goes through', String(s.pierce)]);
       if (s.hops && !s.everyone) out.push(['Passed on', s.hops === 1 ? 'once' : `${s.hops}x`]);
+      if (s.through) out.push(['Left over', 'To the next']);
       holds();
       if (s.mark) out.push(['They take', `${pc(s.mark.more)} more`]);
       break;

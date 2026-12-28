@@ -39,6 +39,8 @@ export interface Foe {
   vulT: number;
   /** The water cooler they are standing at. */
   wait: number;
+  /** Has bought something from a machine. Once a day is enough. */
+  fed: boolean;
   /** Coolers they have been to already. */
   had: number[];
   /** Another date: walking back until here (-1: just walking), and how often they have fallen for it. */
@@ -107,6 +109,8 @@ export interface Tower {
   /** Whom this tower is busy with (in the light, in the teeth), and a number for each: the heat. */
   who: number[];
   when: number[];
+  /** The Desk Lamp: who has just been in the light, and how warm they still are. */
+  warm: [id: number, heat: number][];
   /** The Paper Bin: where it lands. */
   ax: number;
   ay: number;

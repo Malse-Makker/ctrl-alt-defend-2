@@ -173,6 +173,8 @@ def clean_round(d):
         "player": _str(d, "player", 16, is_player),
         "level": _int(d, "level", 1, 999),
         "mode": _str(d, "mode", 12, lambda v: v in MODES, default="career"),
+        "players": _int({"players": d.get("players", 1)}, "players", 1, 8),
+        "easy": d.get("easy") is True,
         "seed": _int(d, "seed", 0, 2**32),
         "result": _str(d, "result", 10, lambda v: v in RESULTS),
         "stars": _int(d, "stars", 0, 3),

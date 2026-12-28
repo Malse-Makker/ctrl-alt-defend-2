@@ -116,7 +116,7 @@ export class Round {
     this.view.tips = true;
     this.reach = new Reach(stage);
     stage.scene.add(this.reach.mesh);
-    this.shown = { focus: g.s.focus, focusMax: g.s.focusMax, coffee: 0, hour: 9, wave: 0, waves: 0, phase: 'ready', speed: app.store.p.settings.speed, paused: false, cad: 0, picked: null, prices: {} };
+    this.shown = { focus: g.s.focus, focusMax: g.s.focusMax, coffee: 0, hour: 9, wave: 0, waves: 0, phase: 'ready', speed: app.store.p.settings.speed, paused: false, cad: 0, picked: null, full: [], prices: {} };
     this.hud = new Hud(ui, {
       pick: (id) => (this.swallow ? (this.swallow = false) : this.take(id)),
       grab: (id, e) => (this.drag = { id, pointer: e.pointerId, x: e.clientX, y: e.clientY, on: false }),
@@ -580,6 +580,12 @@ export class Round {
 
   /** Pick a tower up from the keyboard, or put it back. */
   private take(id: string): void {
+    if (this.hand !== id && this.g.full(id, this.me)) {
+      const n = this.g.most(id);
+      this.app.sound.play('refuse');
+      this.notes.say(n > 1 ? `You only get ${n} of these.` : 'You only get one of these.', this.last.x || innerWidth / 2, this.last.y || innerHeight / 2);
+      return;
+    }
     this.app.stage.letGo();
     if (this.hand === id) return this.drop();
     this.select(null);
@@ -1131,6 +1137,7 @@ export class Round {
     v.stars = s.mode === 'career' ? starsFor(s.focus, s.focusMax) : undefined;
     v.early = Math.ceil(Math.max(0, s.timer) / EARLY_PER_COFFEE) * s.rules.early;
     for (const k of g.shop) v.prices[k] = g.price(k, this.me);
+    v.full = g.shop.filter((k) => g.full(k, this.me));
     hud.update(v, dt);
     if (this.pocket) cls(this.pocket, 'hide', s.phase !== 'running' || s.focus > s.focusMax - 5 || !!this.chore);
     const boss = s.foes.find((f) => COLLEAGUES[f.k].boss && !f.gone);

@@ -13,7 +13,7 @@ import { levelIds, spread } from './difficulty';
 import { hefts, keep } from './waves';
 
 const BOTS: Record<string, () => Bot> = { ...ALL, follower: () => follower() };
-const [which = 'all', rounds = '3', list = 'casual,follower'] = process.argv.slice(2);
+const [which = 'all', rounds = '3', list = 'banker,follower'] = process.argv.slice(2);
 
 export const bossOn = (level: LevelDef): string => parseWave(level.waves.at(-1)!).find((g) => COLLEAGUES[g.who].boss)!.who;
 

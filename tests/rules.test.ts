@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { apply, parseCommand } from '../src/sim/commands';
 import { COLLEAGUES, COLLEAGUE_ORDER } from '../src/sim/data/colleagues';
-import { FORK, TOP, TOWERS, TOWER_ORDER, modelName, models, type Line } from '../src/sim/data/towers';
+import { FORK, TARGET_MODES, TOP, TOWERS, TOWER_ORDER, modelName, models, type Line, type TargetMode } from '../src/sim/data/towers';
+import { targets } from '../src/sim/systems/towers';
 import * as E from '../src/sim/economy';
 import { Game } from '../src/sim/game';
 import { hashText } from '../src/sim/math';
@@ -56,7 +57,24 @@ describe('Coffee', () => {
     expect([a.stunT > 0, b.stunT > 0]).toEqual([true, false]);
     wait(g, 2);
     expect(g.tower(id)!.shots).toBe(1);
-    expect(g.coffee() - before).toBeCloseTo(0.6);
+    expect(g.coffee() - before).toBeCloseTo(0.25);
+  });
+
+  it('nobody buys twice, however many machines there are', () => {
+    const g = game();
+    const all = [6, 8, 10].map((x) => g.tower(build(g, 'coffee', x, 3, 'b4'))!);
+    put(g, 'newhire', 5, 5000);
+    wait(g, 14);
+    expect(all.map((t) => t.shots)).toEqual([1, 0, 0]);
+  });
+
+  it('three Coffee Machines each is enough', () => {
+    const g = game({}, { players: 2, shared: false });
+    for (const x of [6, 8, 10]) expect(g.place('coffee', x, 0, 0).ok).toBe(true);
+    expect(g.canPlace('coffee', 12, 0, 0).why).toBe('You only get 3 of these.');
+    expect(g.full('coffee', 0)).toBe(true);
+    expect(g.canPlace('coffee', 12, 0, 1).ok).toBe(true);
+    expect(g.full('stapler', 0)).toBe(false);
   });
 
   it('calling a wave early pays for the time you did not take', () => {
@@ -153,6 +171,23 @@ describe('sight', () => {
 });
 
 describe('towers', () => {
+  it('a direct line puts what is left of the call through to the next person', () => {
+    const calls = (model: string, hp: number[]): number[] => {
+      const g = game();
+      const id = build(g, 'phone', 8, 3, model);
+      const all = hp.map((h, i) => put(g, 'newhire', 9 - i, h));
+      wait(g, 0.1);
+      expect(g.tower(id)!.shots).toBe(1);
+      return all.map((f) => Math.round(f.hp));
+    };
+    expect(calls('b5', [100, 100, 60, 500])).toEqual([0, 0, 0, 460]);
+    // Nobody else there, and somebody who can take it all by themselves.
+    expect(calls('b4', [10])).toEqual([0]);
+    expect(calls('b4', [200, 200])).toEqual([115, 200]);
+    // The other line does not do this: it calls more people instead.
+    expect(calls('a3', [10, 100])).toEqual([0, 100]);
+  });
+
   const hurt = (k: string, model = '1', who = 'newhire', seconds = 6): number => {
     const g = game();
     const id = build(g, k, 8, 3, model);
@@ -433,6 +468,63 @@ describe('towers', () => {
     put(g, 'newhire', 8, 5000).stunT = 99;
     wait(g, 0.1);
     expect(g.tower(id)!.when[0]).toBeLessThan(0.2);
+  });
+
+  it('every tower with a target setting listens to it', () => {
+    // In the order they came in: neither the first nor the last of the row is the one that is asked for.
+    const row = [[8.6, 500], [9.4, 900], [7.4, 300], [8.1, 700]] as const;
+    const want: Record<TargetMode, number> = { first: 1, last: 2, closest: 0, farthest: 2, strongest: 1, weakest: 2 };
+    for (const k of TOWER_ORDER) {
+      if (!['shoot', 'beam', 'slam', 'shred', 'recall'].includes(TOWERS[k].role)) continue;
+      for (const mode of TARGET_MODES) {
+        const g = game();
+        const t = g.tower(build(g, k, 8, 3))!;
+        g.aimMode(t.id, mode);
+        const foes = row.map(([x, hp]) => put(g, 'newhire', x, hp));
+        expect(targets(g, t, { ...g.stats(t), range: 9 }, 99)[0].id, `${k} on ${mode}`).toBe(foes[want[mode]].id);
+      }
+    }
+  });
+
+  it('the Desk Lamp on First moves on to whoever overtakes, and somebody still warm stays warm', () => {
+    const g = game();
+    const lamp = g.tower(build(g, 'lamp', 8, 3))!;
+    const a = put(g, 'newhire', 8, 9000);
+    const b = put(g, 'newhire', 7, 9000);
+    a.stunT = b.stunT = 99;
+    wait(g, 3);
+    expect(lamp.who).toEqual([a.id]);
+    const heat = lamp.when[0];
+    b.d = a.d + 0.2;
+    wait(g, 0.2);
+    // Side by side it stays where it is, or it would flicker.
+    expect(lamp.who).toEqual([a.id]);
+    b.d = a.d + 1;
+    wait(g, 0.2);
+    expect(lamp.who).toEqual([b.id]);
+    // Half of the heat goes along.
+    expect(lamp.when[0] / heat).toBeGreaterThan(0.45);
+    expect(lamp.when[0] / heat).toBeLessThan(0.75);
+    b.d = a.d - 1;
+    wait(g, 0.1);
+    expect(lamp.who).toEqual([a.id]);
+    expect(lamp.when[0]).toBeGreaterThan(heat * 0.7);
+    // Out of the light for long enough, and it starts from cold.
+    a.d = b.d = 20;
+    wait(g, 9);
+    expect(lamp.warm).toEqual([]);
+  });
+
+  it('the Desk Lamp turns at once when you choose somebody else', () => {
+    const g = game();
+    const lamp = g.tower(build(g, 'lamp', 8, 3))!;
+    const [weak, strong] = [put(g, 'newhire', 8.3, 800), put(g, 'newhire', 8, 9000)];
+    weak.stunT = strong.stunT = 99;
+    wait(g, 0.2);
+    expect(lamp.who).toEqual([weak.id]);
+    g.aimMode(lamp.id, 'strongest');
+    wait(g, 0.1);
+    expect(lamp.who).toEqual([strong.id]);
   });
 
   it('the Copier does what its neighbour does, a bit weaker, and gets better when it does', () => {

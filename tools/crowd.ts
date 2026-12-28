@@ -1,20 +1,19 @@
 // Is a day with a team as hard as a day alone? npx tsx tools/crowd.ts [levels] [players, e.g. 1,2,4,8]
 import { fileURLToPath } from 'node:url';
-import { casual, play, thinker, type Bot } from '../src/sim/bots';
+import { play, thinker, type Bot } from '../src/sim/bots';
 import { LEVELS } from '../src/sim/data/levels';
 import { heavier, levelIds, spread } from './difficulty';
 
 const [which = '3,8,14', list = '1,2,4,8'] = process.argv.slice(2);
 
-/** Everybody guesses for themselves and buys something every five seconds. */
+/** Everybody saves up for themselves, starts with machines, and buys something every other second. */
 const team = (n: number): Bot => {
-  if (n === 1) return casual();
-  const all = Array.from({ length: n }, (_, me) => thinker({ name: 'casual', machines: me ? 0 : 1, saves: false, sloppy: 0.6, me }));
+  const all = Array.from({ length: n }, (_, me) => thinker({ name: 'banker', machines: 3, saves: true, bank: true, sloppy: 0.2, me }));
   return {
     name: 'team',
     act(g, first) {
       all.forEach((b, i) => {
-        if (first || Math.floor(g.time) % 5 === i % 5) b.act(g, first);
+        if (first || Math.floor(g.time) % 2 === i % 2) b.act(g, first);
       });
     },
   };

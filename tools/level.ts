@@ -3,11 +3,10 @@
 import { fileURLToPath } from 'node:url';
 import { LEVELS } from '../src/sim/data/levels';
 import { days, heavier, levelIds, spread } from './difficulty';
-import { roomFor } from './tune';
+import { WHO, roomFor } from './tune';
 import { dressed, hefts, keep } from './waves';
 
 const [which = 'all', rounds = '5', bot] = process.argv.slice(2);
-const WHO = ['casual', 'follower'];
 
 if (process.env.JOB) {
   const id = Number(which);

@@ -76,7 +76,7 @@ export function habits(d: ColleagueDef): Habit[] {
 }
 
 /** More than one person gets it. */
-const crowd = (def: TowerDef, s: Stats): boolean => s.everyone || s.targets > 1 || s.hops > 0 || s.pierce > 0 || s.aoe > 0 || ['pulse', 'slam', 'trap', 'mortar', 'fan', 'chair', 'lure'].includes(def.role);
+const crowd = (def: TowerDef, s: Stats): boolean => s.everyone || s.targets > 1 || s.hops > 0 || s.pierce > 0 || s.through || s.aoe > 0 || ['pulse', 'slam', 'trap', 'mortar', 'fan', 'chair', 'lure'].includes(def.role);
 /** A box does not stop it. */
 const opens = (def: TowerDef, s: Stats): boolean => s.breaks || s.past || ['recall', 'lure', 'economy', 'copy'].includes(def.role);
 /** One of these is most of a Sleepyhead. */

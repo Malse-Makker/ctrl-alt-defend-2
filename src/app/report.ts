@@ -17,6 +17,8 @@ export function roundReport(g: Game, p: Profile, realSeconds: number): Json {
     player: p.id,
     level: s.level,
     mode: s.players > 1 ? 'multiplayer' : s.twist ? 'daily' : s.mode,
+    players: s.players,
+    easy: s.easy,
     seed: s.seed >>> 0,
     result: s.reason ?? 'gaveup',
     stars: g.stars,

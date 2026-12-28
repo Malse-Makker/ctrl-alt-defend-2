@@ -13,10 +13,10 @@ export class Advisor {
   private readonly brain;
 
   constructor(me = 0) {
-    this.brain = thinker({ name: 'advice', machines: 1, saves: false, me });
+    this.brain = thinker({ name: 'advice', machines: 1, saves: true, me });
   }
 
-  /** Null: you are doing fine, wait for Coffee. */
+  /** Null: you are doing fine, wait for Coffee. It saves up for the better models, that is what the top floors ask for. */
   step(g: Game): Step | null {
     if (g.over) return null;
     const parcel = g.s.towers.find((t) => t.wrap > 0);

@@ -25,6 +25,7 @@ const NOTHING: Stats = {
   aoe: 0,
   hops: 0,
   hopRange: 2,
+  through: false,
   pierce: 0,
   hold: 0,
   held: 1,

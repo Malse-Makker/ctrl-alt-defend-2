@@ -57,6 +57,16 @@ def test_health(relay):
     assert client.get("/api/health").get_json() == {"ok": True, "forward": True}
 
 
+def test_round_says_how_many_and_how_easy(relay):
+    mod, client, _ = relay
+    assert client.post("/api/round", json=sample_round()).status_code == 200
+    assert client.post("/api/round", json=sample_round(players=2, easy=True)).status_code == 200
+    assert client.post("/api/round", json=sample_round(players=9)).status_code == 400
+    with mod.app.app_context():
+        rows = [json.loads(r["data"]) for r in mod.db().execute("SELECT data FROM rounds ORDER BY id")]
+    assert [(r["players"], r["easy"]) for r in rows] == [(1, False), (2, True)]
+
+
 def test_round_is_stored(relay):
     mod, client, _ = relay
     res = client.post("/api/round", json=sample_round())
@@ -132,3 +142,17 @@ def test_rate_limit_per_ip(relay):
     assert codes[6] == 429
     other = client.post("/api/feedback", json={"round": sample_round(), "fun": 5}, headers={"X-Forwarded-For": "5.6.7.8"})
     assert other.status_code == 200
+
+
+def test_report_gives_one_line_a_round(relay, tmp_path, monkeypatch, capsys):
+    import report
+
+    _, client, _ = relay
+    client.post("/api/round", json=sample_round(players=2))
+    client.post("/api/round", json=sample_round(level=2, result="burnout", stars=0, focusLeft=0, leakFocus={"courier": 60}))
+    monkeypatch.setattr(report, "DB_PATH", str(tmp_path / "relay.sqlite3"))
+    monkeypatch.setattr("sys.argv", ["report.py", "--rounds"])
+    report.main()
+    one, two = capsys.readouterr().out.strip().splitlines()
+    assert "floor  1" in one and "x2" in one and "lost to nobody" in one and "computer b4" in one
+    assert "floor  2" in two and "lost to courier 60" in two and sample_round()["player"] not in two

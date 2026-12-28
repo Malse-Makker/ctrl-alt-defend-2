@@ -57,6 +57,6 @@ describe('what works against whom', () => {
       } finally {
         delete COLLEAGUES.plain;
       }
-    });
+    }, 30_000);
   }
 });

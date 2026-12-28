@@ -1,6 +1,7 @@
 """Read the playtest data the relay collected. Run on the server:
 
     docker compose exec relay python report.py [--version 0.1.0] [--level 1] [--comments 20]
+    docker compose exec relay python report.py --rounds        one line for every round
 
 Follows the rules from the Godot version for reading playtest data:
 - early wave calls are a contaminated signal (players rush a round that is already lost), so
@@ -18,11 +19,32 @@ from collections import Counter, defaultdict
 DB_PATH = os.environ.get("RELAY_DB", "/data/relay.sqlite3")
 
 
+def lines(rounds):
+    """One line for every round: enough to tune the floors by. Players are letters, not names."""
+    seen = {}
+    for r in rounds:
+        d = json.loads(r["data"])
+        who = seen.setdefault(r["player"], chr(65 + len(seen) % 26))
+        coffee, towers = d.get("coffee", {}), d.get("towers", [])
+        earned = sum(coffee.get(k, 0) for k in ("kills", "salary", "machines", "bonus"))
+        lost = Counter(d.get("leakFocus", {})).most_common(3)
+        best = sorted(towers, key=lambda t: -t["damage"])[:4]
+        print(
+            f"{r['created_at'][5:16]} v{r['version']} {who} floor {r['level']:>2} {d.get('mode', 'career'):<11}"
+            f" x{d.get('players', '?')} {'easy' if d.get('easy') else '    '} {r['result']:<6} {r['stars']}*"
+            f" focus {r['focus_left']:>3}/{r['focus_start']} wave {r['waves']}/{r['total_waves']}"
+            f" first leak {d.get('firstLeakWave', 0):>2} earned {earned:>5.0f} ({coffee.get('machines', 0):.0f} from machines)"
+            f" | lost to {', '.join(f'{k} {int(v)}' for k, v in lost) or 'nobody'}"
+            f" | {', '.join(t['type'] + ' ' + (chr(96 + t['line']) if t['line'] else '') + str(t['model']) for t in best)}"
+        )
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--version")
     ap.add_argument("--level", type=int)
     ap.add_argument("--comments", type=int, default=15)
+    ap.add_argument("--rounds", action="store_true", help="one line for every round, and nothing else")
     args = ap.parse_args()
 
     conn = sqlite3.connect(DB_PATH)
@@ -37,6 +59,8 @@ def main():
     clause = (" WHERE " + " AND ".join(where)) if where else ""
 
     rounds = conn.execute(f"SELECT * FROM rounds{clause} ORDER BY id", params).fetchall()
+    if args.rounds:
+        return lines(rounds)
     print(f"ROUNDS: {len(rounds)}")
     groups = defaultdict(list)
     for r in rounds:
