@@ -7,4 +7,4 @@ cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
 source deploy/target
 SSH=(ssh -o ControlMaster=auto -o "ControlPath=${XDG_RUNTIME_DIR:-/tmp}/cad2-%C" -o ControlPersist=15m)
-"${SSH[@]}" "$HOST" "docker exec -i cad2-relay python report.py --rounds $(printf '%q ' "$@")"
+"${SSH[@]}" "$HOST" "docker exec -i cad2-relay python report.py --rounds${*:+ $(printf '%q ' "$@")}"
